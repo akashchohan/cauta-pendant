@@ -3,6 +3,8 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
+#include <zlib.h>
 #include "../face.h"
 #include "../touch.h"
 alignas(4) static uint16_t points[SIDE * SIDE];
@@ -31,17 +33,20 @@ static void sent(const Ring &ring, const Face &f, bool all) {
   f.paint(ring, full, 0, SIDE);
   for (int i = 0; i < SIDE * SIDE; i++) { const float x = i % SIDE - MIDDLE + .5f, y = i / SIDE - MIDDLE + .5f; if (x * x + y * y < 233.5f * 233.5f && glass[i] != full[i]) wrong++; }
 }
-static std::vector<uint8_t> movements; // the figure's pictures, if FIGURE names them: the board reads them from beside the program
-static void dress(Face &f) { f.useFigure(movements.data(), movements.size()); }
+static std::vector<uint8_t> movements; // the album of figures, if FIGURE names it: the board reads it from beside the program
+static const std::vector<uint8_t> &unpacked(const Album &album, int n) { static std::map<int, std::vector<uint8_t>> all; auto &one = all[n]; if (one.empty()) { const auto &is = album.one(n); one.resize(is.whole); uLongf size = is.whole; if (uncompress(one.data(), &size, album.data(n), is.packed) != Z_OK || size != is.whole || crc32(0, one.data(), size) != is.check) one.assign(1, 0); } return one; }
+static void dress(Face &f) { if (f.useAlbum(movements.data(), movements.size())) f.bring = [&f](int n) { const auto &one = unpacked(f.album, n); f.shelf = one.data(); f.coming = uint32_t(n) << 24 | uint32_t(one.size()); }; }
 int main(int, char **argv) {
-  if (const char *name = getenv("FIGURE")) if (*name) if (FILE *f = fopen(name, "rb")) { fseek(f, 0, SEEK_END); movements.resize(ftell(f)); rewind(f); if (fread(movements.data(), 1, movements.size(), f) != movements.size()) movements.clear(); fclose(f); uint32_t is = 0; if (movements.size() > 12) memcpy(&is, &movements[4], 4);
-    Figure t; if (!t.open(movements.data(), movements.size()) || Figure::check(&movements[12], movements.size() - 12) != is) { printf("the figure's pictures are broken\n"); return 1; } if (t.open(movements.data(), movements.size() / 2)) { printf("half a file is taken for a whole one\n"); return 1; } }
-  const std::string to = std::string(argv[1]) + "/", part = getenv("PART") ? getenv("PART") : ""; auto wants = [&](const char *one) { return part.empty() || part == one; };
+  std::string part = getenv("PART") ? getenv("PART") : "";
+  if (const char *name = getenv("FIGURE")) if (*name) if (FILE *f = fopen(name, "rb")) { fseek(f, 0, SEEK_END); movements.resize(ftell(f)); rewind(f); if (fread(movements.data(), 1, movements.size(), f) != movements.size()) movements.clear(); fclose(f); 
+    if (movements.empty()) { printf("no figures in %s\n", name); return 1; } Album all; if (!all.open(movements.data(), movements.size()) || all.count() != SOULS) { printf("the album of figures is broken\n"); return 1; } if (all.open(movements.data(), movements.size() / 2)) { printf("half an album is taken for a whole one\n"); return 1; } all.open(movements.data(), movements.size());
+    if (part == "screens") for (int n = 0; n < SOULS; n++) { const auto &one = unpacked(all, n); Figure t; if (!t.open(one.data(), one.size(), one.size()) || t.open(one.data(), one.size() / 2, one.size() / 2)) { printf("figure %d is broken\n", n); return 1; } size_t least = 0; for (size_t k = 65536; k < one.size(); k += 65536) if (t.open(one.data(), one.size(), k)) { least = k; break; } if (!least || least > 900000) { printf("figure %d stands only after %zu bytes\n", n, least); return 1; } } }
+  const std::string to = std::string(argv[1]) + "/"; auto wants = [&](const char *one) { return part.empty() || part == one; };
   static Ring ring; ring.begin(malloc);
   auto paint = [&](const Face &f) { for (int y = 0; y < SIDE; y += 20) f.paint(ring, points + y * SIDE, y, std::min(20, SIDE - y)); flipped(points, SIDE * SIDE); }; // in strips, like the board
   uint32_t now = 1000;
   auto face = [&](std::initializer_list<const char *> lines) {
-    Face f; f.keepIn(malloc); dress(f); f.board.battery = 80; f.board.card = 29000; f.board.cable = true;
+    Face f; dress(f); f.keepIn(malloc); f.board.battery = 80; f.board.card = 29000; f.board.cable = true;
     for (auto line : {"clock 1766591040\t0", "mood rest", "weather 9\tCloudy", "today 18:00\tCall the workshop about the hinge\\n19:30\tDinner\\n21:00\tCharge the glasses", "light 1\t62\tBedroom", "music 1\tClair de lune\tClaude Debussy", "devices iPhone\t82\t0\t\\nGlasses\t58\t0\t\\nMac\t\t0\thelps\\nRaspberry Pi\t\t0\t51 °C"}) f.take(line, now);
     for (auto line : lines) f.take(line, now);
     f.wake(now); f.show("home");
@@ -68,9 +73,21 @@ int main(int, char **argv) {
     f.touch(MIDDLE, MIDDLE, true, now += 20); f.touch(MIDDLE, MIDDLE, false, now += 60); f.draw(ring, now += 34); if (f.apps || f.where()) { printf("a tap on Cauta does not lead home\n"); wrong++; } }
   if (!movements.empty()) { // it goes from one thing to the next without a jump, and answers at once
     Face f = face({}); for (int i = 0; i < 60; i++) if (f.draw(ring, now += 34)) paint(f);
-    f.take("mood listening", now); int n = 0; while (f.acts().find("plays=6") == std::string::npos && n < 60) { f.draw(ring, now += 34); n++; } if (n > 12) { printf("it needs %d pictures to listen\n", n); wrong++; }
-    f.take("mood rest", now); for (n = 0; f.acts().find("plays=6") != std::string::npos && n < 60; n++) f.draw(ring, now += 34); if (n > 12) { printf("it needs %d pictures to rest\n", n); wrong++; }
+    f.take("mood listening", now); int n = 0; while (f.acts().find("plays=5") == std::string::npos && n < 60) { f.draw(ring, now += 34); n++; } if (n > 12) { printf("it needs %d pictures to listen\n", n); wrong++; }
+    f.take("mood rest", now); for (n = 0; f.acts().find("plays=5") != std::string::npos && n < 60; n++) f.draw(ring, now += 34); if (n > 12) { printf("it needs %d pictures to rest\n", n); wrong++; }
     int most = 0; for (int i = 0; i < 40; i++) { f.tilt(.3f, i & 1 ? 1.1f : -1.1f, .6f, now); if (f.draw(ring, now += 34)) paint(f); most = std::max(most, abs(atoi(f.acts().c_str() + f.acts().find("lean=") + 5))); } if (most < 2 || most > 40) { printf("shaken it leans by %d points\n", most); wrong++; } }
+  { // it never comes over a page or the menu: not after a while, not when it hangs, not with an answer that comes late
+    Face f = face({}); f.board.power = true; auto wait = [&](int ms, float up) { for (int i = 0; i < ms; i += 100) { f.take("clock 1790000000\t0", now); f.tilt(up, .1f, up > .5f ? .1f : .98f, now); f.draw(ring, now += 100); if (f.seen()) return false; } return true; };
+    for (auto name : {"apps", "today", "light", "music", "claude", "timer", "moods", "settings", "record", "mouse"}) for (float up : {.1f, .98f}) { if (up > .5f && std::string(name) == "mouse") continue; f.wake(now); f.show(name); f.draw(ring, now += 20); if (!wait(70000, up)) { printf("it comes over %s, %s\n", name, up > .5f ? "hanging" : "lying"); wrong++; } }
+  }
+  { Face f = face({}); f.board.power = true; f.draw(ring, now += 20); f.take("mood listening", now); f.take("heard Hello", now); f.take("mood thinking", now); f.draw(ring, now += 20); f.touch(300, 233, true, now += 300); for (int i = 0; i < 9; i++) f.touch(300 - i * 20, 233, true, now += 16); f.touch(140, 233, false, now += 16); f.draw(ring, now += 20);
+    f.show("today"); for (auto line : {"answer Late.", "mood answering", "mood speaking", "mood done"}) { f.take(line, now); f.draw(ring, now += 40); if (f.seen() || !f.plain(now)) { printf("a talk that was left comes back over a page: %s\n", line); wrong++; } } }
+  if (!movements.empty()) for (int n = 0; n < SOULS; n++) { // each has its chair: it sits down when nothing happens, comes when it is wanted, falls off when it is shaken, and sleeps there
+    Face f = face({}); f.board.power = true; f.choice.soul = n; auto plays = [&] { return atoi(f.acts().c_str() + f.acts().find("plays=") + 6); }; auto until = [&](int want, int most) { int i = 0; while (plays() != want && i++ < most) { f.take("clock 1790000000\t0", now); f.tilt(.1f, 0, 1, now); if (f.draw(ring, now += 34) && i % 4 == 0) paint(f); } return i; };
+    auto must = [&](int want, int most, const char *what) { const int is = until(want, most); if (is >= most) { printf("%d %s: %s\n", n, what, f.acts().c_str()); wrong++; } }; const std::string to_ = to + "27-" + std::to_string(n);
+    f.draw(ring, now += 34); f.draw(ring, now += 34); must(Figure::REST, 200, "does not stand"); if (f.acts().find("whole=1") == std::string::npos) { printf("%d is not there\n", n); wrong++; } must(Figure::SITS, 700, "does not sit down"); for (int i = 0; i < 600; i++) { f.take("clock 1790000000\t0", now); if (f.draw(ring, now += 34) && i % 4 == 0) paint(f); if (plays() != Figure::SITS) { printf("%d gets up although nothing happened\n", n); wrong++; break; } } save(to_ + "-sits");
+    for (int i = 0; i < 14; i++) f.tilt(i & 1 ? 1.9f : -1.9f, i & 1 ? 1.6f : -1.6f, .3f, now += 40), f.draw(ring, now); must(Figure::FALLS, 12, "does not fall"); for (int i = 0; i < 12; i++) if (f.draw(ring, now += 34)) paint(f); save(to_ + "-falls"); must(Figure::REST, 300, "does not get up"); must(Figure::SITS, 700, "does not go back"); for (int i = 0; i < 70; i++) f.draw(ring, now += 34);
+    f.take("mood listening", now); must(Figure::LISTENS, 45, "does not come when it is wanted"); f.take("mood rest", now); must(Figure::SLEEPS, 9000, "does not sleep"); f.touch(233, 200, true, now += 34); f.touch(233, 200, false, now += 34); f.show("home"); must(Figure::REST, 60, "does not wake up"); }
   for (auto name : {"today", "light", "music", "record", "timer", "moods"}) { Face f = face({}); f.show(name); shot(f, (std::string("02-") + name).c_str()); }
   { // the keyboard
     Face f = face({"chat c1\tPendant\tdone\tReady."}); std::string said; f.say = [&](const std::string &w) { said += w + ";"; }; f.show("claude"); f.draw(ring, now += 20);
@@ -243,7 +260,7 @@ int main(int, char **argv) {
   shot(face({"ask 12\tDelete 3 files from Documents?\tDraft one.pages, Draft two.pages"}), "08-ask");
   shot(face({"note Your glasses are at 20%. Time to charge them."}), "09-note");
   { Face f = face({}); f.board.code = 42917; shot(f, "10-code"); }
-  { Face f; f.keepIn(malloc); dress(f); shot(f, "11-first"); }
+  { Face f; dress(f); f.keepIn(malloc); shot(f, "11-first"); }
   { Face f = face({}); f.touch(330, 200, true, now); for (int x = 330; x > 150; x -= 20) f.touch(x, 200, true, now += 16); shot(f, "13-sliding"); f.touch(150, 200, false, now); for (int i = 0; i < 60; i++) if (f.draw(ring, now += 16)) paint(f); shot(f, "14-slid"); }
   { Face f = face({}); now += 100000; shot(f, "12-asleep"); now = 1000; }
   }
@@ -252,7 +269,7 @@ int main(int, char **argv) {
     for (int anew = 0; anew < 2; anew++) {
       if (!wants(anew ? "anew" : "asis")) continue;
       static Ring own[2]; own[anew].begin(malloc);
-      Face f; f.keepIn(malloc); dress(f); f.board.battery = 80; f.board.card = 29000; f.board.cable = true; now = 5000; memset(glass, 0, sizeof glass);
+      Face f; dress(f); f.keepIn(malloc); f.board.battery = 80; f.board.card = 29000; f.board.cable = true; now = 5000; memset(glass, 0, sizeof glass);
       auto news = [&](std::initializer_list<const char *> lines) { for (auto line : lines) f.take(line, now); };
       news({"clock 1766591040\t0", "mood rest", "weather 9\tCloudy", "today 18:00\tCall the workshop", "light 1\t62\tBedroom", "music 1\tClair de lune\tClaude Debussy"});
       float x = 0, y = 0;

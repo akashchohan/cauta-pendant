@@ -46,7 +46,8 @@ public:
     if (name == "clock") { const int was = offset; const bool had = epoch; epoch = strtoll(words.c_str(), nullptr, 10); const size_t t = words.find('\t'); offset = t == std::string::npos ? 0 : atoi(words.c_str() + t + 1); clockAt = now; if (!had || was != offset) renew(1 << HOME); return; } // a new minute draws the first page again, see compose()
     if (name == "mood") {
       if (words == mood) return;
-      if (words == "listening" || words == "thinking" || words == "answering" || words == "speaking") { if (hidden) scroll = 0; hidden = false; note.clear(); wake(now); }
+      if (words == "listening" || (words == "thinking" && (mood == "rest" || mood == "done"))) aside = false; // a new talk
+      if (words == "listening" || words == "thinking" || words == "answering" || words == "speaking") { if (!aside) { if (hidden) scroll = 0; hidden = false; } note.clear(); wake(now); }
       if (words == "thinking") { scroll = 0; answer.clear(); reads = false; }
       if (first_ever && words == "done") hidden = true; // an old answer
       if (words == "rest" && (mood == "listening" || mood == "thinking") && heard.empty()) homeAt = now | 1; // nothing was heard: no message, only how to do it, for a moment
@@ -99,6 +100,7 @@ public:
     const float k = lean.at ? .3f : 1; lean.up += (up - lean.up) * k; lean.right += (right - lean.right) * k; lean.front += (front - lean.front) * k; lean.at = now | 1;
     if (mousing) { lean.hangs = faces = false; lean.since = now; return; } // in the hand, not on the chain
     const float jump = std::min(far_off(far_off(up - was_[0], right - was_[1]), front - was_[2]), 2.f); if (was_[3]) jolt = jolt * .8f + jump; was_[0] = up; was_[1] = right; was_[2] = front; was_[3] = 1;
+    if (jolt > 1.2f) stirAt = now | 1; // picked up: it comes
     if (jolt > SHAKEN && ago(dizzyAt, now) > 2500) shaken(now);
     if (front < -.8f) { if (!lean.down) lean.down = now | 1; else if (now - lean.down > 600 && lean.down != 1) { lean.down = 1; if (!quiet()) dismiss(); buzz(TICK); } } else if (front > -.4f) { if (lean.down == 1) dizzyAt = 0, liftAt = now | 1, wake(now); lean.down = 0; } // laid on its face: it is silent. Lifted: it is surprised
     const bool hung = lean.hangs ? lean.up > .62f && lean.front < .62f : lean.up > .8f && lean.front < .45f; // as on a chain: the glass looks away from its owner
@@ -110,11 +112,11 @@ public:
     if (want == over || finger.down || talking) lean.since = now; // for a moment, so that a shake does not turn it
     else if (now - lean.since > 180) { over = want; lean.since = now; again(); if (over) { if (place != 2) openUntil = now + 20000; wake(now); } }
     if (!hung && lean.left && (over || lean.front > .5f)) { lean.left = 0; wake(now); }
-    const bool was = faces; faces = lean.hangs && int32_t(now - openUntil) >= 0;
-    if (faces && !was) page = HOME, sub = 0, apps = typing = false;
+    const bool was = faces; faces = lean.hangs && page == HOME && !apps && !typing && int32_t(now - openUntil) >= 0; // never over a page that is in use: that stays until the glass sleeps
     if (was != faces) again();
   }
   std::string over_() const { return (board.code ? "code " : "") + std::string(ask.empty() ? "" : "question ") + (note.empty() ? "" : "note ") + (talking ? "talks " : "") + (hidden ? "hidden " : "") + (apps ? "icons " : "") + mood + " page " + std::to_string(page) + " " + held(); } // for !glass: what lies on the glass, without its words
+  bool seen() const { return faced; } // the figure, or the old face, is on the glass
   std::string held() const { return std::string(over ? "over " : "") + (lean.hangs ? "hangs " : "") + (faces ? "faces " : "") + (company ? "company " : "") + (mousing ? "mouse " : "") + (typing ? "typing" : ""); }
   void shaken(uint32_t now) { // it gets dizzy. What rings or speaks is silent
     if (finger.down || typing || mousing) return;
@@ -131,11 +133,11 @@ public:
     if (down && !finger.down) {
       if (rang) { rang = 0; finger = {true, true, false, false, x, y, x, y, now}; finger.at = now; again(); return; } // any touch ends the ringing, and does nothing else
       if (!note.empty() && ask.empty() && !board.code) { note.clear(); say("seen"); finger = {true, true, false, false, x, y, x, y, now}; finger.at = now; wake(now); again(); return; } // so does it with a message
-      finger = {true, asleep(now) || (swipedAt && now - swipedAt < 260), false, false, x, y, x, y, now}; if (faces || company) { faces = company = false; again(); }
+      stirAt = now | 1; finger = {true, asleep(now) || (swipedAt && now - swipedAt < 260), false, false, x, y, x, y, now}; if (faces || company) { faces = company = false; again(); }
       if (!faces) openUntil = std::max(openUntil, now + OPEN);
       finger.at = now; speed = 0; if (!finger.woke) poked = true;
       wake(now);
-      if (!finger.woke && !typing && !mousing && page != HOME && !figure.here()) { if (spark.much > 0) dirty |= rows_between(spark.y - SPARK, spark.y + SPARK); spark = {x, y, onArc(x, y) ? 0.f : 1.f, 0}; } // on the circle its own point is the light
+      if (!finger.woke && !typing && !mousing && page != HOME && !plush()) { if (spark.much > 0) dirty |= rows_between(spark.y - SPARK, spark.y + SPARK); spark = {x, y, onArc(x, y) ? 0.f : 1.f, 0}; } // on the circle its own point is the light
       if (typing && !finger.woke && plain(now)) { finger.keys = true; pressAt(x, y, now); return; }
       if ((apps || colours() || page == MOODS) && !finger.woke && plain(now)) { finger.picks = true; pick(x, y); return; }
       if (!finger.woke) finger.onArc = onArc(x, y) && plain(now);
@@ -218,13 +220,14 @@ public:
   int lit() const { if (first == black()) return SIDE; int n = 0; for (int i = 0; first && i < SIDE * SIDE; i++) n += first[i] != 0; return n; } // for !speed: a page that is empty is quick, too
   bool apps = false; void open() { apps = true; sub = 0; picked = -1; speed = 0; ringOf(); buzz(TICK); again(); }
   void stepBack() { if (!sub) return goHome(); sub = 0; buzz(TICK); again(); } // from a list or the colours to their page
-  void goHome() { if (mousing) leave(); typing = false; typesTo.clear(); if (page != HOME || apps) buzz(TICK); page = HOME; sub = 0; apps = false; speed = 0; faces = company = false; again(); }
+  void goHome() { if (mousing) leave(); typing = false; typesTo.clear(); if (page != HOME || apps) buzz(TICK); page = HOME; sub = 0; apps = false; speed = 0; faces = company = false; if (aside && (mood == "thinking" || mood == "answering" || mood == "speaking")) aside = hidden = false; again(); } // at home it goes on with what it was telling
   void swiped() { // the same in every direction. On Home it opens the icons; everywhere else it leads back, and that is Home
     if (typing || mousing) return; if (page == HOME && !apps) return open();
     if (page == CLAUDE && !apps && !chat.empty()) { chat.clear(); renew(1 << CLAUDE); say("claude close"); buzz(TICK); again(); return; }
     apps ? goHome() : stepBack(); }
   void unpick() { mark(sheets[apps ? 4 : page == MOODS ? MOODS % 3 : 0], pickRows(picked) | pickRows(0)); picked = -1; }
-  template <class Give> void keepIn(Give give) { for (auto &sheet : sheets) sheet.canvas.points = (uint16_t *)give(SIDE * SIDE * 2); if (ready()) dial.begin(give, ARC, 11, TEAL, LIME), orb.begin(give); }
+  template <class Give> void keepIn(Give give) { // with the figures, the ball of glass needs no memory
+    for (auto &sheet : sheets) sheet.canvas.points = (uint16_t *)give(SIDE * SIDE * 2); if (ready()) dial.begin(give, ARC, 11, TEAL, LIME); if (ready() && !plush()) orb.begin(give); }
   bool ready() const { return sheets[3].canvas.points; }
   bool headed() const { return orb.points(); }
   void anew() { remake = true; } // for the test: nothing drawn before counts, but the next picture comes when it would have come
@@ -243,6 +246,7 @@ public:
 
 private:
   bool compose(Ring &ring, uint32_t now) {
+    arrives(now);
     if (finger.down && onIt(finger.x0, finger.y0) && !finger.woke && !finger.moved && !finger.strayed && !talking && int32_t(now - finger.since) > HOLD && ask.empty() && note.empty() && !board.code) begin(now);
     if (finger.keys && !talking) held(now);
     ticks(now); if (rang) rings(now);
@@ -273,7 +277,7 @@ private:
     known = facts;
     if (dark != wasDark) { wasDark = dark; again(); }
     const uint32_t passed = std::min<uint32_t>(now - drawnAt, 100);
-    if (!fresh && !dirty && !(mousing && pressed_ != looked) && now - drawnAt < uint32_t(moves ? faced && figure.here() ? 16 : 8 : board.power && !dark && int32_t(now - dimUntil) < 0 ? (board.busy ? 45 : lively ? 16 : 33) : 66)) return false;
+    if (!fresh && !dirty && !(mousing && pressed_ != looked) && now - drawnAt < uint32_t(moves ? faced && plush() ? 16 : 8 : board.power && !dark && int32_t(now - dimUntil) < 0 ? (board.busy ? 45 : lively ? 16 : 33) : 66)) return false;
     drawnAt = now;
     if (!finger.down && speed != 0) { scroll += speed * passed; speed *= expf(-float(passed) / 380); if (fabsf(speed) < .015f) speed = 0; scrolled(); }
     loud += (std::clamp(board.loud * 9, 0.f, 1.f) - loud) * (1 - expf(-float(passed) / 75));
@@ -289,7 +293,7 @@ private:
     bool still = false; // while a finger moves something, the ring waits: the big memory has enough to do
     auto glide_ = [&](float speed, float deep, float strong, float sweep, Colour one = MINT, Colour two = LIME) {
       if (still && way.at) { way.at = now | 1; ring.lay(way.turn / (2 * M_PI), way.deep, way.strong, way.sweep, one, two, 0); return; }
-      if (figure.here() && !(faced && !figured()) && !dark) { ring.none(); way.at = 0; return; } // black all around: only the figure and the words
+      if (plush() && !(faced && !figured()) && !dark) { ring.none(); way.at = 0; return; } // black all around: only the figure and the words
       if (faced && !way.waits && way.at) { way.waits = true; ring.lay(way.turn / (2 * M_PI), way.deep, way.strong, way.sweep, one, two, 0); return; } // the face goes first: the ring comes along with every second picture
       way.waits = false;
       const float k = way.at ? 1 - expf(-float(now - way.at) / 180) : 1, h = way.at ? 1 - expf(-float(now - way.at) / 60) : 1;
@@ -299,12 +303,13 @@ private:
       ring.lay(way.turn / (2 * M_PI), way.deep, way.strong, way.sweep, one, two, fabsf(way.strong - strong) + fabsf(way.deep - deep) + fabsf(way.sweep - sweep) > .03f ? 1 : std::clamp(1 + int(.4f / (.06f * way.speed * (13 * way.deep + 2.5f) + .01f)), 1, 4)); // a row that waits is never off by more than .4 points
     };
     dots = lively = faced = false; first = nullptr;
-    if (dark && figure.here()) { slumbers(now); ring.none(); way.at = 0; return true; }
+    if (dark && plush()) { slumbers(now); ring.none(); way.at = 0; return true; }
     if (dark) { first = sheet(3, -1, [](Canvas &) {}); glide_(.05f, .3f, .34f, 0); return true; } // only the ring, slowly: Cauta is there
     if (!openUntil) openUntil = now + OPEN | 1;
     if (mac != wasMac) { wasMac = mac; renew(1 << MACMOUSE); if (mousing && mac != 3) { leave(); typing = false; typesTo.clear(); note = "Your Mac is away"; noteAt = now; } if (mac == 1) wake(now); fresh = true; }
-    const bool alone = board.power && !lean.hangs && linked(now) && (page == HOME || apps) && pages && !typing && !mousing && !finger.down && (mood == "rest" || (mood == "done" && answer.empty())) && int32_t(now - openUntil) >= (apps ? 40000 : 0);
-    if (alone != company) { company = alone; if (alone) page = HOME, sub = 0, apps = false; again(); }
+    const bool alone = board.power && !lean.hangs && linked(now) && page == HOME && !apps && pages && !typing && !mousing && !finger.down && (mood == "rest" || (mood == "done" && answer.empty())) && int32_t(now - openUntil) >= 0;
+    if (alone != company) { company = alone; again(); }
+    if (rang && !board.code && !talking && (page != HOME || apps)) { first = sheet(3, -8, [](Canvas &c) { c.centred(TEXT, MIDDLE + 9, "Time's up", INK); }); glide_(1.6f, .5f, 1, 1, AMBER, 0xFFD9A0); return true; } // over a page only the words
     if (rang && !board.code && !talking) { head(now, "Time's up", false); glide_(1.6f, .5f, 1, 1, AMBER, 0xFFD9A0); return true; }
     const bool first_page = pages && page == HOME && !apps && !typing && !mousing; if (!first_page) homeAt = 0; else if (!homeAt) homeAt = now | 1;
     if ((faces || company || first_page) && !board.code) { // others see the glass: Cauta's face, and nothing that is only for its owner
@@ -335,7 +340,7 @@ private:
     }
     if (pages && apps) {
       shades.of_(soul().above, soul().below); first = sheet(4, -7, [this, now](Canvas &c) { icons(c, now); });
-      if (figure.here()) points(now);
+      if (plush()) middle(now);
       const int next = std::max(picked, 0); if (sheets[next % 3].key != next || sheets[next % 3].stale) pageSheet(next, now, 6); // what the finger is on is made ready before it is lifted
       glide_(.35f, .22f, linked(now) ? .5f : .2f, 0, linked(now) ? MINT : SOFT, linked(now) ? LIME : SOFT);
       return true;
@@ -495,11 +500,12 @@ private:
     if (deaf) return;
     if (mousing && !linked(now)) { note = "Speaking needs Cauta: the cable, or your iPhone"; noteAt = now; keyAt = 0; again(); return; }
     if ((typing || mousing) && plain(now)) { hush(); talking = dictates = true; buzz(TALK); talkFrom = now; press = -1; mark(sheets[3], ALL_ROWS); say("talk type"); return; }
-    typing = false; leave(); hush(); buzz(TALK); talking = true; talkFrom = now; heard.clear(); note.clear(); hidden = false; mood = "listening"; moodAt = now; again(); say("talk 1"); }
+    typing = false; leave(); hush(); buzz(TALK); talking = true; talkFrom = now; heard.clear(); note.clear(); hidden = aside = false; mood = "listening"; moodAt = now; again(); say("talk 1"); }
   void end(uint32_t now) {
     if (dictates) { talking = dictates = false; mark(sheets[3], ALL_ROWS); say("talk 0"); return; }
     talking = false; mood = "thinking"; moodAt = now; doing.clear(); again(); say("talk 0"); }
-  void dismiss() { hidden = true; scroll = speed = 0; if (mood == "speaking" || mood == "answering") { hush(); say("stop"); } again(); }
+  bool aside = false; // its owner left this talk for something else: it does not come back over that
+  void dismiss() { hidden = aside = true; scroll = speed = 0; if (mood == "speaking" || mood == "answering") { hush(); say("stop"); } again(); }
 
   bool onIt(float x, float y) const { return faced && !apps && !typing && !mousing && (page == HOME || !quiet()) && fabsf(x - MIDDLE) < 125 && y > 84 && y < 400; } // it listens only when it is held itself, where it stands
   int shine() const { return std::clamp((choice.light - 10) * 100 / 245, 0, 100); }
@@ -693,6 +699,10 @@ private:
   static void smiles(Canvas &c, float x, float y, float r_, Colour one) { c.shape(x - r_ - 2, y - 2, x + r_ + 2, y + r_ + 2, one, .95f, [=](float a, float b) { return std::max(far_off(a - x, b - y) - r_, y - b); }); } // an open, laughing mouth
   void moods(Canvas &c) const {
     const int n = picked > 0 && !apps && page == MOODS ? picked - 1 : choice.soul % SOULS; const bool picks = picked > 0 && !apps && page == MOODS;
+    if (plush()) { // all of them look out of their windows
+      c.centred(TEXT, MIDDLE + 9, ALL_SOULS[n].name, INK);
+      for (int k = 0; k < SOULS; k++) { const auto at = seat(k + 1, ROUND + 14, SOULS); const float x = MIDDLE + at[0], y = MIDDLE + at[1]; if (!c.sees(y - 50, y + 50)) continue; c.disc(x, y, 47, k == n ? cloth(k) : 0x232123); c.disc(x, y, 44.5f, 0x151415); album.portrait(c, k, x, y, 44); }
+      return; }
     mini(c, MIDDLE, 216, ALL_SOULS[n], 2.1f); c.centred(SMALL, 296, ALL_SOULS[n].name, picks ? INK : SOFT);
     for (int k = 0; k < SOULS; k++) {
       const auto at = seat(k + 1, ROUND, SOULS); const float x = MIDDLE + at[0], y = MIDDLE + at[1]; if (!c.sees(y - 48, y + 48)) continue; const bool on = k == n;
@@ -701,10 +711,10 @@ private:
   }
 
   // ---- The icons ----
-  static constexpr float ROUND = 148, WIDER = 176, BALL = 86, INNER = 92; int picked = -1; float round_() const { return figure.here() ? WIDER : ROUND; }
+  static constexpr float ROUND = 148, WIDER = 176, BALL = 86, INNER = 92; int picked = -1; float round_() const { return plush() ? WIDER : ROUND; }
   static constexpr float WHEEL = 166; static std::array<float, 2> seat(int one, float round, int many = PAGES - 1) { if (!one) return {0, 0}; const float a = (one - 1) * 2 * float(M_PI) / many; return {round * sinf(a), -round * cosf(a)}; } // the first stands in the middle, the others around it
-  Rows iconRows(int one) const { if (!one && figure.here()) return 0; const float at = MIDDLE + seat(one, round_())[1], half = one ? BALL / 2 + 4 : 50; return rows_between(at - half, at + half); } // 0: the middle
-  Rows pickRows(int one) const { if (apps) return iconRows(std::max(one, 0)); if (page == MOODS) { if (one <= 0) return rows_between(150, 316); const float at = MIDDLE + seat(one, ROUND, SOULS)[1]; return rows_between(at - 50, at + 50); } if (one <= 0) return rows_between(160, 300); const float at = MIDDLE + seat(one, WHEEL, SHADES)[1]; return rows_between(at - 40, at + 40); }
+  Rows iconRows(int one) const { if (!one && plush()) return 0; const float at = MIDDLE + seat(one, round_())[1], half = one ? BALL / 2 + 4 : 50; return rows_between(at - half, at + half); } // 0: the middle
+  Rows pickRows(int one) const { if (apps) return iconRows(std::max(one, 0)); if (page == MOODS) { if (one <= 0) return rows_between(150, 316); const float at = MIDDLE + seat(one, ROUND + (plush() ? 14 : 0), SOULS)[1]; return rows_between(at - 50, at + 50); } if (one <= 0) return rows_between(160, 300); const float at = MIDDLE + seat(one, WHEEL, SHADES)[1]; return rows_between(at - 40, at + 40); }
   int ringFor = -1; // the page that is bright on it. The sheet stays ready: only what looks different is written again
   void ringOf() { if (ringFor == page) return; sheets[4].stale |= (ringFor > 0 ? iconRows(ringFor) : 0) | (page > 0 ? iconRows(page) : 0); ringFor = page; }
   void pick(float x, float y) {
@@ -716,7 +726,7 @@ private:
   }
   void icons(Canvas &c, uint32_t now) const {
     static const char *NAMES[PAGES] = {"Home", "Mouse", "Claude", "Today", "Music", "Light", "Timer", "Record", "Settings", "Mood"};
-    if (figure.here()) return thin(c);
+    if (plush()) return thin(c);
     constexpr Colour DEEP_ = 0x08110D;
     if (picked > 0) c.centred(TEXT, MIDDLE + 9, NAMES[picked], INK);
     else { for (int side : {-1, 1}) c.eye(MIDDLE + side * 23, MIDDLE - 8, 24, 35, 0, shades); c.centred(SMALL, MIDDLE + 40, time(now) ? clock(time(now)) : "Home", picked ? SOFT : soul().below); }
@@ -746,67 +756,77 @@ private:
 
   // ---- The figure ----
 public:
-  Figure figure; bool figured() const { return figure.here() && choice.soul % SOULS == 0; } // so far only Cauta itself has one
-  void useFigure(const void *data, size_t size) { figure.open(data, size); Canvas::shiny = !figure.here(); remake = true; }
-  std::string acts() const { char out[60]; snprintf(out, sizeof out, "plays=%d picture=%d lean=%d tall=%d", actor.plays(), stood.pose.frame, stood.pose.lean, stood.pose.tall); return out; }
+  Figure figure; Album album; bool plush() const { return album.here(); } bool figured() const { return plush(); } // without their pictures: faces of glass
+  struct Told : std::atomic<uint32_t> { Told() : std::atomic<uint32_t>(0) {} Told(const Told &o) : std::atomic<uint32_t>(o.load()) {} using std::atomic<uint32_t>::operator=; } coming; const uint8_t *shelf = nullptr; std::function<void(int)> bring = [](int) {}; // the board unpacks one of them to `shelf` and says here who, in the highest eight bits, and how much of it is there
+  bool useAlbum(const void *data, size_t size) { album.open(data, size); Canvas::shiny = !plush(); remake = true; return plush(); }
+  void arrives(uint32_t now) { // the one that was chosen is fetched, and stands there as soon as it can
+    if (!plush()) return; const int who = choice.soul % SOULS; const size_t size = album.one(who).whole;
+    if (who != called) { called = who; complete = false; figure.close(); actor = {}; stood.pose = {}; coming = uint32_t(who) << 24; again(); bring(who); }
+    const uint32_t is = coming; const size_t loaded = int(is >> 24) == who ? is & 0xFFFFFF : 0; if (complete || !loaded) return;
+    if (!figure.here() && figure.open(shelf, size, loaded)) again();
+    if (figure.here() && loaded >= size) { complete = true; greetAt = now | 1; } }
+  int called = -1; bool complete = false;
+  std::string acts() const { char out[90]; snprintf(out, sizeof out, "who=%d whole=%d plays=%d picture=%d lean=%d tall=%d", called, complete, actor.plays(), stood.pose.frame, stood.pose.lean, stood.pose.tall); return out; }
 private:
   static const uint16_t *black() { static const uint16_t none = 0; return &none; } // a page that is black and needs no memory
-  Actor actor, points_; bool poked = false; uint32_t slept = 0;
-  struct { Figure::Pose pose; std::string top, low; bool amber = false, waves = false; float lean = 0, vl = 0, tall = 1, vt = 0, right = 0, up = 0; uint32_t at = 0; int at9 = -1; } stood;
+  Actor actor; bool poked = false; uint32_t slept = 0;
+  struct { Figure::Pose pose; std::string top, low; bool amber = false, waves = false; float lean = 0, vl = 0, tall = 1, vt = 0, right = 0, up = 0; uint32_t at = 0;  } stood;
   static constexpr float TOP = 60, BENEATH = 428, SWING = 416; // where its words stand: above it while the waves are below
-  static constexpr Colour WOOL = 0xA9D6BA, MOSS = 0x5C8F72;
-  int wants(uint32_t now) const { // what it does at this moment
+  static Colour cloth(int n) { static constexpr Colour ALL[] = {0xA9D6BA, 0xEBA9B5, 0xEBC55F, 0x7F97C6, 0xEA9560, 0x95BFDC, 0xB8A3DF, 0xDFCDA8}; return ALL[n % 8]; } // the colours of their pile
+  Colour wool() const { return cloth(choice.soul); } Colour moss() const { return mix(wool(), 0, .42f); }
+  uint32_t stirAt = 0; static constexpr uint32_t PATIENCE = 10000; // since when nothing has happened, and how long it waits until it sits down
+  int wants(uint32_t now) { // what it does at this moment
+    const int does = busy_(now); if (does >= 0 || !stirAt || finger.down) stirAt = now | 1; if (does >= 0) return does;
+    if (!faces && int32_t(now - openUntil) > 240000) return Figure::SLEEPS; if (finger.down) return Figure::REST;
+    if (ago(stirAt, now) > PATIENCE) return Figure::SITS;
+    const uint32_t slot = now / 2700, r = (slot * 2654435761u) >> 9; if (now % 2700 > 1700) return Figure::REST; // now and then it looks somewhere
+    switch (r % 8) { case 0: return Figure::LEFT; case 1: return Figure::RIGHT; case 2: return Figure::CURIOUS; case 3: return Figure::GLAD; default: return Figure::REST; } }
+  int busy_(uint32_t now) const {
     if (dizzyAt && ago(dizzyAt, now) < DIZZY && !talking) return Figure::DIZZY; if (rang) return Figure::JOY;
     if (talking || mood == "listening") return Figure::LISTENS; if (!ask.empty() || !note.empty()) return Figure::HELLO;
-    if (mood == "thinking") return Figure::THINKS; if (!hidden && (mood == "speaking" || mood == "answering")) return Figure::SPEAKS;
+    if (mood == "thinking" && !hidden) return Figure::THINKS; if (!hidden && (mood == "speaking" || mood == "answering")) return Figure::SPEAKS;
     if (greetAt && ago(greetAt, now) < 2300) return Figure::HELLO; if (liftAt && ago(liftAt, now) < 1200) return Figure::CURIOUS;
-    if (mood == "done" && !hidden) return Figure::GLAD; if (!faces && int32_t(now - openUntil) > 240000) return Figure::SLEEPS;
-    if (finger.down) return Figure::REST;
-    const uint32_t slot = now / 2700, r = (slot * 2654435761u) >> 9; if (now % 2700 > 1700) return Figure::REST; // now and then it looks somewhere
-    switch (r % 9) { case 0: return Figure::LEFT; case 1: return Figure::RIGHT; case 2: return Figure::UP; case 3: return Figure::CURIOUS; case 4: return Figure::GLAD; default: return Figure::REST; } }
+    return mood == "done" && !hidden && ago(moodAt, now) < 4000 ? int(Figure::GLAD) : -1; }
   bool swings(uint32_t now) { // it is soft: it leans when the pendant is moved, and gives way under a finger
     const float dt = std::min<uint32_t>(now - stood.at, 60) / 1000.f; if (!stood.at) stood.right = lean.right, stood.up = lean.up; stood.at = now | 1;
     stood.right += (lean.right - stood.right) * std::min(1.f, dt * 1.3f); stood.up += (lean.up - stood.up) * std::min(1.f, dt * 1.3f);
     if (poked) { poked = false; stood.vt -= .85f; }
     const float aim = -std::clamp((lean.right - stood.right) * 34, -15.f, 15.f), high = 1 + std::clamp((lean.up - stood.up) * .07f, -.05f, .05f);
     for (float left = dt; left > 0; left -= .01f) { const float d = std::min(left, .01f); stood.vl += ((aim - stood.lean) * 210 - stood.vl * 9) * d; stood.lean += stood.vl * d; stood.vt += ((high - stood.tall) * 420 - stood.vt * 13) * d; stood.tall = std::clamp(stood.tall + stood.vt * d, .90f, 1.07f); }
+    if (actor.seated(figure)) stood.lean = stood.vl = 0; // its chair stands still
     return fabsf(stood.lean) > .5f || fabsf(stood.vl) > 6 || fabsf(stood.tall - 1) > .004f || fabsf(stood.vt) > .05f; }
   static std::string ending(const std::string &says, float wide) { size_t at = 0; while (width_of(SMALL, says.c_str() + at) > wide) { const size_t gap = says.find(' ', at + 1); if (gap == std::string::npos) break; at = gap + 1; } return says.substr(at); } // of what was said, the end
   void stands(uint32_t now, const std::string &says, bool waves) {
     slept = 0;
     const bool there = first_ == black() && stood.pose.frame >= 0; const Rows others = there ? dirty : ALL_ROWS; const float passed = stood.at ? now - stood.at : 0; const auto was = stood.pose;
-    const bool moves = swings(now); actor.go(figure, std::min(passed, 200.f), wants(now), loud);
-    stood.pose = {actor.frame(figure), moves ? int(lroundf(stood.lean)) : 0, moves ? int(lroundf(stood.tall * 128)) * 2 : 256};
-    auto part = figure.differs(was, stood.pose);
+    if (!stood.at || ago(stood.at, now) > 700) stirAt = now | 1; // it has just come into view
+    const bool is = figure.here(), moves = is && swings(now); if (is) { const int wish = wants(now); actor.go(figure, std::min(passed, 200.f), complete ? wish : int(Figure::REST), loud); } else stood.at = now | 1;
+    stood.pose = {is ? actor.frame(figure) : -1, moves ? int(lroundf(stood.lean)) : 0, moves ? int(lroundf(stood.tall * 128)) * 2 : 256};
+    Figure::Part part; if (is) part = figure.differs(was, stood.pose);
     look.waves += ((waves ? 1 : 0) - look.waves) * .3f; if (!waves && look.waves < .03f) look.waves = 0;
     if (look.waves > 0 || stood.waves) { part.add(SWING - 23, SWING + 23, int(MIDDLE - SPAN) - 2, int(MIDDLE + SPAN) + 3); threads(now, SWING, 15); }
     const bool waved = stood.waves; stood.waves = look.waves > 0;
-    const bool amber = rang || !ask.empty() || !note.empty(); const std::string top = waves ? ending(says, 268) : time(now) ? clock(time(now)) : "", low = waves ? "" : ending(says, 210);
+    const bool amber = rang || !ask.empty() || !note.empty(); const std::string top = waves ? ending(says, 268) : time(now) ? clock(time(now)) : "", low = waves ? "" : is ? ending(says, 210) : soul().name;
     if (top != stood.top || waved != stood.waves) part.add(TOP - 24, TOP + 8, 90, 376); if (low != stood.low || amber != stood.amber) part.add(BENEATH - 22, BENEATH + 8, 116, 350); stood.top = top; stood.low = low; stood.amber = amber;
     first = black(); live = [this](Canvas &c) { standing(c); }; liveRows = ALL_ROWS; lively = moves || look.waves > 0; dirty |= part.rows; own = others ? 0 : dirty; ownAcross = part.across(); }
   void standing(Canvas &c) const {
-    figure.paint(c, stood.pose);
+    if (figure.here()) figure.paint(c, stood.pose);
     if (c.sees(TOP - 24, TOP + 8)) c.centred(SMALL, TOP, stood.top, INK, stood.waves ? 1 : .8f);
     if (!stood.low.empty() && c.sees(BENEATH - 22, BENEATH + 8)) c.centred(SMALL, BENEATH, stood.low, stood.amber ? AMBER : SOFT);
-    if (stood.waves && c.sees(SWING - 23, SWING + 23)) waves(c, WOOL, MOSS, MOSS); }
+    if (stood.waves && c.sees(SWING - 23, SWING + 23)) waves(c, wool(), moss(), moss()); }
   void slumbers(uint32_t now) { // on its cable, at night: one small light that breathes, and never stays at one place for long
     const uint32_t minute = now / 60000; const float x = MIDDLE + int(minute * 37 % 81) - 40, y = MIDDLE + int(minute * 53 % 81) - 40, much = .30f + .30f * sinf(now / 900.f); const bool there = first_ == black() && slept;
-    dirty |= there ? rows_between(y - 8, y + 8) | (slept != minute + 1 ? ALL_ROWS : 0) : ALL_ROWS; slept = minute + 1; first = black(); liveRows = ALL_ROWS; live = [x, y, much](Canvas &c) { c.disc(x, y, 5, WOOL, much); }; stood.pose = {}; stood.at = 0; }
-  // In the menu it stands in the middle and points at what the finger is on
-  static constexpr float NAME = 338;
-  void points(uint32_t now) {
-    const Rows others = first_ == first && stood.at9 >= 0 ? dirty : ALL_ROWS; const float passed = stood.at ? now - stood.at : 34; stood.at = now | 1; const auto was = stood.pose; const auto &all = figure.clip(Figure::POINTS), &one = figure.clip(Figure::SMALL); const int n = all.round;
-    int to = was.frame;
-    if (picked > 0) { const int aim = (picked - 1) * n / (PAGES - 1); int from = was.frame >= all.first && was.frame < all.first + n ? was.frame - all.first : aim; int by = ((aim - from) % n + n) % n; if (by > n / 2) by -= n; from += std::clamp(by, -2, 2); to = all.first + (from + n) % n; }
-    else { points_.go(figure, passed, Figure::REST, 0); const int f = points_.frame(figure), rest = figure.clip(Figure::REST).first + figure.clip(Figure::REST).round; to = one.first + (f >= rest && (f - rest) % 2 ? one.round : 0); }
-    stood.pose = {to, 0, 256}; auto part = figure.differs(was.frame >= all.first ? was : Figure::Pose{}, stood.pose); const int name = std::max(picked, 0); const std::string low = name ? NAMES[name] : ""; if (low != stood.low || stood.at9 < 0) part.add(NAME - 24, NAME + 12, 146, 322); stood.low = low; stood.at9 = name; stood.top = "";
-    const uint16_t *under = first; live = [this, under](Canvas &c) { for (int y = c.from; y < c.to; y++) memcpy(c.points + y * c.wide + c.left, under + y * SIDE + c.left, (c.right - c.left) * 2); figure.paint(c, stood.pose); c.centred(TEXT, NAME, stood.low, INK); };
-    liveRows = rows_between(124, 354); dirty |= part.rows; own = others ? 0 : dirty; ownAcross = part.across(); }
+    dirty |= there ? rows_between(y - 8, y + 8) | (slept != minute + 1 ? ALL_ROWS : 0) : ALL_ROWS; slept = minute + 1; first = black(); liveRows = ALL_ROWS; live = [x, y, much, k = wool()](Canvas &c) { c.disc(x, y, 5, k, much); }; stood.pose = {}; stood.at = 0; }
+  void middle(uint32_t now) { // of the menu: what the finger is on, or the time
+    const std::string is = picked > 0 ? NAMES[picked] : time(now) ? clock(time(now)) : ""; if (is != named || first_ != first) dirty |= rows_between(MIDDLE - 26, MIDDLE + 26); named = is;
+    const uint16_t *under = first; live = [this, under](Canvas &c) { for (int y = c.from; y < c.to; y++) memcpy(c.points + y * c.wide + c.left, under + y * SIDE + c.left, (c.right - c.left) * 2); c.centred(TEXT, MIDDLE + 9, named, picked > 0 ? INK : SOFT); };
+    liveRows = rows_between(MIDDLE - 26, MIDDLE + 26); stood.pose = {}; stood.at = 0; }
+  std::string named;
   static constexpr const char *NAMES[PAGES] = {"Home", "Mouse", "Claude", "Today", "Music", "Light", "Timer", "Record", "Settings", "Mood"};
   void thin(Canvas &c) const { // icons of one thin line. What is picked lies on a full, quiet colour
     for (int n = 1; n < PAGES; n++) {
       const auto at = seat(n, WIDER); const float x = MIDDLE + at[0], y = MIDDLE + at[1]; if (!c.sees(y - 42, y + 42)) continue;
-      const bool on = n == picked, here = n == page; const Colour k = on ? 0x131512 : here ? WOOL : INK; constexpr float W = 1.35f; if (on) c.disc(x, y, 38, WOOL);
+      const bool on = n == picked, here = n == page; const Colour k = on ? 0x131512 : here ? wool() : INK; constexpr float W = 1.35f; if (on) c.disc(x, y, 38, wool());
       auto line = [&](std::initializer_list<float> all) { const float *p = all.begin(); for (size_t i = 0; i + 3 < all.size(); i += 2) c.line(x + p[i], y + p[i + 1], x + p[i + 2], y + p[i + 3], W, k); };
       if (n == MACMOUSE) line({-8, -13, -8, 10, -3, 5, 1.5f, 13, 5, 11.4f, .8f, 3.4f, 8, 2.6f, -8, -13});
       else if (n == CLAUDE) { c.arc(x, y - 1, 14.5f, W, -150, 150, k); line({-7.2f, 11.5f, -10.5f, 17, -1, 13.6f}); c.arc(x, y - 1, 14.5f, W, 150, 184, k); for (int i = -1; i < 2; i++) c.disc(x + i * 6, y - 1, 1.9f, k); }

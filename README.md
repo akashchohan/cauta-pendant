@@ -15,7 +15,7 @@ It does no thinking itself. It is the face and ears of an assistant that runs so
 | Air mouse, trackpad, keyboard, volume keys (Bluetooth) | Talk: hold, speak, read and hear the answer |
 | Records the day to its card, only when somebody speaks | Today, music, and light: each lamp or all, with colours |
 | Marks moments with one tap | Questions that need a yes or a no |
-| Cauta as a small plush figure that breathes, waves, listens and talks; seven more characters, so far only with a face; a timer that you twist, settings; a small motor that is felt | Each character talks in its own way and with its own voice |
+| Eight small plush characters that breathe, wave, listen and talk, each with its own gestures and its own chair; a timer that you twist, settings; a small motor that is felt | Each character talks in its own way and with its own voice |
 | It feels it: tilt it and it leans, shake it and it gets dizzy, touch it and it gives way | |
 
 ![The mouse: its page, in the air, as a trackpad, the keyboard](docs/mouse.jpg)
@@ -70,17 +70,18 @@ Hold a finger on the glass and speak. The example saves what you said as a sound
 
 | Do | What happens |
 | --- | --- |
-| Hold a finger on the glass, or the button on its side | It listens until you let go. Waves move with your voice, and with its own |
+| Hold a finger on Cauta, or hold the button on its side | It listens until you let go, and only then. Waves move with your voice, and with its own |
 | Tap while it speaks | You read the answer instead |
-| Tap it, swipe up, or tap the small circle below | All pages as icons around it. Tap one, or glide round and let go: it points at what your finger is on. A tap on it leads home |
-| Swipe sideways | One step back |
+| Tap Cauta, or tap the small circle below | All pages as icons in a circle. A tap opens one |
+| Swipe, in any direction, or press the side button | Back home, from everywhere |
 | **Mood** | Pick who it is: Cauta, Romantic, Funny, Strict, Coach, Chill, Attitude or Wise |
 | **Timer** | Turn a finger round the circle, a turn is an hour. Or hold the middle and turn the whole pendant. It starts by itself; a tap pauses it, the X ends it |
 | **Light** | Turn the circle for how bright, tap for on and off; below: which lamp, and its colour |
 | Shake it | It gets dizzy. What speaks or rings is silent |
 | Lay it on its face | Silent, too |
 | Press the side button twice | A moment of your day begins or ends |
-| Leave it alone, or let it hang | Only the figure. Others never see your things |
+| Leave it alone at home | It walks to its chair at the back and sits down, later it sleeps there. It comes when you touch it or talk to it. Shaken, it falls off |
+| Leave it alone on a page | The page stays until the glass goes dark. Then it is home again |
 | Lift it to your eyes | It wakes and turns the picture round for you |
 | Power key, short | Sleep and wake |
 

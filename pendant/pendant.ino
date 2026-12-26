@@ -10,6 +10,7 @@
 #include <Preferences.h>
 #include <SD_MMC.h>
 #include <esp_partition.h>
+#include <miniz.h>
 #include "board.h"
 #include "face.h"
 #include "touch.h"
@@ -426,11 +427,28 @@ void feeling(void *) {
 void *roomy(size_t size) { return ps_malloc(size); }
 StreamBufferHandle_t stream(size_t size) { return xStreamBufferCreateWithCaps(size, 1, MALLOC_CAP_SPIRAM); }
 
-const uint8_t *drawn = nullptr; size_t drawnSize = 0;
-void figure() { // its pictures lie in the part of the flash that the program does not use. flash.sh writes them there; without them the old face is on the glass
-  const esp_partition_t *is = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_FAT, nullptr); const void *at = nullptr; esp_partition_mmap_handle_t handle;
-  if (!is || esp_partition_mmap(is, 0, is->size, ESP_PARTITION_MMAP_DATA, &at, &handle) != ESP_OK) at = nullptr;
-  drawn = (const uint8_t *)at; drawnSize = at ? is->size : 0; face.useFigure(drawn, drawnSize); }
+// Cauta's figures lie packed in their own part of the flash (partitions.csv); flash.sh writes them there. The chosen one is unpacked to the big
+// memory, by a helper on the other core. Without them the old faces are on the glass
+const uint8_t *drawn = nullptr; uint8_t *unpacked = nullptr; TaskHandle_t unpacker = nullptr; std::atomic<int> wanted{-1}; volatile uint32_t unpackedIn = 0;
+void unpacking(void *) {
+  auto *how = (tinfl_decompressor *)heap_caps_malloc(sizeof(tinfl_decompressor), MALLOC_CAP_SPIRAM);
+  for (int done = -1;;) {
+    if (done == wanted) { ulTaskNotifyTake(pdTRUE, portMAX_DELAY); if (done == wanted) continue; }
+    const int who = done = wanted; const Album::One one = face.album.one(who); const uint8_t *in = face.album.data(who); size_t from = 0, to = 0; const uint32_t began = millis(); if (!how) continue; tinfl_init(how);
+    while (wanted == who) {
+      size_t takes = std::min<size_t>(one.packed - from, 8192), gives = one.whole - to; const bool more = from + takes < one.packed;
+      const tinfl_status is = tinfl_decompress(how, in + from, &takes, unpacked, unpacked + to, &gives, TINFL_FLAG_PARSE_ZLIB_HEADER | TINFL_FLAG_COMPUTE_ADLER32 | TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF | (more ? TINFL_FLAG_HAS_MORE_INPUT : 0));
+      from += takes; to += gives; if (is < TINFL_STATUS_DONE) break; // broken: it stays away
+      if (wanted == who && (is == TINFL_STATUS_DONE ? to == one.whole : to < one.whole)) face.coming = uint32_t(who) << 24 | uint32_t(to);
+      if (is == TINFL_STATUS_DONE) { unpackedIn = millis() - began; break; }
+      vTaskDelay(1);
+    } } }
+void figures() {
+  const esp_partition_t *is = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "figures"); const void *at = nullptr; esp_partition_mmap_handle_t handle;
+  if (!is || esp_partition_mmap(is, 0, is->size, ESP_PARTITION_MMAP_DATA, &at, &handle) != ESP_OK || !face.useAlbum(at, is->size)) return;
+  drawn = (const uint8_t *)at; unpacked = (uint8_t *)heap_caps_malloc(face.album.largest(), MALLOC_CAP_SPIRAM);
+  if (!unpacked || xTaskCreatePinnedToCoreWithCaps(unpacking, "unpacking", 4096, nullptr, 2, &unpacker, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) { face.useAlbum(nullptr, 0); return; }
+  face.shelf = unpacked; face.bring = [](int who) { wanted = who; xTaskNotifyGive(unpacker); }; }
 
 void setup() {
   heap_caps_malloc_extmem_enable(200); // what is not tiny and does not ask for quick memory goes to the big one: the radio and the picture need the quick one
@@ -440,10 +458,9 @@ void setup() {
   cable = xSemaphoreCreateMutex(); remotes = xSemaphoreCreateMutex(); touches = xQueueCreate(64, sizeof(Felt_));
   lines = xQueueCreate(64, sizeof(std::string *)); packets = xQueueCreate(40, PACKET); wishes = xQueueCreate(16, sizeof(std::string *));
   playing = stream(RATE * 2 * 6); taping = stream(RATE * 2 * 4); // 6 and 4 seconds
-  face.keepIn(roomy);
+  figures(); face.keepIn(roomy);
   if (!face.ready() || !playing || !taping) for (;;) { Serial.println("v=1 pendant parts=no-memory"); delay(2000); } // PSRAM is off or missing
   ring.begin(roomy);
-  figure();
 
   kept.begin("cauta");
   startedBy = esp_reset_reason(); Wire.begin(BUS_DATA, BUS_CLOCK, 400000); powerOn = get(POWER, 0x20); powerOff = get(POWER, 0x21);
@@ -588,8 +605,8 @@ void own(const std::string &order) { // from try_board.py: to try the board
     write((const uint8_t *)words, strlen(words));
   }
   else if (order == "!figure") { // are its pictures here, what does it do, and how quickly are they read
-    char words[160]; const uint32_t from = micros(); uint32_t sum = 0; if (drawn) for (size_t i = 0; i < 1 << 20; i += 4) sum += *(const uint32_t *)(drawn + 65536 + i); const uint32_t took = micros() - from;
-    snprintf(words, sizeof words, "figure here=%d %s megabyte=%lu us sum=%lx\n", face.figure.here(), face.acts().c_str(), (unsigned long)took, (unsigned long)sum); write((const uint8_t *)words, strlen(words)); }
+    char words[160]; snprintf(words, sizeof words, "figure album=%d here=%d %s unpacked=%lu ms\n", face.album.here(), face.figure.here(), face.acts().c_str(), (unsigned long)unpackedIn); write((const uint8_t *)words, strlen(words)); }
+  else if (order.rfind("!soul ", 0) == 0) { face.choice.soul = constrain(atoi(order.c_str() + 6), 0, SOULS - 1); face.fresh = true; } // only shown, not kept
   else if (order == "!watch") watched = !watched;
   else if (order.rfind("!tilt ", 0) == 0) pretend = sscanf(order.c_str() + 6, "%f %f %f", &held[0], &held[1], &held[2]) == 3; // "!tilt off": the chip again
   else if (order == "!up") face.touch(0, 0, false, millis());
