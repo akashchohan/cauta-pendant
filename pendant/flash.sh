@@ -40,8 +40,9 @@ if [ ! -f "$first" ]; then
 fi
 figure=../build/cauta.fig # its movements, beside the program: python3 ../figure/pack.py draws them (once, about a minute, needs a Mac)
 if [ -f "$figure" ]; then
+  # they begin with a check over all of them: the same beginning means they are there already
   rm -f "$build/there.bin"; sleep 3; "$T" --port "$port" read-flash 0x610000 0x1000 "$build/there.bin" >/dev/null 2>&1 || true
-  if [ "$(head -c 12 "$figure" | xxd -p)" != "$(head -c 12 "$build/there.bin" 2>/dev/null | xxd -p)" ]; then # they begin with a check over all of them echo "Writing its movements, $(($(stat -f %z "$figure") / 1000000)) MB"; sleep 3; "$T" --port "$port" write-flash 0x610000 "$figure" 2>&1 | grep -E "Wrote|verified|rror" || { echo "The movements were not written"; exit 1; }; fi
+  if [ "$(head -c 12 "$figure" | xxd -p)" != "$(head -c 12 "$build/there.bin" 2>/dev/null | xxd -p)" ]; then echo "Writing its movements, $(($(stat -f %z "$figure") / 1000000)) MB"; sleep 3; "$T" --port "$port" write-flash 0x610000 "$figure" 2>&1 | grep -E "Wrote|verified|rror" || { echo "The movements were not written"; exit 1; }; fi
 else echo "Without the figure: ../build/cauta.fig is not there, so the old face is shown"; fi
 sleep 3 # it starts again after each step
 echo "Writing to $port"
