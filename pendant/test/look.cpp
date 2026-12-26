@@ -31,13 +31,17 @@ static void sent(const Ring &ring, const Face &f, bool all) {
   f.paint(ring, full, 0, SIDE);
   for (int i = 0; i < SIDE * SIDE; i++) { const float x = i % SIDE - MIDDLE + .5f, y = i / SIDE - MIDDLE + .5f; if (x * x + y * y < 233.5f * 233.5f && glass[i] != full[i]) wrong++; }
 }
+static std::vector<uint8_t> movements; // the figure's pictures, if FIGURE names them: the board reads them from beside the program
+static void dress(Face &f) { f.useFigure(movements.data(), movements.size()); }
 int main(int, char **argv) {
+  if (const char *name = getenv("FIGURE")) if (*name) if (FILE *f = fopen(name, "rb")) { fseek(f, 0, SEEK_END); movements.resize(ftell(f)); rewind(f); if (fread(movements.data(), 1, movements.size(), f) != movements.size()) movements.clear(); fclose(f); uint32_t is = 0; if (movements.size() > 12) memcpy(&is, &movements[4], 4);
+    Figure t; if (!t.open(movements.data(), movements.size()) || Figure::check(&movements[12], movements.size() - 12) != is) { printf("the figure's pictures are broken\n"); return 1; } if (t.open(movements.data(), movements.size() / 2)) { printf("half a file is taken for a whole one\n"); return 1; } }
   const std::string to = std::string(argv[1]) + "/", part = getenv("PART") ? getenv("PART") : ""; auto wants = [&](const char *one) { return part.empty() || part == one; };
   static Ring ring; ring.begin(malloc);
   auto paint = [&](const Face &f) { for (int y = 0; y < SIDE; y += 20) f.paint(ring, points + y * SIDE, y, std::min(20, SIDE - y)); flipped(points, SIDE * SIDE); }; // in strips, like the board
   uint32_t now = 1000;
   auto face = [&](std::initializer_list<const char *> lines) {
-    Face f; f.keepIn(malloc); f.board.battery = 80; f.board.card = 29000; f.board.cable = true;
+    Face f; f.keepIn(malloc); dress(f); f.board.battery = 80; f.board.card = 29000; f.board.cable = true;
     for (auto line : {"clock 1766591040\t0", "mood rest", "weather 9\tCloudy", "today 18:00\tCall the workshop about the hinge\\n19:30\tDinner\\n21:00\tCharge the glasses", "light 1\t62\tBedroom", "music 1\tClair de lune\tClaude Debussy", "devices iPhone\t82\t0\t\\nGlasses\t58\t0\t\\nMac\t\t0\thelps\\nRaspberry Pi\t\t0\t51 °C"}) f.take(line, now);
     for (auto line : lines) f.take(line, now);
     f.wake(now); f.show("home");
@@ -59,6 +63,14 @@ int main(int, char **argv) {
       if (seen || none > 40) { printf("the glass shows a picture half written: %d times, no room %d\n", seen, none); wrong++; }
     }
   shot(face({}), "01-home");
+  { Face f = face({}); f.show("apps"); shot(f, "24-menu"); // all icons, and what the finger is on
+    for (int n : {1, 3, 5, 8}) { const float a = (n - 1) * 2 * float(M_PI) / 9; f.touch(MIDDLE + 170 * sinf(a), MIDDLE - 170 * cosf(a), true, now += 20); for (int i = 0; i < 25; i++) if (f.draw(ring, now += 34)) paint(f); f.fresh = true; f.draw(ring, now += 34); paint(f); save(to + "24-on-" + char('0' + n)); }
+    f.touch(MIDDLE, MIDDLE, true, now += 20); f.touch(MIDDLE, MIDDLE, false, now += 60); f.draw(ring, now += 34); if (f.apps || f.where()) { printf("a tap on Cauta does not lead home\n"); wrong++; } }
+  if (!movements.empty()) { // it goes from one thing to the next without a jump, and answers at once
+    Face f = face({}); for (int i = 0; i < 60; i++) if (f.draw(ring, now += 34)) paint(f);
+    f.take("mood listening", now); int n = 0; while (f.acts().find("plays=6") == std::string::npos && n < 60) { f.draw(ring, now += 34); n++; } if (n > 12) { printf("it needs %d pictures to listen\n", n); wrong++; }
+    f.take("mood rest", now); for (n = 0; f.acts().find("plays=6") != std::string::npos && n < 60; n++) f.draw(ring, now += 34); if (n > 12) { printf("it needs %d pictures to rest\n", n); wrong++; }
+    int most = 0; for (int i = 0; i < 40; i++) { f.tilt(.3f, i & 1 ? 1.1f : -1.1f, .6f, now); if (f.draw(ring, now += 34)) paint(f); most = std::max(most, abs(atoi(f.acts().c_str() + f.acts().find("lean=") + 5))); } if (most < 2 || most > 40) { printf("shaken it leans by %d points\n", most); wrong++; } }
   for (auto name : {"today", "light", "music", "record", "timer", "moods"}) { Face f = face({}); f.show(name); shot(f, (std::string("02-") + name).c_str()); }
   { // the keyboard
     Face f = face({"chat c1\tPendant\tdone\tReady."}); std::string said; f.say = [&](const std::string &w) { said += w + ";"; }; f.show("claude"); f.draw(ring, now += 20);
@@ -121,7 +133,7 @@ int main(int, char **argv) {
     shook.clear(); f.take("ask 5\tSend it?\t", now); f.take("ask ", now); if (shook != "3") { printf("a question shakes %s\n", shook.c_str()); wrong++; } f.choice.buzz = false; f.take("note Hello", now); f.take("note ", now); if (shook != "3") { printf("it shakes although it is off\n"); wrong++; }
     f.take("mood listening", now); f.take("heard ", now); turn(400); f.board.loud = .05f; shot(f, "22-listens"); f.take("mood thinking", now); f.board.loud = 0; shot(f, "22-thinks"); f.take("doing Looks at your reminders", now); shot(f, "22-doing"); }
   { // the light under a finger
-    Face f = face({}); f.show("music"); f.draw(ring, now += 20); paint(f); f.touch(233, 272, true, now += 20); f.draw(ring, now += 20); paint(f); save(to + "23-touched"); if (!f.changed || f.changed == ALL_ROWS) { printf("a touch draws nothing, or everything\n"); wrong++; } f.touch(233, 272, false, now += 60); }
+    Face f = face({}); f.show("music"); f.draw(ring, now += 20); paint(f); f.touch(233, 272, true, now += 20); f.draw(ring, now += 20); paint(f); save(to + "23-touched"); if ((!f.changed && movements.empty()) || f.changed == ALL_ROWS) { printf("a touch draws nothing, or everything\n"); wrong++; } f.touch(233, 272, false, now += 60); }
   { // all pages as icons: a swipe up or the small circle opens them, a tap or a gliding finger chooses
     Face f = face({}); std::string said; f.say = [&](const std::string &w) { said += w + ";"; }; f.board.power = false; int ticks = 0; f.shake = [&](int) { ticks++; };
     auto down = [&](float x, float y) { f.touch(x, y, true, now += 16); f.draw(ring, now); }; auto up = [&](float x, float y) { f.touch(x, y, false, now += 16); f.draw(ring, now); now += 400; f.draw(ring, now); };
@@ -221,7 +233,7 @@ int main(int, char **argv) {
   shot(face({"ask 12\tDelete 3 files from Documents?\tDraft one.pages, Draft two.pages"}), "08-ask");
   shot(face({"note Your glasses are at 20%. Time to charge them."}), "09-note");
   { Face f = face({}); f.board.code = 42917; shot(f, "10-code"); }
-  { Face f; f.keepIn(malloc); shot(f, "11-first"); }
+  { Face f; f.keepIn(malloc); dress(f); shot(f, "11-first"); }
   { Face f = face({}); f.touch(330, 200, true, now); for (int x = 330; x > 150; x -= 20) f.touch(x, 200, true, now += 16); shot(f, "13-sliding"); f.touch(150, 200, false, now); for (int i = 0; i < 60; i++) if (f.draw(ring, now += 16)) paint(f); shot(f, "14-slid"); }
   { Face f = face({}); now += 100000; shot(f, "12-asleep"); now = 1000; }
   }
@@ -230,7 +242,7 @@ int main(int, char **argv) {
     for (int anew = 0; anew < 2; anew++) {
       if (!wants(anew ? "anew" : "asis")) continue;
       static Ring own[2]; own[anew].begin(malloc);
-      Face f; f.keepIn(malloc); f.board.battery = 80; f.board.card = 29000; f.board.cable = true; now = 5000; memset(glass, 0, sizeof glass);
+      Face f; f.keepIn(malloc); dress(f); f.board.battery = 80; f.board.card = 29000; f.board.cable = true; now = 5000; memset(glass, 0, sizeof glass);
       auto news = [&](std::initializer_list<const char *> lines) { for (auto line : lines) f.take(line, now); };
       news({"clock 1766591040\t0", "mood rest", "weather 9\tCloudy", "today 18:00\tCall the workshop", "light 1\t62\tBedroom", "music 1\tClair de lune\tClaude Debussy"});
       float x = 0, y = 0;

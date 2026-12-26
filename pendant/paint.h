@@ -11,7 +11,7 @@
 
 constexpr int SIDE = 466, MIDDLE = SIDE / 2;
 using Colour = uint32_t; // 0xRRGGBB
-constexpr Colour INK = 0xEEF3F0, SOFT = 0x93A09A, MINT = 0x5FE3A1, LIME = 0xB4F27A, TEAL = 0x12A08C, AMBER = 0xF0B46A, RED = 0xF07A6A, GLASS = 0x9FE8C8;
+constexpr Colour INK = 0xF3EEE4, SOFT = 0x9A948A, MINT = 0x9AD3B1, LIME = 0xD9E3B4, TEAL = 0x5E9C7E, AMBER = 0xF0B46A, RED = 0xE8695B, GLASS = 0x9FE8C8, DISC = 0x1B1A1B;
 
 // 16 bits a point, with its two bytes the other way round: so the screen wants them, and so they lie in memory everywhere here
 inline uint16_t packed(Colour c) { return __builtin_bswap16((c >> 8 & 0xF800) | (c >> 5 & 0x07E0) | (c >> 3 & 0x001F)); }
@@ -106,6 +106,7 @@ struct Canvas {
   int from = 0, to = SIDE;                // rows that may be painted
   int fadeTop = 0, fadeBottom = 0;        // and over how many of them words come and go,
   int top = 0, bottom = SIDE;             // below the one and above the other
+  static inline bool shiny = false;       // panes of glass instead of plain buttons, as it was before the figure
   float shift = 0;                        // everything moves sideways by this, while pages slide
   int left = 0, right = SIDE, wide = SIDE; // the columns there are, and how far one row is from the next
 
@@ -204,7 +205,9 @@ struct Canvas {
   }
   // A thick pane of glass that catches the light: a window's reflection in its upper half, light that gathers at its lower edge,
   // and a rim that is bright where it looks up. much: 1 calm, 2.6 pressed
+  // A plain, dark button. c: what it says by its colour; much: 1 calm, 2.6 pressed
   void glass(float cx, float cy, float w, float h, float r, Colour c = GLASS, float much = 1) {
+    if (!shiny) { const float strong = c == GLASS ? 0 : much >= 2 ? .42f : .16f; block(cx, cy, w, h, std::min({r, w / 2, h / 2}), c == GLASS && much >= 2 ? 0x343334 : mix(DISC, c, strong)); return; }
     cx += shift; r = std::min({r, w / 2, h / 2});
     const float red = c >> 16 & 255, green = c >> 8 & 255, blue = c & 255, strong = .55f + .45f * much;
     for (int y = std::max(from, int(cy - h / 2) - 1); y <= std::min(to - 1, int(cy + h / 2) + 1); y++) {

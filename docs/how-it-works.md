@@ -7,6 +7,7 @@ An Arduino sketch without extra libraries. Everything that needs no board (scree
 | `pendant.ino` | The tasks: fast lane, sound, card, cable, Bluetooth, screen |
 | `board.h` | The chips |
 | `face.h`, `paint.h` | Screens and pages, drawing |
+| `figure.h`, `../figure/` | Cauta's figure: plays its movements; how they are drawn and packed on a Mac |
 | `souls.h` | The characters: eyes, lids, mouth, colours, how lively. A line each |
 | `touch.h`, `mouse.h` | When a finger begins and ends; what fingers and hand do as a mouse |
 | `days.h` | When the recorder opens |
@@ -39,12 +40,13 @@ An Arduino sketch without extra libraries. Everything that needs no board (scree
 
 ## Smooth pictures
 
-Measured on the board, pictures a second: at rest 30 (only the ring is sent; more would only cost battery), scrolling an answer 42 to 45, turning the light over 70. The face 30, up to 37 when it is shaken, 23 while it listens or speaks with its waves. A full picture takes 19 ms to send at 40 MHz.
+Measured on the board, pictures a second: at rest 30 (only the ring is sent; more would only cost battery), scrolling an answer 42 to 45, turning the light over 70. The figure 30 while it rests, about 60 while it listens, thinks, speaks or is shaken; the finger in the menu about 100. A full picture takes 19 ms to send at 40 MHz.
 
 - Only rows that changed are drawn and sent (`Rows`, `choose` in `paint.h`).
 - The big memory is slow, so what moves with the finger is drawn straight for the screen (`LIVE` in `face.h`).
 - News waits until the finger is gone, and the ring stands still.
-- The face is a ball of glass that is worked out once for each character's colour. Only the rows with eyes, mouth, words and waves are drawn; a lid is the ball's own glass, laid back over the eye.
+- The figure is not worked out on the board. `python3 figure/pack.py` draws 391 pictures of its movements in 3D on a Mac (a minute) into `build/cauta.fig`, 7 MB with 256 colours; `flash.sh` writes them to the part of the flash beside the program, where they are read from directly. Most pictures hold only what differs from another one, and only the rows and columns that change go to the glass: 2 ms for the figure at rest, where the glass face needed 23. Leaning and giving way are worked out live, row by row. Between two movements it always passes through its resting pose, so nothing jumps.
+- Without these pictures, and for the seven other characters, there is the face: a ball of glass that is worked out once for each character's colour. Only the rows with eyes, mouth, words and waves are drawn; a lid is the ball's own glass, laid back over the eye.
 - What changed goes out first and only as wide as it is, then the ring, which nobody sees torn. With the face, the ring comes along with every second picture. Before that, every picture of the calm face was seen half written; now none of 122.
 - Pictures begin only when writing and reading cannot cross, so none is torn. The chip's own beat on GPIO 13 tells when.
 
@@ -54,7 +56,7 @@ Measured on the board, pictures a second: at rest 30 (only the ring is sent; mor
 
 ## Memory
 
-The quick memory is small. With the mouse and the card there are about 24 KB left (`!glass`). Three helpers keep their notes in the big memory; only tasks that never write to the flash may do that. Below about 10 KB the card no longer starts.
+The quick memory is small. With the mouse and the card there are about 27 KB left (`!glass`). Three helpers keep their notes in the big memory; only tasks that never write to the flash may do that. Below about 10 KB the card no longer starts.
 
 ## Recording
 

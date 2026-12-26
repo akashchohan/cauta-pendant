@@ -9,6 +9,7 @@
 #include <BLE.h>
 #include <Preferences.h>
 #include <SD_MMC.h>
+#include <esp_partition.h>
 #include "board.h"
 #include "face.h"
 #include "touch.h"
@@ -425,6 +426,12 @@ void feeling(void *) {
 void *roomy(size_t size) { return ps_malloc(size); }
 StreamBufferHandle_t stream(size_t size) { return xStreamBufferCreateWithCaps(size, 1, MALLOC_CAP_SPIRAM); }
 
+const uint8_t *drawn = nullptr; size_t drawnSize = 0;
+void figure() { // its pictures lie in the part of the flash that the program does not use. flash.sh writes them there; without them the old face is on the glass
+  const esp_partition_t *is = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_FAT, nullptr); const void *at = nullptr; esp_partition_mmap_handle_t handle;
+  if (!is || esp_partition_mmap(is, 0, is->size, ESP_PARTITION_MMAP_DATA, &at, &handle) != ESP_OK) at = nullptr;
+  drawn = (const uint8_t *)at; drawnSize = at ? is->size : 0; face.useFigure(drawn, drawnSize); }
+
 void setup() {
   heap_caps_malloc_extmem_enable(200); // what is not tiny and does not ask for quick memory goes to the big one: the radio and the picture need the quick one
   Serial.setRxBufferSize(16384); Serial.setTxBufferSize(8192);
@@ -436,6 +443,7 @@ void setup() {
   face.keepIn(roomy);
   if (!face.ready() || !playing || !taping) for (;;) { Serial.println("v=1 pendant parts=no-memory"); delay(2000); } // PSRAM is off or missing
   ring.begin(roomy);
+  figure();
 
   kept.begin("cauta");
   startedBy = esp_reset_reason(); Wire.begin(BUS_DATA, BUS_CLOCK, 400000); powerOn = get(POWER, 0x20); powerOff = get(POWER, 0x21);
@@ -572,6 +580,9 @@ void own(const std::string &order) { // from try_board.py: to try the board
     snprintf(words, sizeof words, "felt %lu said=%d is=%d %d,%d %02x%02x%02x%02x%02x%02x%02x\n", (unsigned long)one.at, one.said, one.is, one.x, one.y, one.raw[0], one.raw[1], one.raw[2], one.raw[3], one.raw[4], one.raw[5], one.raw[6]);
     write((const uint8_t *)words, strlen(words));
   }
+  else if (order == "!figure") { // are its pictures here, what does it do, and how quickly are they read
+    char words[160]; const uint32_t from = micros(); uint32_t sum = 0; if (drawn) for (size_t i = 0; i < 1 << 20; i += 4) sum += *(const uint32_t *)(drawn + 65536 + i); const uint32_t took = micros() - from;
+    snprintf(words, sizeof words, "figure here=%d %s megabyte=%lu us sum=%lx\n", face.figure.here(), face.acts().c_str(), (unsigned long)took, (unsigned long)sum); write((const uint8_t *)words, strlen(words)); }
   else if (order == "!watch") watched = !watched;
   else if (order.rfind("!tilt ", 0) == 0) pretend = sscanf(order.c_str() + 6, "%f %f %f", &held[0], &held[1], &held[2]) == 3; // "!tilt off": the chip again
   else if (order == "!up") face.touch(0, 0, false, millis());

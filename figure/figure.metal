@@ -55,6 +55,7 @@ static Hit map(float3 world, constant float *P) {
   // eyes: beads that sit in the pile, and lids of its own fabric
   const float ex = P[APART], ey = .015, r = P[EYE];
   for (int i = 0; i < 2; i++) { const float side = i ? 1 : -1, big = who == FUNNY ? (i ? .90 : 1.12) : 1, R = r * big; float3 c = float3(side * ex, ey, 0); c.z = front(c.xy, P) + .012 - R * .45;
+    if (P[LIDL + i] > .93) continue; // closed: a line in its face, see look()
     float3 e = q - c; put(h, ell(e, float3(R, R * 1.14, R * .92)), BEAD, float3(e.x, e.y, e.z) / R);
     const float lid = min(P[LIDL + i], .84); if (lid > .01) { const float tilt = P[LIDTILT] * -side; float cut = R * 1.25 - lid * R * 2.45; float3 l = e; l.xy = rot(tilt) * l.xy; float shell = ell(e, float3(R, R * 1.14, R * .92) + .020); put(h, max(shell, cut - l.y) * .8, LID, q + float3(0, 7, 0)); }
     if (P[BROWS] > 0) { const float a = P[BROWL + i]; float3 o = float3(side * ex, ey + R * 1.14 + .085, 0); float3 k = q - o; k.xy = rot(-side * a) * k.xy; o.z = front(o.xy, P); k.z = q.z - o.z; put(h, cone(k, float3(-R * .85, 0, 0), float3(R * .85, 0, 0), .024 * P[BROWS], .024 * P[BROWS]), BROW, k); }
@@ -142,6 +143,7 @@ static float4 look(float3 o, float3 v, constant float *P, float seed) {
         else if (q.z > 0) { // its face: lighter around the eyes, warm cheeks, and the mouth
           const float mask = smoothstep(.10, -.06, length((q.xy - float2(0, -.075)) / float2(1.36, 1.)) - .285); c = mix(c, second, mask * .56);
           const float2 k = float2(abs(q.x) - P[APART] - .105, q.y + .135); c = mix(c, mix(c, float3(.92, .20, .16), .62), P[BLUSH] * exp(-dot(k, k) * 95));
+          for (int i = 0; i < 2; i++) if (P[LIDL + i] > .93) { const float R = P[EYE] * .98, x = q.x - (i ? 1 : -1) * P[APART], in_ = clamp(x, -R, R), u = in_ / R, y = q.y + .030 + .036 * (1 - u * u); const float line = smoothstep(.0165, .0085, length(float2(x - in_, y / sqrt(1 + .85 * u * u)))); c = mix(c, float3(.030, .014, .014), line); if (line > .5) much = max(much, .8); }
           float in; const float d = mouth(q.xy - float2(0, -.150), P, in); 
           if (in < 0) { const float2 g2 = q.xy - float2(0, -.150 - P[SMILE] - P[OPEN] * .95); c = mix(float3(.055, .012, .014), float3(.62, .13, .13), smoothstep(.075, .045, length(g2 * float2(.8, 1.1)))); much = 1; } else { const float line = smoothstep(.0165, .0085, d); c = mix(c, float3(.030, .014, .014), line); if (line > .5) much = max(much, .8); } }
         else { c = mix(c, base, 1); if (abs(q.x) > P[HEADW] * .8) c = mix(c, second, 0); }

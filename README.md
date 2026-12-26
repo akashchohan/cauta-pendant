@@ -15,8 +15,8 @@ It does no thinking itself. It is the face and ears of an assistant that runs so
 | Air mouse, trackpad, keyboard, volume keys (Bluetooth) | Talk: hold, speak, read and hear the answer |
 | Records the day to its card, only when somebody speaks | Today, music, and light: each lamp or all, with colours |
 | Marks moments with one tap | Questions that need a yes or a no |
-| Eight characters with their own face, a timer that you twist, settings; a small motor that is felt | Each character talks in its own way and with its own voice |
-| Its face feels it: tilt it and the eyes swing, shake it and it gets dizzy | |
+| Cauta as a small plush figure that breathes, waves, listens and talks; seven more characters, so far only with a face; a timer that you twist, settings; a small motor that is felt | Each character talks in its own way and with its own voice |
+| It feels it: tilt it and it leans, shake it and it gets dizzy, touch it and it gives way | |
 
 ![The mouse: its page, in the air, as a trackpad, the keyboard](docs/mouse.jpg)
 
@@ -72,7 +72,7 @@ Hold a finger on the glass and speak. The example saves what you said as a sound
 | --- | --- |
 | Hold a finger on the glass, or the button on its side | It listens until you let go. Waves move with your voice, and with its own |
 | Tap while it speaks | You read the answer instead |
-| Tap its face, swipe up, or tap the small circle below | All pages as icons in a ring. Tap one, or glide round and let go. The eyes lead home |
+| Tap it, swipe up, or tap the small circle below | All pages as icons around it. Tap one, or glide round and let go: it points at what your finger is on. A tap on it leads home |
 | Swipe sideways | One step back |
 | **Mood** | Pick who it is: Cauta, Romantic, Funny, Strict, Coach, Chill, Attitude or Wise |
 | **Timer** | Turn a finger round the circle, a turn is an hour. Or hold the middle and turn the whole pendant. It starts by itself; a tap pauses it, the X ends it |
@@ -80,7 +80,7 @@ Hold a finger on the glass and speak. The example saves what you said as a sound
 | Shake it | It gets dizzy. What speaks or rings is silent |
 | Lay it on its face | Silent, too |
 | Press the side button twice | A moment of your day begins or ends |
-| Leave it alone, or let it hang | Its face. Others see the eyes, never your things |
+| Leave it alone, or let it hang | Only the figure. Others never see your things |
 | Lift it to your eyes | It wakes and turns the picture round for you |
 | Power key, short | Sleep and wake |
 

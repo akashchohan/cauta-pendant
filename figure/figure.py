@@ -19,7 +19,7 @@ WHO = { # base, second, accent, and what differs from the usual one
   "wise":     ("C4B08E", "F1E8D6", "7A5236", dict(brows=1.35, browl=-.16, browr=-.16, lidl=.14, lidr=.14, smile=.028, wide=.050, eye=.066, blush=.4, bodyw=.45, bodyh=.48, arml=.28, armr=.28, fwdl=.55, fwdr=.55, elbowl=-.7, elbowr=-.7)),
 }
 def numbers(name, **more):
-    base, second, accent, own = WHO[name]; p = dict(USUAL, who=list(WHO).index(name), **{**own, **more}) if not set(USUAL) & set(own) & set() else {}
+    base, second, accent, own = WHO[name]; p = {**USUAL, **own, **more, "who": list(WHO).index(name)}
     p.update(zip(("br", "bg", "bb", "sr", "sg", "sb", "ar", "ag", "ab"), rgb(base) + rgb(second) + rgb(accent))); return [float(p[k]) for k in NAMES]
 def render(rows, side=466, passes=24):
     tool = BUILD / "render"; BUILD.mkdir(exist_ok=True); source = HERE / "render.swift"

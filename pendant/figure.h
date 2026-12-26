@@ -1,0 +1,100 @@
+// Cauta's figure: a small plush toy whose movements were drawn on a computer (figure/pack.py tells how the file is laid out). They lie beside
+// the program and are read from there. Here: which picture comes next, and how it bends when the pendant moves.
+#pragma once
+#include "paint.h"
+
+class Figure {
+public:
+  enum { REST, LEFT, RIGHT, UP, CURIOUS, HELLO, LISTENS, THINKS, SPEAKS, DIZZY, SLEEPS, JOY, GLAD, POINTS, SMALL, CLIPS };
+  static constexpr int FEET = 388;  // where it stands
+  struct Clip { uint16_t first, way, round, kind, beside, none; };
+  struct Pose { int frame = -1, lean = 0, tall = 256; bool operator==(const Pose &o) const { return frame == o.frame && lean == o.lean && tall == o.tall; } }; // lean: how far its head is to the right, in points. tall: 256 is as drawn
+  struct Part { Rows rows = 0; int x0 = SIDE, x1 = 0; // a part of the glass
+    void add(float y0, float y1, int a, int b) { rows |= rows_between(y0, y1); x0 = std::min(x0, a); x1 = std::max(x1, b); }
+    Across across() const { return {int16_t(std::max(x0, 0) & ~1), int16_t(std::min(x1 + 1, SIDE) & ~1)}; } };
+
+  bool open(const void *data, size_t size) {
+    all = nullptr; const uint8_t *in = (const uint8_t *)data; if (!in || size < 12 || memcmp(in, "FIG2", 4)) return false;
+    uint16_t many[2]; memcpy(many, in + 8, 4); if (many[0] != CLIPS || !many[1] || 12 + 512 + many[0] * sizeof(Clip) + many[1] * sizeof(Frame) > size) return false;
+    memcpy(colours, in + 12, 512); clips = (const Clip *)(in + 524); frames = (const Frame *)(clips + many[0]); count = many[1];
+    for (int i = 0; i < CLIPS; i++) if (!clips[i].round || clips[i].first + clips[i].way + clips[i].round * (1 + clips[i].beside) > count) return false;
+    for (int i = 0; i < count; i++) if (frames[i].at + frames[i].rows * sizeof(Row) > size || frames[i].base >= count) return false;
+    for (int i = 0; i < count; i++) if (frames[i].rows > 0) { const Row &last = ((const Row *)(in + frames[i].at))[frames[i].rows - 1]; if (last.at + last.many > size || last.x + last.many > SIDE) return false; }
+    all = in; return true; }
+  bool here() const { return all; }
+  const Clip &clip(int one) const { return clips[one]; }
+  static uint32_t check(const uint8_t *in, size_t size) { uint32_t c = ~0u; for (size_t i = 0; i < size; i++) { c ^= in[i]; for (int k = 0; k < 8; k++) c = c >> 1 ^ (0xEDB88320 & -(c & 1)); } return ~c; } // as zlib.crc32
+
+  // Where the glass changes from one pose to the next
+  Part differs(const Pose &a, const Pose &b) const {
+    Part out; if (a == b) return out;
+    if (a.frame >= 0 && b.frame >= 0 && a.lean == b.lean && a.tall == b.tall) {
+      const int x = frames[a.frame].base, y = frames[b.frame].base;
+      if (x >= 0 && x == y) { cover(a, a.frame, out); cover(b, b.frame, out); return out; }
+      if (x == b.frame) { cover(a, a.frame, out); return out; }
+      if (y == a.frame) { cover(b, b.frame, out); return out; }
+    }
+    for (const Pose *p : {&a, &b}) for (int f = p->frame; f >= 0; f = frames[f].base) cover(*p, f, out);
+    return out; }
+  void paint(Canvas &c, const Pose &p) const { if (p.frame >= 0) for (int y = c.from; y < c.to; y++) {
+      const int high = FEET - y, from = p.tall == 256 ? y : FEET - (high * 256 + (high > 0 ? p.tall / 2 : -p.tall / 2)) / p.tall; if (from < 0 || from >= SIDE) continue;
+      row(c, p, p.frame, y, from, bend(p.lean, from)); } }
+
+private:
+  struct Frame { int16_t y, rows, base, left, right, none; uint32_t at, none2; };
+  struct Row { uint16_t x, many; uint32_t at; };
+  const uint8_t *all = nullptr; const Clip *clips = nullptr; const Frame *frames = nullptr; int count = 0; uint16_t colours[256] = {};
+  static int bend(int lean, int y) { const int h = std::max(FEET - y, 0); return lean ? (lean * h * h + (lean > 0 ? 43512 : -43512)) / 87025 : 0; } // 295 points above its feet it is all of it
+  void cover(const Pose &p, int one, Part &out) const { const Frame &f = frames[one]; if (!f.rows) return;
+    const int wide = p.tall == 256 ? 0 : 5, lean = bend(p.lean, f.y); out.add(FEET - (FEET - f.y) * p.tall / 256.f - 1, FEET - (FEET - f.y - f.rows) * p.tall / 256.f + 1, f.left + std::min(lean, 0) - wide, f.right + std::max(lean, 0) + wide); }
+  void row(Canvas &c, const Pose &p, int one, int y, int from, int lean) const {
+    const Frame &f = frames[one]; if (f.base >= 0) row(c, p, f.base, y, from, lean);
+    if (from < f.y || from >= f.y + f.rows) return;
+    const Row &r = ((const Row *)(all + f.at))[from - f.y]; if (!r.many) return; const uint8_t *in = all + r.at; uint16_t *out = c.points + y * c.wide;
+    if (p.tall == 256) {
+      const int x = r.x + lean, a = std::max(c.left, x), b = std::min(c.right, x + r.many); if (a >= b) return;
+      in += a - x; uint16_t *to = out + a, *end = out + b;
+      while (to < end && uintptr_t(in) & 3) *to++ = colours[*in++];
+      for (; end - to >= 4; to += 4, in += 4) { const uint32_t four = *(const uint32_t *)in; to[0] = colours[four & 255]; to[1] = colours[four >> 8 & 255]; to[2] = colours[four >> 16 & 255]; to[3] = colours[four >> 24]; }
+      while (to < end) *to++ = colours[*in++];
+      return; }
+    const int mid = int(MIDDLE) + lean; const float step = p.tall / 256.f, back = 256.f / p.tall; // lower is wider
+    for (int x = std::max(c.left, int(mid + (r.x - MIDDLE) * back) - 1), end = std::min(c.right, int(mid + (r.x + r.many - MIDDLE) * back) + 2); x < end; x++) { const int at = int(lroundf((x - mid) * step + MIDDLE)) - r.x; if (at >= 0 && at < r.many) out[x] = colours[in[at]]; }
+  }
+};
+
+// Which picture comes next. It always goes through its resting pose, quickly back and then into what it wants, so nothing ever jumps
+class Actor {
+  static constexpr float STEP = 1000 / 30.f;
+  int now_ = Figure::REST, blink = -1, next = 40, mouth = 0; float at = 0, phase = 0, due = 0; bool back = false; uint32_t dice = 7;
+public:
+  int plays() const { return now_; }
+  int laps = 0;  // rounds of this movement so far
+  int frame(const Figure &f) const {
+    const auto &c = f.clip(now_);
+    if (now_ == Figure::REST) { const int one = level(c); return !blink_() ? c.first + one : c.first + c.round + one * c.beside + blink_() - 1; }
+    if (at < c.way) return c.first + int(at);
+    const int one = turn(c), beside = now_ == Figure::SPEAKS ? mouth : c.beside == 1 && blink_() ? 1 : 0; return beside && c.beside ? c.first + c.way + c.round + one * c.beside + std::min<int>(beside, c.beside) - 1 : c.first + c.way + one; }
+  void go(const Figure &f, float passed, int wish, float loud) {
+    for (due = std::min(due + passed, 4 * STEP); due >= STEP - 1; due -= STEP) step(f, wish, loud); }
+private:
+  int blink_() const { return blink < 0 ? 0 : blink == 0 || blink == 3 ? 1 : 2; }
+  int level(const Figure::Clip &c) const { return std::clamp(int(lroundf((sinf(phase) + 1) / 2 * (c.round - 1))), 0, c.round - 1); }
+  int turn(const Figure::Clip &c) const { const int n = c.round, r = int(at) - c.way; if (c.kind == 1 || n < 2) return std::clamp(r % n, 0, n - 1); const int two = r % (2 * n - 2); return two < n ? two : 2 * n - 2 - two; } // there and back
+  static float pace(int one) { return one == Figure::SLEEPS ? .22f : one == Figure::LISTENS || one == Figure::GLAD ? .4f : one == Figure::THINKS ? .35f : one == Figure::SPEAKS ? .6f : 1; }
+  void step(const Figure &f, int wish, float loud) {
+    dice = dice * 1664525u + 1013904223u;
+    if (blink >= 0) { if (++blink > 3) blink = -1, next = 50 + (dice >> 20) % 90; } else if (--next <= 0) blink = 0;
+    const int open = std::clamp(int(loud * 5.2f), 0, 4); mouth += open > mouth ? std::min(open - mouth, 2) : open < mouth ? -1 : 0;
+    const auto &c = f.clip(now_);
+    if (now_ == Figure::REST) {
+      if (wish == Figure::REST) { phase += .062f; return; }
+      const float mid = sinf(phase); if (fabsf(mid) > .16f) { phase += (cosf(phase) * mid > 0 ? -1 : 1) * .30f; return; } // first its breath, for a moment nobody sees
+      now_ = wish; at = 0; back = false; laps = 0; phase = 0; return; }
+    if (at < c.way) { // on its way there, or back
+      back = wish != now_; at += back ? -2 : 1; if (at < 0) { now_ = Figure::REST; at = 0; back = false; phase = 0; } return; }
+    const int round = c.kind == 1 ? c.round : std::max(2 * c.round - 2, 1);
+    if (wish == now_) { at += pace(now_); if (at >= c.way + round) at -= round, laps++; return; }
+    const int r = int(at) - c.way; if (r < 3 || round - r < 3) at = c.way - 1; else at += r * 2 > round ? 3 : -3; // the shorter way to where the round began
+    if (at < 0) { now_ = Figure::REST; at = 0; phase = 0; } }
+};

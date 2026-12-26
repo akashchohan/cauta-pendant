@@ -70,7 +70,7 @@ class Screen {
     xSemaphoreGive(sends);
   }
   static constexpr float ROUND = 16667; // us, in which the glass reads its picture once
-  float each = .1f; // us for one point, as it was last time
+  float eachs[2] = {.1f, .1f}; // us for one point, as it was last time: in a small part, and in a large one
   static float points(const std::vector<Piece> &all) { float n = 0; for (auto &p : all) n += p.rows * (p.x1 - p.x0); return n; }
   float place() const { return fmodf((micros() - beatAt) / ROUND, 1); }
   void inStep(Race safe) { // begins when writing and reading cannot cross, see race()
@@ -134,7 +134,7 @@ public:
     else if (!first) crossed = false;
   }
   void part(Paint paint, const std::vector<Piece> &all, bool timed, bool over) {
-    const float many = points(all); if (timed) inStep(race(all, many * each / ROUND, over));
+    const float many = points(all); float &each = eachs[many > 25000]; if (timed) inStep(race(all, many * each / ROUND, over));
     const uint32_t from = micros(); const float at = place();
     std::atomic<size_t> next{0};
     share([&](uint16_t *) {
