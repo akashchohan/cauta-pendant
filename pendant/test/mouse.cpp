@@ -99,6 +99,9 @@ int main(int count, char **a) {
     run(400); to(200, 200); for (int i = 0; i < 4; i++) { pad.touch(2, 200, 200, 270, 200, now); run(16); } up(); want("two fingers tap", "b2;b0;", 0, 0);
     run(400); to(200, 200); pad.touch(2, 200, 200, 270, 200, now); run(16); up(); want("a second finger for a moment is none", "", 0, 0);
     run(400); to(200, 200); for (int y = 200; y < 300; y += 10) { pad.touch(2, 200, y, 270, y, now); run(16); } to(200, 300); up(); is(gw <= -1 && gw >= -4, "two fingers roll"); want("two fingers roll", "", 0, 0);
+    pad.leave(); did.clear(); is(remote.obey("Click.") && remote.obey("Right click"), "spoken orders are taken"); run(200); want("spoken: click, right click", "b1;b0;b2;b0;", 0, 0);
+    is(remote.obey(" Scroll down "), "scroll down"); run(800); is(gw == 8, "a spoken scroll is eight clicks"); gw = 0; is(remote.obey("Louder"), "louder"); run(60); want("louder", "m1;", 0, 0);
+    is(!remote.obey("Click the red button") && !remote.obey("") && !remote.obey("clicks") && remote.idle(), "a sentence is no order");
     run(400); pad.air = true; to(120, 215); pad.leave(); run(40); want("the page closes while a button is down", "b1;b0;", 0, 0);
   }
   printf("%d wrong\n", wrong); return wrong > 0;

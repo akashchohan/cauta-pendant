@@ -13,9 +13,9 @@ It does no thinking itself. It is the face and ears of an assistant that runs so
 | On its own | With a computer or phone that answers it |
 | --- | --- |
 | Air mouse, trackpad, keyboard, volume keys (Bluetooth) | Talk: hold, speak, read and hear the answer |
-| Records the day to its card, only when somebody speaks | Today, light, music, devices, suggestions |
+| Records the day to its card, only when somebody speaks | Today, light, music, suggestions |
 | Marks moments with one tap | Questions that need a yes or a no |
-| Clock, face, settings, battery | A live, clickable picture of a computer |
+| Clock, face, settings, battery; a small motor that is felt | A live, clickable picture of a computer |
 
 ![The mouse: its page, in the air, as a trackpad, the keyboard](docs/mouse.jpg)
 
@@ -27,6 +27,8 @@ It does no thinking itself. It is the face and ears of an assistant that runs so
 | USB-C cable that carries data | |
 | LiPo battery, 3.7 V, with a protection circuit | Optional. The board's socket is **MX1.25**. The printed case is made for 30.5 x 44 x 9.4 mm (1100 mAh) |
 | Small loudspeaker with an MX1.25 plug | Optional. Without it, answers are only shown |
+| Vibration motor **on a small board with a transistor** | Optional. Never a bare motor: a pin of the chip cannot feed it. See [below](#motor-dock-and-chain) |
+| Two or three 8-pin magnetic connectors, a USB-C charging module | Optional, for the dock and the chain |
 | microSD card, FAT32 | Optional, for recording |
 | A Mac | For building with the scripts here. The sketch itself is an ordinary Arduino sketch |
 
@@ -55,22 +57,46 @@ Hold a finger on the glass and speak. The example saves what you said as a sound
 
 ## Use it as a mouse
 
-1. Swipe to the page **Mouse** and tap **Connect my Mac**.
+1. Open **Mouse** among the icons and tap **Connect my Mac**.
 2. On the computer open the Bluetooth settings, take **Cauta Pendant**, and type the six digits from its screen.
 3. Tap **Start**.
 
 **Air:** move your hand. The two large keys press (hold one to drag), the strip between them is the wheel. **Trackpad:** slide, tap to click, tap and slide at once to drag, two fingers tap for the right button or roll the wheel. The page follows your finger, and the button for the speed changes the wheel, too. Below: volume, keyboard, away.
+
+**Speak to it:** hold the side button and say *click*, *right click*, *double click*, *scroll down*, *copy*, *paste*, *undo*, *new tab*, *next window*, *search*, *louder*, *mute* and the like. Everything else you say is typed. Speech needs a host that writes down what it hears; the mouse itself needs none.
 
 ## Use
 
 | Do | What happens |
 | --- | --- |
 | Hold a finger on the glass, or the button on its side | It listens until you let go |
+| Swipe up, or tap the small circle below | All pages as icons around Cauta's eyes. Tap one, or glide round and let go. The eyes lead home |
 | Swipe sideways | The next page |
 | Press the side button twice | A moment of your day begins or ends |
 | Leave it alone, or let it hang | Its face. Others see the eyes, never your things |
 | Lift it to your eyes | It wakes and turns the picture round for you |
 | Power key, short | Sleep and wake |
+
+## Motor, dock and chain
+
+All of it is optional. A board with nothing on these pins behaves as before.
+
+| Where | Joined to | What for |
+| --- | --- | --- |
+| Header 3 (3V3), 2 (GND), 7 (GPIO 18) | The motor board's plus, minus, input | A tap, a question, the start of listening are felt. Settings turn it off |
+| Header 6 (GPIO 17) | Contacts 2 and 7 of the magnetic connector | Low: it is on its chain or its dock |
+| Header 2 (GND) | Contacts 1, 3, 6, 8 | |
+| Header 1 (VBUS) | Contacts 4, 5 | 5 V from the dock |
+
+The order is the same from both ends, so a connector that was turned round does no harm. **On the chain** the holder joins contacts 1, 2 and 3 and nothing else; its other solder pins are cut short and covered. **On the dock** 4 and 5 are the module's IN+, all others its IN-.
+
+- On the dock it is company for the desk and charges.
+- Taken off the chain, with its computer near, it opens as a mouse at once.
+- Back on the chain or the dock, the mouse closes.
+
+**Before the first use** measure with a meter that IN+ of your module carries 5 V, and that contacts 4 and 5 have no connection to the others. **Never feed it from its own USB-C port and from the dock at once.** The printed dock covers that port. A module's BAT and OUT stay empty: the board charges its battery itself.
+
+The dock brings power only. Words still come by Bluetooth or cable.
 
 ## Recording and other people
 
@@ -90,7 +116,7 @@ Printable parts, ready projects for Bambu Studio, and the Python that makes ever
 | `tools/host.py` | The smallest thing it can talk to |
 | `case/` | Shapes, print files, and how to put it together |
 | `docs/` | [The line](docs/protocol.md) and [how it works inside](docs/how-it-works.md) |
-| `test.sh` | Every test that needs no board, about 20 seconds |
+| `test.sh` | Every test that needs no board, about 15 seconds |
 
 ## What is not done
 
@@ -101,6 +127,7 @@ Printable parts, ready projects for Bambu Studio, and the Python that makes ever
 - The page **Claude** and the live computer need a host that serves them. The example does not.
 - The scripts are for macOS. The sketch, the tests and the line are not tied to it, but nobody tried them elsewhere.
 - The magnets, the ear wire and the parts behind the ear are drawn, not proven.
+- **The motor, the dock and the chain's holder** are written, drawn and checked by the program. Nobody has built them yet.
 
 ## Licence
 

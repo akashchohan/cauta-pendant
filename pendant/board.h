@@ -15,6 +15,7 @@
 
 constexpr int BUS_DATA = 15, BUS_CLOCK = 14, SCREEN_RESET = 39, SCREEN_BEAT = 13, TOUCH_RESET = 40, TOUCH_SAYS = 11, AMPLIFIER = 46, KEY = 0;
 constexpr int CARD_CLOCK = 2, CARD_ORDER = 1, CARD_DATA = 3, CARD_SELECT = 41;
+constexpr int SHAKER = 18, SEAT = 17; // free pins of the 8-pin header: the vibration module's input; joined to ground by the chain's holder and by the dock
 constexpr uint8_t TOUCH = 0x5A, POWER = 0x34, CLOCK_CHIP = 0x51, MOTION = 0x6B, SPEAKER = 0x18, MICROPHONES = 0x40;
 
 // ---- The bus that everything but the picture and the sound goes over. Only loop() uses it. ----
@@ -250,6 +251,23 @@ public:
     if (!there || !(get(POWER, 0x49) & 0x08)) return false;
     put(POWER, 0x49, 0x08);
     return true;
+  }
+};
+
+// ---- The vibration motor, on a small board of its own with a transistor. It takes far more than a pin of the chip can give ----
+class Shaker {
+  esp_timer_handle_t clock = nullptr; const uint8_t *volatile next = nullptr; bool on = false;
+  static void step(void *me) { // from one part to the next: on, off, on ... in ms, 0 ends it
+    Shaker &s = *(Shaker *)me; const uint8_t ms = s.next ? *s.next : 0;
+    s.on = ms && !s.on; digitalWrite(SHAKER, s.on); if (!ms) { s.next = nullptr; return; }
+    s.next = s.next + 1; esp_timer_start_once(s.clock, ms * 1000);
+  }
+public:
+  void begin() { pinMode(SHAKER, OUTPUT); digitalWrite(SHAKER, LOW); const esp_timer_create_args_t how = {.callback = step, .arg = this, .dispatch_method = ESP_TIMER_TASK, .name = "shaker", .skip_unhandled_events = true}; esp_timer_create(&how, &clock); }
+  void go(int how) { // how: Face::TICK and so on. A small motor needs about 25 ms until one feels it
+    static const uint8_t WAYS[4][6] = {{28, 0}, {45, 0}, {35, 70, 35, 0}, {120, 90, 120, 0}};
+    if (!clock || (next && how == Face::TICK)) return; // a longer one is not cut short by a tick
+    esp_timer_stop(clock); on = false; next = WAYS[how & 3]; step(this);
   }
 };
 

@@ -20,7 +20,6 @@ One fact a line: `name words`, ended by a new line. Inside the words `\n` is a n
 | `ideas` | up to three lines | Suggestions on the first page |
 | `light` | on (1 or 0), tab, percent, tab, name | Light |
 | `music` | plays (1 or 0), tab, title, tab, artist | Music |
-| `devices` | lines of name, tab, battery percent, tab, charging, tab, words | Devices |
 | `job` | title, tab, step, tab, state | A longer task, on two pages |
 | `screen` | `on`, `off`, `starting`, `paused` | The computer's page |
 | `chats`, `chat` | see `case CLAUDE` in `face.h` | The page Claude |
@@ -85,7 +84,9 @@ On the cable, lines that begin with `!`.
 
 | Order | |
 | --- | --- |
-| `!show NAME` | Opens a page |
+| `!show NAME` | Opens a page; `apps` are the icons |
+| `!shake 0` to `3` | The motor: a tick, listening, done, a call |
+| `!seat` | Is GPIO 17 joined to ground, and where it takes itself to be |
 | `!listen`, `!quiet`, `!tone`, `!chime`, `!echo` | Microphones and loudspeaker |
 | `!glass`, `!lane`, `!watch`, `!speed` | Screen and radio, the fast lane, what pictures cost |
 | `!touches`, `!hand`, `!turns` | What the touch chip and the movement chip said lately |

@@ -25,7 +25,8 @@ An Arduino sketch without extra libraries. Everything that needs no board (scree
 | Movement QMI8658 | 0x6B. X points to the top of the glass, Y to its right, Z into the board |
 | Speaker ES8311, microphones ES7210 | 0x18, 0x40; MCLK 42, BCLK 9, WS 45, out 8, in 10, amplifier 46 |
 | Card | clock 2, command 1, data 3, select 41 |
-| Free on the header | 16, 17, 18 |
+| Motor, chain and dock, on the header | 18, 17 |
+| Free on the header | 16 |
 
 ## The fast lane
 
@@ -38,7 +39,7 @@ An Arduino sketch without extra libraries. Everything that needs no board (scree
 
 ## Smooth pictures
 
-Measured on the board, pictures a second: at rest 60 (only the ring is sent), sliding 53 to 55, scrolling an answer 42 to 45, turning the light over 70. A full picture takes 19 ms to send at 40 MHz.
+Measured on the board, pictures a second: at rest 30 (only the ring is sent; more would only cost battery), sliding 53 to 55, scrolling an answer 42 to 45, turning the light over 70. A full picture takes 19 ms to send at 40 MHz.
 
 - Only rows that changed are drawn and sent (`Rows`, `choose` in `paint.h`).
 - The big memory is slow, so what moves with the finger is drawn straight for the screen (`LIVE` in `face.h`).

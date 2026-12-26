@@ -122,13 +122,34 @@ int main(int, char **argv) {
     f.touch(233, 292, true, now += 20); f.draw(ring, now += 20); f.touch(233, 292, false, now += 60); f.draw(ring, now += 20); if ((f.held() == "company ") || !said.empty()) { printf("a touch on the face: %s\n", said.c_str()); wrong++; }
     wait(22000); f.take("ask 3\tSend it?\tDraft", now); f.draw(ring, now += 20); if ((f.held() == "company ")) { printf("the face hides a question on the desk\n"); wrong++; } f.take("ask ", now);
     wait(300000); shot(f, "19-sleepy"); f.show("light"); f.draw(ring, now += 20); if ((f.held() == "company ")) { printf("it covers a page that was chosen\n"); wrong++; } }
+  { // hand, chain and dock; what shakes; the head while there are no words yet
+    Face f = face({}); std::string did, shook; f.say = [&](const std::string &w) { if (w.rfind("eyes", 0)) did += w + ";"; }; f.types = [&](const std::string &w) { did += "[" + w + "]"; }; f.obeys = [&](const std::string &w) { return w == "click"; }; f.shake = [&](int n) { shook += std::to_string(n); };
+    auto turn = [&](int ms = 20) { f.take("clock 1790000000\t0", now); f.draw(ring, now += ms); }; auto is = [&](const char *want, const char *when) { if (f.held() != want) { printf("%s: it is '%s', not '%s'\n", when, f.held().c_str(), want); wrong++; } };
+    f.mac = 3; turn(); f.placed(1, now); turn(); is("", "put on the chain"); f.placed(0, now += 500); turn(); is("mouse ", "taken off the chain, with its Mac here");
+    f.take("typed click", now); f.take("typed click it", now); if (did != "[click it ]") { printf("spoken orders: %s\n", did.c_str()); wrong++; } did.clear();
+    f.placed(2, now += 500); turn(); is("", "put on the dock"); for (int i = 0; i < 60; i++) { f.tilt(-.94f, 0, .34f, now); turn(40); } is("over company ", "on the dock, which stands on its head"); f.placed(0, now += 500); turn(); is("over ", "taken off the dock it is no mouse"); for (int i = 0; i < 20; i++) { f.tilt(0, 0, 1, now); turn(40); }
+    f.mac = 0; f.placed(1, now += 500); f.placed(0, now += 500); turn(); is("", "off the chain, without a Mac");
+    shook.clear(); f.take("ask 5\tSend it?\t", now); f.take("ask ", now); if (shook != "3") { printf("a question shakes %s\n", shook.c_str()); wrong++; } f.choice.buzz = false; f.take("note Hello", now); f.take("note ", now); if (shook != "3") { printf("it shakes although it is off\n"); wrong++; }
+    f.take("mood listening", now); f.take("heard ", now); turn(400); f.board.loud = .05f; shot(f, "22-listens"); f.take("mood thinking", now); f.board.loud = 0; shot(f, "22-thinks"); f.take("doing Looks at your reminders", now); shot(f, "22-doing"); }
+  { // the light under a finger
+    Face f = face({}); f.show("music"); f.draw(ring, now += 20); paint(f); f.touch(233, 272, true, now += 20); f.draw(ring, now += 20); paint(f); save(to + "23-touched"); if (!f.changed || f.changed == ALL_ROWS) { printf("a touch draws nothing, or everything\n"); wrong++; } f.touch(233, 272, false, now += 60); }
+  { // all pages as icons: a swipe up or the small circle opens them, a tap or a gliding finger chooses
+    Face f = face({}); std::string said; f.say = [&](const std::string &w) { said += w + ";"; }; f.board.power = false; int ticks = 0; f.shake = [&](int) { ticks++; };
+    auto down = [&](float x, float y) { f.touch(x, y, true, now += 16); f.draw(ring, now); }; auto up = [&](float x, float y) { f.touch(x, y, false, now += 16); f.draw(ring, now); now += 400; f.draw(ring, now); };
+    auto is = [&](bool icons, const char *name, const char *when) { Face g = face({}); g.show(name); if (f.apps != icons || f.where() != g.where()) { printf("%s: icons %d, page %d\n", when, f.apps, f.where()); wrong++; } };
+    f.show("home"); f.draw(ring, now += 20); for (int i = 0; i < 8; i++) down(233, 330 - i * 14); up(233, 232); is(true, "home", "a swipe up"); shot(f, "24-apps");
+    down(233, 85); down(338, 128); down(381, 233); shot(f, "24-glides"); const int before = ticks; down(338, 338); if (ticks != before + 1) { printf("gliding is not felt\n"); wrong++; } up(338, 338); is(false, "music", "a finger that glides to music");
+    down(233, 414); up(233, 414); is(true, "music", "the small circle"); shot(f, "24-from-music"); down(128, 338); up(128, 338); is(false, "computer", "a tap on the computer");
+    down(233, 414); up(233, 414); down(233, 240); up(233, 240); is(false, "home", "the middle");
+    down(233, 414); up(233, 414); down(128, 128); now += 700; f.draw(ring, now); if (said.find("talk") != std::string::npos) { printf("a finger on an icon speaks\n"); wrong++; } up(128, 128); is(false, "settings", "a slow finger");
+    down(233, 414); up(233, 414); down(233, 233); now += 700; f.draw(ring, now); if (said.find("talk 1") == std::string::npos) { printf("the eyes do not listen\n"); wrong++; } up(233, 233); }
   { // the settings: two bars that are pulled, four buttons; pulling a bar does not turn the page
     Face f = face({}); std::string did; f.board.battery = 62; f.board.charging = true; f.sound = [&](int n) { did += n == 1 ? "sound;" : "echo;"; }; f.chosen = [&] { did += "kept;"; }; f.show("settings"); f.draw(ring, now += 20); shot(f, "20-settings");
     auto tap = [&](float x, float y) { f.touch(x, y, true, now += 900); f.draw(ring, now += 20); f.touch(x, y, false, now += 60); f.draw(ring, now += 20); };
     f.touch(200, 126, true, now += 900); for (int x = 200; x <= 340; x += 10) { f.touch(x, 128, true, now += 16); f.draw(ring, now); } f.touch(340, 128, false, now += 16); f.draw(ring, now += 20); shot(f, "20-louder");
     if (f.choice.loud < 85 || f.choice.loud > 92 || did != "kept;sound;") { printf("the volume bar: %d %s\n", f.choice.loud, did.c_str()); wrong++; }
     did.clear(); f.touch(330, 190, true, now += 900); for (int x = 330; x >= 60; x -= 10) f.touch(x, 190, true, now += 16); f.touch(60, 190, false, now += 16); f.draw(ring, now += 20); if (f.choice.light != 10 || did != "kept;") { printf("the light bar: %d %s\n", f.choice.light, did.c_str()); wrong++; } // never quite dark
-    did.clear(); tap(150, 252); tap(316, 252); f.board.echo = 1; f.draw(ring, now += 20); shot(f, "20-speak"); f.board.echo = 0; tap(150, 312); tap(316, 312); if (did != "sound;echo;kept;kept;" || f.choice.voice || f.choice.stay != 300) { printf("the four buttons: %s %d\n", did.c_str(), f.choice.stay); wrong++; }
+    did.clear(); tap(150, 252); tap(316, 252); f.board.echo = 1; f.draw(ring, now += 20); shot(f, "20-speak"); f.board.echo = 0; tap(150, 312); tap(316, 312); if (did != "kept;echo;kept;kept;" || f.choice.buzz || f.choice.voice || f.choice.stay != 300) { printf("the four buttons: %s %d\n", did.c_str(), f.choice.stay); wrong++; }
     f.choice.light = 200; f.choice.stay = 30; f.board.power = false; f.draw(ring, now += 20); f.draw(ring, now += 28000); if (!f.brightness(now)) { printf("dark too early on the battery\n"); wrong++; } f.draw(ring, now += 3000); if (f.brightness(now)) { printf("bright too long on the battery\n"); wrong++; } }
   { // the mouse: its page, its looks, and the keys that go to the Mac at once. test/mouse.cpp tries what fingers and hand do there
     Face f = face({}); std::string did; f.say = [&](const std::string &w) { if (w.rfind("eyes", 0)) did += w + ";"; }; f.types = [&](const std::string &w) { did += "[" + w + "]"; }; f.findMac = [&] { did += "find;"; };
@@ -227,6 +248,11 @@ int main(int, char **argv) {
         else if (i == 1990) finger(193, 408); else if (i == 1993) f.touch(x, y, false, now);
         else if (i == 1996 && f.held() != "near typing") { printf("the long run has no keyboard: %s\n", f.held().c_str()); wrong++; }
         else if (i > 2000 && i < 2200) { if (i % 20 < 8) finger(60 + i * 37 % 340, 184 + i * 7 % 3 * 59); else if (i % 20 == 8) f.touch(x, y, false, now); }
+        else if (i == 2205) finger(233, 50); else if (i == 2207) f.touch(x, y, false, now); // the keyboard goes
+        else if (i == 2215) f.show("home");
+        else if (i >= 2220 && i < 2228) finger(233, 330 - (i - 2220) * 12); else if (i == 2228) f.touch(x, y, false, now); // up: the icons
+        else if (i >= 2240 && i < 2270) { const float a = (i - 2240) * .2f; finger(MIDDLE + 148 * sinf(a), MIDDLE - 148 * cosf(a)); if (i == 2241 && !f.apps) { printf("the long run has no icons\n"); wrong++; } } else if (i == 2270) f.touch(x, y, false, now);
+        else if (i == 2290) finger(233, 414); else if (i == 2293) f.touch(x, y, false, now);
         if (anew) f.anew();
         if (!f.draw(own[anew], now)) { seen[anew].push_back(0); continue; }
         sent(own[anew], f, !i); rings += !f.changed; few += f.changed && f.changed != ALL_ROWS;

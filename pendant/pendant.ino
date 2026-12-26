@@ -24,12 +24,11 @@ static const BLEUUID STATE("c4a7b002-6561-7220-8000-436175746121");   // to the 
 static const BLEUUID ORDERS("c4a7b003-6561-7220-8000-436175746121");  // from the phone: lines of text, in any pieces
 static const BLEUUID VOICE("c4a7b004-6561-7220-8000-436175746121");   // from the phone: packets of 20 ms
 
-Screen screen; Glass glass; Motion motion; Battery power; Sound sounds; Face face; Ring ring; Eyes eyes; Preferences kept;
+Screen screen; Glass glass; Motion motion; Battery power; Sound sounds; Face face; Ring ring; Eyes eyes; Shaker shaker; Preferences kept;
 Fingers fingers;
 struct Felt { uint32_t at; int8_t said; uint8_t is; int16_t x, y; uint8_t raw[7]; };
-constexpr int FELTS = 400; Felt *felts = nullptr; int feltAt = 0;
+constexpr int FELTS = 400; Felt *felts = nullptr; int feltAt = 0; // !touches: what the touch chip said lately
 struct Hand { uint32_t at; int16_t sky[3], turn[3]; }; constexpr int HANDS = 1200; Hand *hands = nullptr; int handAt = 0; // !hand: the last ten seconds of the mouse in the air
-// // !touches: what the touch chip said lately
 BLEServer server;
 BLECharacteristic hears, state, orders, voice, map_, reports[4];
 Air air; Remote remote; Pad pad(remote);
@@ -401,7 +400,7 @@ void feeling(void *) {
       if (is != Fingers::NOTHING) {
         Felt_ one = {now, int8_t(is == Fingers::TOUCHES ? said : 0), x, y, x2, y2};
         if (face.over) { one.x = SIDE - 1 - x; one.y = SIDE - 1 - y; one.x2 = SIDE - 1 - x2; one.y2 = SIDE - 1 - y2; }
-        if (padOn) { xSemaphoreTake(remotes, portMAX_DELAY); pad.touch(one.fingers, one.x, one.y, one.x2, one.y2, now); xSemaphoreGive(remotes); if (one.fingers) padMoves = true; }
+        if (padOn) { xSemaphoreTake(remotes, portMAX_DELAY); const int held_ = pad.down; pad.touch(one.fingers, one.x, one.y, one.x2, one.y2, now); xSemaphoreGive(remotes); if (pad.down && !held_ && face.choice.buzz) shaker.go(Face::TICK); if (one.fingers) padMoves = true; }
         else xQueueSend(touches, &one, 0);
       }
     }
@@ -444,17 +443,19 @@ void setup() {
   if (run.magic && !run.why) { run.why = startedBy | 0x80; run.on = powerOn; run.off = powerOff; kept.putBytes("run", &run, sizeof run); } // that run ended with this start
   echoed = (int16_t *)heap_caps_calloc(ECHO, 2, MALLOC_CAP_SPIRAM);
   face.choice.voice = kept.getBool("voice", true); face.choice.light = kept.getInt("light", 200); face.choice.loud = kept.getInt("loud", 70); face.choice.stay = kept.getInt("stay", 60);
-  face.choice.air = kept.getBool("air", true); face.choice.pace = kept.getInt("pace", 1);
+  face.choice.air = kept.getBool("air", true); face.choice.pace = kept.getInt("pace", 1); face.choice.buzz = kept.getBool("buzz", true);
   macIs = kept.getString("mac", ""); if (kept.getBool("find", false)) { kept.remove("find"); macFrom = millis() | 1; face.show("mouse"); }
   if (kept.getBytes("zero", air.zero, sizeof air.zero) == sizeof air.zero) air.known = true;
   face.types = [](const std::string &words) { xSemaphoreTake(remotes, portMAX_DELAY); remote.type(words); xSemaphoreGive(remotes); };
+  face.obeys = [](const std::string &words) { xSemaphoreTake(remotes, portMAX_DELAY); const bool was = mac != 0xFFFF && remote.obey(words); xSemaphoreGive(remotes); return was; };
+  shaker.begin(); pinMode(SEAT, INPUT_PULLUP); face.shake = [](int how) { shaker.go(how); };
   face.findMac = [] { kept.putBool("find", true); delay(100); ESP.restart(); }; // the radio learns to be a mouse only when it starts
   face.louder = [] { sounds.volume(face.choice.loud * 85 / 100); }; // above that this small loudspeaker rattles
   face.sound = [](int what) { if (what == 1) chime = CHIME; else if (!echo && echoed && !open_) echo = 1; };
   face.say = tell;
   face.hush = [] { xStreamBufferReset(playing); };
   face.chosen = [] {
-    kept.putBool("air", face.choice.air); kept.putInt("pace", face.choice.pace);
+    kept.putBool("air", face.choice.air); kept.putInt("pace", face.choice.pace); kept.putBool("buzz", face.choice.buzz);
     static int was = -1;
     kept.putInt("light", face.choice.light); kept.putInt("loud", face.choice.loud); kept.putInt("stay", face.choice.stay);
     if (was != face.choice.voice) { was = face.choice.voice; kept.putBool("voice", face.choice.voice); tell(face.choice.voice ? "voice on" : "voice off"); }
@@ -511,6 +512,8 @@ void setup() {
 bool watched = false; // !watch: every picture tells what it cost
 void own(const std::string &order) { // from try_board.py: to try the board
   if (order == "!tone") beep = 50;
+  else if (order.rfind("!shake ", 0) == 0) shaker.go(atoi(order.c_str() + 7));
+  else if (order == "!seat") { char words[60]; snprintf(words, sizeof words, "seat joined=%d place=%d\n", digitalRead(SEAT) == LOW, face.place); write((const uint8_t *)words, strlen(words)); }
   else if (order == "!unplug") unplugged = true;
   else if (order == "!plug") unplugged = false;
   else if (order == "!run") { const std::string words = runWords() + "\n"; write((const uint8_t *)words.data(), words.size()); }
@@ -610,6 +613,11 @@ void loop() {
   const bool key = digitalRead(KEY) == LOW;
   if (key != keyWas) { keyWas = key; face.key(key, now); delay(15); }
 
+  { // on its chain, on its dock, or in the hand. Nothing joined to that pin: always in the hand, and nothing happens
+    static bool was = false; static uint32_t since = 0; const bool sits = digitalRead(SEAT) == LOW;
+    if (sits != was) { was = sits; since = now; } // the pins bounce when they meet
+    else if (now - since > 200) face.placed(!sits ? 0 : face.board.power ? 2 : face.place ? face.place : 1, now);
+  }
   static uint32_t felt = 0;
   if ((motionFine || pretend) && now - felt >= (slow ? 200 : 40)) { felt = now; face.tilt(held[0], held[1], held[2], now); }
 

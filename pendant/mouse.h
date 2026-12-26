@@ -64,10 +64,27 @@ public:
       queue.push_back({KEYS, {shift, 0, code}, 8}); queue.push_back({KEYS, {}, 8});
     }
   }
+  // A spoken order for the computer, and nothing else: whoever dictates a sentence with "click" in it still gets the word
+  bool obey(const std::string &words) {
+    std::string is; for (const char one : words) { if (one >= 'A' && one <= 'Z') is += char(one + 32); else if ((one >= 'a' && one <= 'z') || (one == ' ' && !is.empty() && is.back() != ' ')) is += one; }
+    while (!is.empty() && is.back() == ' ') is.pop_back();
+    struct Order { const char *words; char does; uint8_t a, b; }; // c: a button. d: twice. k: a key with cmd (8), shift (2). w: the wheel. m: sound
+    static constexpr Order ALL[] = {{"click", 'c', LEFT, 0}, {"tap", 'c', LEFT, 0}, {"right click", 'c', RIGHT, 0}, {"double click", 'd', LEFT, 0}, {"open", 'd', LEFT, 0}, {"scroll down", 'w', 1, 0}, {"scroll up", 'w', 0, 0},
+      {"enter", 'k', 40, 0}, {"return", 'k', 40, 0}, {"send", 'k', 40, 0}, {"escape", 'k', 41, 0}, {"delete", 'k', 42, 0}, {"next field", 'k', 43, 0}, {"copy", 'k', 6, 8}, {"paste", 'k', 25, 8}, {"cut", 'k', 27, 8}, {"undo", 'k', 29, 8}, {"redo", 'k', 29, 10},
+      {"select all", 'k', 4, 8}, {"save", 'k', 22, 8}, {"new tab", 'k', 23, 8}, {"close tab", 'k', 26, 8}, {"close window", 'k', 26, 8}, {"next window", 'k', 53, 8}, {"switch app", 'k', 43, 8}, {"search", 'k', 44, 8}, {"spotlight", 'k', 44, 8},
+      {"louder", 'm', LOUDER, 0}, {"volume up", 'm', LOUDER, 0}, {"quieter", 'm', QUIETER, 0}, {"volume down", 'm', QUIETER, 0}, {"mute", 'm', SILENT, 0}, {"play", 'm', PLAY, 0}, {"pause", 'm', PLAY, 0}};
+    for (auto &one : ALL) if (is == one.words) {
+      if (one.does == 'c') click(one.a); else if (one.does == 'd') click(one.a), click(one.a); else if (one.does == 'w') rolls = one.a ? 8 : -8; else if (one.does == 'm') media(one.a);
+      else { queue.push_back({KEYS, {one.b, 0, one.a}, 8}); queue.push_back({KEYS, {}, 8}); }
+      return true;
+    }
+    return false;
+  }
   void hold(bool yes) { holds = yes; if (yes) dx = dy = 0; }
-  bool idle() const { return queue.empty() && std::fabs(dx) < 1 && std::fabs(dy) < 1 && std::fabs(dw) < 1; }
-  void drop() { queue.clear(); dx = dy = dw = 0; wanted = 0; holds = false; } // the computer is gone
+  bool idle() const { return queue.empty() && std::fabs(dx) < 1 && std::fabs(dy) < 1 && std::fabs(dw) < 1 && !rolls; }
+  void drop() { queue.clear(); dx = dy = dw = 0; rolls = 0; wanted = 0; holds = false; } // the computer is gone
   void turn() { // about every 8 ms
+    if (rolls && ++beats >= 8) { beats = 0; const int one = rolls > 0 ? 1 : -1; dw += one; rolls -= one; } // a spoken scroll, at a pace a Mac takes for a real one
     if (!queue.empty()) { const Report &one = queue.front(); if (send(one.which, one.what, one.size)) queue.pop_front(); return; }
     const int x = whole(dx, 2000), y = whole(dy, 2000), w = whole(dw, 100);
     if (!x && !y && !w) return;
@@ -91,7 +108,7 @@ public:
 private:
   struct Report { int which; uint8_t what[8]; size_t size; };
   std::deque<Report> queue;
-  float dx = 0, dy = 0, dw = 0; int wanted = 0; bool holds = false;
+  float dx = 0, dy = 0, dw = 0; int wanted = 0, rolls = 0, beats = 0; bool holds = false;
   static int whole(float x, int most) { return std::clamp(int(x), -most, most); }
   void settle() { // what was moved before a press arrives before it
     const int x = whole(dx, 2000), y = whole(dy, 2000); if (!x && !y) return;

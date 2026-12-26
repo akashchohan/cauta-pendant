@@ -1,6 +1,7 @@
 // Drawing with soft edges into a picture of 466 x 466 points, 16 bits each. Nothing here needs the board.
 #pragma once
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -156,22 +157,83 @@ struct Canvas {
     const float dx = fabsf(x - cx) - w / 2 + r, dy = fabsf(y - cy) - h / 2 + r;
     return dx <= 0 || dy <= 0 ? std::max(dx, dy) - r : far_off(dx, dy) - r;
   }
-  void block(float cx, float cy, float w, float h, float r, Colour c, float alpha = 1) { shape(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, c, alpha, [=](float a, float b) { return box(a, b, cx, cy, w, h, r); }); }
-  // A pane of glass: barely there, and brighter along its upper edge
+  // Its inside is one colour, so only its edge needs thought: whole runs of points are filled at once
+  void block(float cx, float cy, float w, float h, float r, Colour c, float alpha = 1) {
+    cx += shift; const Ink ink(c); const int a = std::max(left, int(floorf(cx - w / 2)) - 1), b = std::min(right - 1, int(ceilf(cx + w / 2)) + 1);
+    if (a <= b) for (int y = std::max(from, int(floorf(cy - h / 2)) - 1); y <= std::min(to - 1, int(ceilf(cy + h / 2)) + 1); y++) {
+      uint16_t *row = points + y * wide; const float much = alpha * dim(y); int in0 = b + 1, in1 = b;
+      auto edge = [&](int x) { const float in = .5f - box(x, y, cx, cy, w, h, r); if (in > 0) ink.on(row[x], uint32_t(std::min(in, 1.f) * much)); };
+      if (const float half = inner(y - cy, w, h, r, .5f); half >= 0) in0 = std::max(a, int(ceilf(cx - half))), in1 = std::min(b, int(floorf(cx + half)));
+      if (in1 < in0) in0 = b + 1, in1 = b;
+      for (int x = a; x < in0; x++) edge(x);
+      if (in0 <= in1) { uint16_t alone = 0; ink.on(alone, uint32_t(much)); for (int x = in0; x <= in1; x++) if (row[x]) ink.on(row[x], uint32_t(much)); else row[x] = alone; }
+      for (int x = in1 + 1; x <= b; x++) edge(x);
+    }
+  }
+  // Half the width of a round block in the row v from its middle, `deep` points inside its edge. Below 0: nothing there is so deep
+  static float inner(float v, float w, float h, float r, float deep) {
+    const float far = h / 2 - fabsf(v), dy = r - far;
+    return far < deep ? -1 : w / 2 - r + (dy > 0 ? sqrtf(std::max(0.f, (r - deep) * (r - deep) - dy * dy)) : r - deep);
+  }
+  // Light that is added to what is there. Its shades are finer than the 16 bits of a point: neighbours take turns, so no steps are seen
+  struct Light {
+    uint16_t of[4];
+    Light() : of{} {}
+    Light(int y, float red, float green, float blue) {
+      static constexpr uint8_t TURN[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+      for (int i = 0; i < 4; i++) { const float k = (TURN[y & 3][i] + .5f) / 16;
+        const uint32_t r = std::min(31, int(red / 8.226f + k)), g = std::min(63, int(green / 4.048f + k)), b = std::min(31, int(blue / 8.226f + k)); of[i] = __builtin_bswap16(uint16_t(r << 11 | g << 5 | b)); }
+    }
+    void on(uint16_t &p, int x) const {
+      const uint16_t add = of[x & 3]; if (!p) { p = add; return; } if (!add) return;
+      const uint32_t a = __builtin_bswap16(p), b = __builtin_bswap16(add);
+      p = __builtin_bswap16(uint16_t(std::min<uint32_t>((a >> 11) + (b >> 11), 31) << 11 | std::min<uint32_t>((a >> 5 & 63) + (b >> 5 & 63), 63) << 5 | std::min<uint32_t>((a & 31) + (b & 31), 31)));
+    }
+  };
+  void glow(int y, float x0, float x1, float red, float green, float blue) { // a run of it
+    const int a = std::max(left, int(ceilf(x0))), b = std::min(right - 1, int(floorf(x1))); if (a > b) return;
+    const Light light(y, red, green, blue); uint16_t *row = points + y * wide; for (int x = a; x <= b; x++) light.on(row[x], x);
+  }
+  void shines(float x, float y, float r, Colour c, float much) { // a round light in the glass, soft to its end
+    const float red = c >> 16 & 255, green = c >> 8 & 255, blue = c & 255;
+    for (int row = std::max(from, int(y - r)); row <= std::min(to - 1, int(y + r)); row++) {
+      std::array<Light, 12> all = {}; for (int i = 1; i < 12; i++) { const float k = much * i / 11; all[i] = Light(row, red * k, green * k, blue * k); }
+      const float v = (row - y) * (row - y), rr = r * r; uint16_t *line = points + row * wide;
+      for (int col = std::max(left, int(x - r)); col <= std::min(right - 1, int(x + r)); col++) { const float k = 1 - ((col - x) * (col - x) + v) / rr; if (k > 0) all[int(k * k * 11.99f)].on(line[col], col); }
+    }
+  }
+  // A thick pane of glass that catches the light: a window's reflection in its upper half, light that gathers at its lower edge,
+  // and a rim that is bright where it looks up. much: 1 calm, 2.6 pressed
   void glass(float cx, float cy, float w, float h, float r, Colour c = GLASS, float much = 1) {
-    block(cx, cy, w, h, r, c, .10f * much);
-    const int a = std::max(this->left, int(cx - w / 2 + shift) - 1), b = std::min(this->right - 1, int(cx + w / 2 + shift) + 1);
-    if (a > b) return;
-    const Ink ink(c);
+    cx += shift; r = std::min({r, w / 2, h / 2});
+    const float red = c >> 16 & 255, green = c >> 8 & 255, blue = c & 255, strong = .55f + .45f * much;
     for (int y = std::max(from, int(cy - h / 2) - 1); y <= std::min(to - 1, int(cy + h / 2) + 1); y++) {
-      uint16_t *row = points + y * wide;
-      const float high = (.42f - .34f * (y - cy + h / 2) / h) * much * dim(y);
-      const bool sides = fabsf(y - cy) < h / 2 - 3; const int left = int(cx - w / 2 + shift + r) + 2, right = int(cx + w / 2 + shift - r) - 2; // between them there is only the upper and the lower edge
-      for (int x = a; x <= b; x++) {
-        if (sides && x >= left && x < right) x = right;
-        const float in = 1.1f - fabsf(box(x - shift, y, cx, cy, w, h, r) + .6f);
-        if (in > 0) ink.on(row[x], uint32_t(std::min(in, 1.f) * high));
+      const float v = y - cy, d = dim(y) / 256.f, t = std::clamp(v / h + .5f, 0.f, 1.f), low = t * t * t; uint16_t *row = points + y * wide;
+      if (const float half = inner(v, w, h, r, .5f); half >= 0) { const float in = d * strong * (.05f + .05f * (1 - t) + .13f * low * t); glow(y, cx - half, cx + half, red * in, green * in, blue * in); }
+      const float tall = std::min(h * .44f, 30.f), sv = v + h / 2 - 3 - tall / 2; // the reflection: a flatter pill, just below the upper rim
+      if (const float half = inner(sv, w - 9, tall, std::min(tall / 2, std::max(r - 4, 2.f)), .5f); half >= 0) {
+        const float in = d * strong * .15f * (1 - (sv / tall + .5f) * .85f), soft = std::min(half * .5f, 14.f);
+        glow(y, cx - half + soft, cx + half - soft, 200 * in + red * in * .2f, 235 * in, 222 * in);
+        for (int k = 0; k < 7; k++) { const float part = in * (k + .5f) / 7, x0 = soft * k / 7, x1 = soft * (k + 1) / 7 - .01f; // it fades at its ends
+          glow(y, cx - half + x0, cx - half + x1, 200 * part, 235 * part, 222 * part); glow(y, cx + half - x1, cx + half - x0, 200 * part, 235 * part, 222 * part); }
       }
+      const float clear = inner(v, w, h, r, 2.6f); // the rim: only so far in
+      auto rim = [&](int x) {
+        const float far = box(x, y, cx, cy, w, h, r), in = 1.25f - fabsf(far + .7f); if (in <= 0) return;
+        const float u = x - cx, dx = std::max(fabsf(u) - w / 2 + r, 0.f), dy = std::max(fabsf(v) - h / 2 + r, 0.f), n = std::max(far_off(dx, dy), .01f), up = (dy / n) * (v < 0 ? 1 : -1), side = (dx / n) * (u < 0 ? 1 : -1), lit = up * .88f + side * .38f;
+        const float light = std::min(in, 1.f) * d * (.17f + (lit > 0 ? .62f * lit * lit : .26f * lit * lit)) * strong, white = lit > 0 ? .55f * lit : 0;
+        Light(y, (red + (255 - red) * white) * light, (green + (255 - green) * white) * light, (blue + (255 - blue) * white) * light).on(row[x], x);
+      };
+      const int a = std::max(left, int(cx - w / 2) - 1), b = std::min(right - 1, int(cx + w / 2) + 1), in0 = clear < 0 ? b + 1 : std::max(a, int(ceilf(cx - clear))), in1 = clear < 0 ? b : std::min(b, int(floorf(cx + clear)));
+      if (clear < 0 && b >= a) { // along the straight upper and lower edge all points are alike
+        const int s0 = std::max(a, int(ceilf(cx - w / 2 + r)) + 1), s1 = std::min(b, int(floorf(cx + w / 2 - r)) - 1);
+        for (int x = a; x < std::min(s0, b + 1); x++) rim(x);
+        if (s0 <= s1) { const float in = 1.25f - fabsf(fabsf(v) - h / 2 + .7f); if (in > 0) { const float light = std::min(in, 1.f) * d * (.17f + (v < 0 ? .48f : .20f)) * strong, white = v < 0 ? .48f : 0; glow(y, s0, s1, (red + (255 - red) * white) * light, (green + (255 - green) * white) * light, (blue + (255 - blue) * white) * light); } }
+        for (int x = std::max(s1 + 1, std::max(s0, a)); x <= b; x++) rim(x);
+        continue;
+      }
+      for (int x = a; x < in0; x++) rim(x);
+      for (int x = std::max(in1 + 1, in0); x <= b; x++) rim(x);
     }
   }
   // A picture that is ready, w points wide in memory, with round corners. Its part from (px, py) on, shown at (x, y)
@@ -208,35 +270,26 @@ struct Canvas {
       }
     }
   }
-  // One eye of light: a soft body, brighter above, with a glow around it. bend: 0 a pill, 1 a smile
+  // One eye: a lens of light, round to its sides, nearly white where the lamp is and deep below, with a bright edge and a glow. bend: 0 a pill, 1 a smile
   void eye(float x, float y, float w, float h, float bend, Colour above, Colour below, float much = 1) {
-    constexpr float GLOW = 22, SEEN = 14.5f; // further out the glow is weaker than the darkest shade of the glass
+    constexpr float GLOW = 30, SEEN = 21; constexpr int SHADES = 48;
     const float r = std::min(w, h) / 2, sag = bend * w * .34f, y0 = y - h / 2 - sag - SEEN, y1 = y + h / 2 + sag + SEEN;
-    Ink inks[16]; for (int i = 0; i < 16; i++) inks[i] = Ink(mix(above, below, i / 15.f));
-    const int a = std::max(left, int(x - w / 2 - SEEN)), b = std::min(right - 1, int(x + w / 2 + SEEN));
-    for (int row = std::max(from, int(y0)); row <= std::min(to - 1, int(y1)); row++) {
-      uint16_t *line = points + row * wide; const Ink &ink = inks[std::clamp(int((row - y + h / 2) / h * 15), 0, 15)];
-      if (bend == 0) { // straight: only its edge and the glow need thought, the inside is one colour
-        const float qy = std::max(fabsf(row - y) - (h / 2 - r), 0.f), reach = r + SEEN, flat = w / 2 - r;
-        if (qy >= reach) continue;
-        const float out = flat + sqrtf(reach * reach - qy * qy), in = qy < r - 1 ? flat + sqrtf((r - 1) * (r - 1) - qy * qy) : -1;
-        const int first = std::max(a, int(ceilf(x - out))), last = std::min(b, int(x + out)), in0 = in < 0 ? last + 1 : std::max(first, int(ceilf(x - in))), in1 = in < 0 ? last : std::min(last, int(x + in));
-        auto edge = [&](int col) {
-          const float qx = std::max(fabsf(col - x) - flat, 0.f), far = (qy > 0 ? sqrtf(qx * qx + qy * qy) : qx) - r;
-          if (far >= SEEN) return;
-          const float glow = 1 - std::max(far, 0.f) / GLOW, light = far < .5f ? std::min(.5f - far, 1.f) : 0;
-          ink.on(line[col], uint32_t(256 * much * std::max(light, .34f * glow * glow * glow)));
-        };
-        for (int col = first; col < std::min(in0, last + 1); col++) edge(col);
-        for (int col = in0; col <= in1; col++) ink.on(line[col], uint32_t(256 * much));
-        for (int col = std::max(in1 + 1, in0); col <= last; col++) edge(col);
-        continue;
-      }
-      for (int col = a; col <= b; col++) {
-        const float u = (col - x) * 2 / w, far = box(col, row + sag * (1 - std::min(u * u, 1.6f)), x, y, w, h, r);
+    const int a = std::max(left, int(x - w / 2 - SEEN)), b = std::min(right - 1, int(x + w / 2 + SEEN)), high = std::min(to - 1, int(y1)); if (a > b || int(y0) > high || y1 < from) return;
+    const Colour deep = mix(below, 0x034236, .72f), white = mix(above, 0xFFFFFF, .5f); const Ink halo(below);
+    Ink shades[SHADES]; for (int i = 0; i < SHADES; i++) { const float t = i / (SHADES - 1.f); shades[i] = Ink(t < .16f ? mix(white, above, t / .16f) : t < .5f ? mix(above, below, (t - .16f) / .34f) : mix(below, deep, (t - .5f) / .5f)); }
+    static constexpr uint8_t TURN[2][2] = {{0, 2}, {3, 1}}; // neighbours take turns, so its shades run into each other
+    for (int row = std::max(from, int(y0)); row <= high; row++) {
+      uint16_t *line = points + row * wide; const float v = (row - y) * 2 / h, t = v * .5f + .5f, base = .12f + .60f * t * t + (t > .74f ? (.74f - t) * 1.5f : 0);
+      const float qy = std::max(fabsf(row - y) - (h / 2 - r), 0.f), reach = r + SEEN, flat = w / 2 - r; int first = a, last = b;
+      if (bend == 0) { if (qy >= reach) continue; const float out = flat + sqrtf(reach * reach - qy * qy); first = std::max(a, int(ceilf(x - out))); last = std::min(b, int(x + out)); }
+      for (int col = first; col <= last; col++) {
+        const float u = (col - x) * 2 / w; float far;
+        if (bend == 0) { const float qx = std::max(fabsf(col - x) - flat, 0.f); far = (qy > 0 ? (qx > 0 ? far_off(qx, qy) : qy) : qx) - r; if (qx == 0 && qy == 0) far = std::max(fabsf(col - x) - w / 2, fabsf(row - y) - h / 2); }
+        else far = box(col, row + sag * (1 - std::min(u * u, 1.6f)), x, y, w, h, r);
         if (far >= SEEN) continue;
-        const float glow = 1 - std::max(far, 0.f) / GLOW, light = far < .5f ? std::min(.5f - far, 1.f) : 0;
-        ink.on(line[col], uint32_t(256 * much * std::max(light, .34f * glow * glow * glow)));
+        if (far > -.5f) { const float glow = 1 - std::max(far, 0.f) / GLOW; halo.on(line[col], uint32_t(256 * much * .34f * glow * glow * glow * (1 - far / SEEN))); if (far >= .5f) continue; }
+        const float side = u + .22f, dark = base + .26f * side * side * (.4f + t) - (far > -3.2f ? .24f * (1 - fabsf(far + 1.6f) / 1.6f) : 0);
+        shades[std::clamp(int(dark * SHADES + TURN[row & 1][col & 1] * .25f), 0, SHADES - 1)].on(line[col], uint32_t(256 * much * std::min(.5f - far, 1.f)));
       }
     }
   }
@@ -271,6 +324,33 @@ struct Canvas {
   void brief(const Letters &set, float x, float base, const std::string &text, float width, Colour c, float alpha = 1) { if (sees(base - set.size * 1.5f, base + set.size)) words(set, x, base, shortened(set, text, width), c, alpha); }
   void centredBrief(const Letters &set, float base, const std::string &text, float width, Colour c, float alpha = 1, float x = MIDDLE) { if (sees(base - set.size * 1.5f, base + set.size)) centred(set, base, shortened(set, text, width), c, alpha, x); }
   void centred(const Letters &set, float base, const std::string &text, Colour c, float alpha = 1, float x = MIDDLE) { if (sees(base - set.size * 1.5f, base + set.size)) words(set, x - width_of(set, text.c_str()) / 2, base, text, c, alpha); }
+};
+
+// Cauta's head: a ball of dark glass inside the ring, worked out once. The eyes are drawn on it, picture by picture.
+class Orb {
+  uint16_t *all = nullptr;
+public:
+  static constexpr float R = 181;
+  const uint16_t *points() const { return all; }
+  template <class Give> void begin(Give give) {
+    if (!(all = (uint16_t *)give(SIDE * SIDE * 2))) return;
+    memset(all, 0, SIDE * SIDE * 2);
+    auto soft = [](float x, float from, float to) { const float t = std::clamp((x - from) / (to - from), 0.f, 1.f); return t * t * (3 - 2 * t); };
+    for (int y = MIDDLE - int(R) - 1; y <= MIDDLE + int(R) + 1; y++) {
+      const float v = (y - MIDDLE) / R; if (fabsf(v) > 1) continue; const int half = int(R * sqrtf(1 - v * v)) + 1;
+      for (int x = MIDDLE - half; x <= MIDDLE + half; x++) {
+        const float u = (x - MIDDLE) / R, far = u * u + v * v, z = sqrtf(std::max(0.f, 1 - far)), rho = sqrtf(far), cover = std::clamp((1 - rho) * R + .5f, 0.f, 1.f), rim = 1 - z;
+        const float turned = -u * .42f - v * .91f, below = u * .38f + v * .92f; // towards the lamp above on the left, and away from it
+        float body = 7 + 9 * std::max(0.f, turned * .6f + z * .5f), edge = rim * rim * rim * (26 + 74 * std::max(0.f, below) + 40 * std::max(0.f, turned)); // glass is brightest where one looks along it
+        const float gathers = soft(below * rho, .35f, .98f); body += 26 * gathers * gathers; // the light that went through meets below
+        const float line = std::max(0.f, 1 - fabsf(rho - .972f) * R / 1.7f) * (22 + 78 * std::max(0.f, turned) * std::max(0.f, turned) + 34 * std::max(0.f, below)); // its edge
+        // the lamp above it, bent by the ball to a sickle along the upper left, and what comes back from the table at the lower right
+        const float over = soft(.915f - rho, 0, .022f) * soft(far_off(u - .125f, v - .20f) - .925f, 0, .13f) * (34 + 50 * std::max(0.f, turned)), under = soft(.93f - rho, 0, .02f) * soft(far_off(u + .05f, v + .085f) - .93f, 0, .09f) * 44;
+        body += 13 * expf(-(u * u * 1.5f + (v + .1f) * (v + .1f) * 3.2f) * 2); // and its own eyes light it from within
+        Canvas::Light(y, (body * .22f + edge * .30f + line * .50f + over * .74f + under * .40f) * cover, (body + edge + line + over + under) * cover, (body * .74f + edge * .74f + line * .82f + over * .90f + under * .76f) * cover).on(all[y * SIDE + x], x);
+      }
+    }
+  }
 };
 
 // The dial of the light, from lower left over the top to lower right: a dark track, and colours up to `end`. The angle and the
