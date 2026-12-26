@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Cauta necklace</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(90vmax 70vmax at 50% 40%,#12281f,#08110d 70%);color:#eef3f0;font:16px/1.4 Montserrat,-apple-system,"Segoe UI",sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header{position:fixed;left:max(22px,env(safe-area-inset-left));top:calc(20px + env(safe-area-inset-top));pointer-events:none}
+h1{margin:0;font-size:22px;font-weight:600;letter-spacing:-.01em}header p{margin:3px 0 0;color:#93a09a;font-size:14px}
+footer{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(440px,calc(100% - 32px));padding:14px 18px 16px;border-radius:26px;background:rgba(159,232,196,.07);border:1px solid rgba(159,232,196,.16);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.views{display:flex;gap:8px;margin-bottom:12px}button{flex:1;min-height:42px;border:0;border-radius:21px;background:rgba(159,232,196,.08);color:inherit;font:inherit;font-size:14px}button:active,button[aria-pressed=true]{background:rgba(95,227,161,.22)}button:focus-visible,input:focus-visible{outline:2px solid #5fe3a1;outline-offset:2px}
+label{display:flex;align-items:center;gap:14px;font-size:14px;color:#b9c6bf}input{flex:1;accent-color:#5fe3a1;height:28px}
+.tag{position:fixed;left:0;top:0;padding:3px 10px;border-radius:12px;font-size:13px;white-space:nowrap;pointer-events:none;background:rgba(8,17,13,.72);opacity:0;transition:opacity .25s}
+</style></head><body>
+<canvas aria-label="The necklace in three dimensions. Drag to turn it."></canvas>
+<header><h1>Cauta necklace</h1><p>SIZE, with your battery</p></header>
+<footer><div class="views"><button data-view="0.35,0.15">Front</button><button data-view="1.5708,0">Side</button><button data-view="2.7,0.25">Back</button></div><label>Open <input type="range" min="0" max="1" step="0.001" value="0" aria-label="Open the necklace"></label></footer>
+<script>
+const D = /*DATA*/null
+const canvas = document.querySelector("canvas"), gl = canvas.getContext("webgl", {antialias: true, alpha: true, premultipliedAlpha: true}), slider = document.querySelector("input")
+if (!gl) document.querySelector("header p").textContent = "This browser cannot draw in three dimensions"
+const compile = (kind, text) => { const s = gl.createShader(kind); gl.shaderSource(s, text); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); return s }
+const program = gl.createProgram()
+gl.attachShader(program, compile(gl.VERTEX_SHADER, `attribute vec3 p, q; uniform mat3 turn; uniform vec3 move; uniform vec4 lens; varying vec3 n, v, at;
+void main() { at = p * .01; vec3 w = turn * (at + move) ; n = turn * q; v = w; float far = lens.z - w.z; gl_Position = vec4(w.x * lens.x, (w.y + lens.w) * lens.y, (far - lens.z) * .8, far); }`))
+gl.attachShader(program, compile(gl.FRAGMENT_SHADER, `precision highp float; varying vec3 n, v, at; uniform vec3 colour; uniform float metal, screen, wide, eye; uniform sampler2D picture;
+void main() { vec3 N = normalize(n), E = normalize(vec3(0., 0., eye) - v), L = normalize(vec3(-.45, .75, .65)), F = normalize(vec3(.8, -.1, .35));
+  float a = max(dot(N, L), 0.), b = max(dot(N, F), 0.), sky = .5 + .5 * N.y, edge = pow(1. - max(dot(N, E), 0.), 3.);
+  float s = pow(max(dot(N, normalize(L + E)), 0.), metal > .5 ? 38. : 60.) * (metal > .5 ? .8 : .28);
+  vec3 c = colour * colour * (.16 + .2 * sky + .78 * a + .22 * b) + s + edge * vec3(.10, .2, .15);
+  if (screen > .5 && at.z < .25) { vec2 t = vec2(-at.x, -at.y) / (2. * wide) + .5; if (length(t - .5) < .5) c = c * .4 + pow(texture2D(picture, t).rgb, vec3(2.)) * 1.15; }
+  gl_FragColor = vec4(sqrt(c), 1.); }`))
+gl.linkProgram(program); gl.useProgram(program)
+const U = name => gl.getUniformLocation(program, name), bytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0)), P = gl.getAttribLocation(program, "p"), Q = gl.getAttribLocation(program, "q")
+const u = Object.fromEntries(["turn", "move", "lens", "colour", "metal", "screen", "wide", "eye"].map(name => [name, U(name)]))
+for (const part of D.parts) {
+  for (const key of ["p", "q"]) { const buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, bytes(part[key]), gl.STATIC_DRAW); part[key] = buffer }
+  if (part.name) { part.tag = document.createElement("div"); part.tag.className = "tag"; part.tag.textContent = part.name; document.body.append(part.tag) }
+}
+gl.enableVertexAttribArray(P); gl.enableVertexAttribArray(Q); gl.enable(gl.DEPTH_TEST)
+const picture = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, picture); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array(3))
+if (D.screen) { const image = new Image(); image.onload = () => { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image); for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b); look() }; image.src = D.screen }
+
+const EYE = 420
+let yaw = .35, pitch = .15, near = 1, open = 0, goal = null, asked = false, speed = 0, last = 0
+const look = () => { if (!asked) { asked = true; requestAnimationFrame(draw) } }
+function draw(now) {
+  asked = false; const passed = Math.min(now - last || 16, 50); last = now
+  if (goal) { const k = 1 - Math.exp(-passed / 110); yaw += (goal[0] - yaw) * k; pitch += (goal[1] - pitch) * k; if (Math.abs(goal[0] - yaw) + Math.abs(goal[1] - pitch) < .002) goal = null }
+  else if (speed) { yaw += speed * passed; speed *= Math.exp(-passed / 320); if (Math.abs(speed) < 2e-5) speed = 0 }
+  open += (slider.value - open) * (1 - Math.exp(-passed / 70)); if (Math.abs(slider.value - open) < .0005) open = +slider.value
+  const w = canvas.clientWidth, h = canvas.clientHeight, dense = Math.min(devicePixelRatio || 1, 2.5)
+  if (canvas.width !== Math.round(w * dense) || canvas.height !== Math.round(h * dense)) { canvas.width = Math.round(w * dense); canvas.height = Math.round(h * dense) }
+  gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+  // in the files: x to the right seen from behind, y up, z from the glass to the wearer. Here the glass looks at you
+  const a = Math.cos(yaw), b = Math.sin(yaw), c = Math.cos(pitch), d = Math.sin(pitch), turn = [-a, -b * d, b * c, 0, c, d, -b, a * d, -a * c]
+  const reach = 74 + open * 48, zoom = near * EYE / reach * Math.min(1, w / h * 1.25), lens = [zoom * h / w, zoom, EYE, h > w ? 4 : 8]
+  gl.uniformMatrix3fv(u.turn, false, turn); gl.uniform4fv(u.lens, lens); gl.uniform1f(u.wide, D.glass * .966); gl.uniform1f(u.eye, EYE)
+  for (const part of D.parts) {
+    const move = [0, 0, part.away * open - D.middle - open * 53]
+    gl.uniform3fv(u.move, move); gl.uniform3fv(u.colour, part.colour); gl.uniform1f(u.metal, part.metal ? 1 : 0); gl.uniform1f(u.screen, part.name === "glass" ? 1 : 0)
+    gl.bindBuffer(gl.ARRAY_BUFFER, part.p); gl.vertexAttribPointer(P, 3, gl.SHORT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, part.q); gl.vertexAttribPointer(Q, 3, gl.BYTE, true, 0, 0)
+    gl.drawArrays(gl.TRIANGLES, 0, part.n)
+    if (part.tag) {
+      const q = part.at.map((v, i) => v + move[i]), r = [0, 1, 2].map(i => turn[i] * q[0] + turn[3 + i] * q[1] + turn[6 + i] * q[2]), far = EYE - r[2]
+      part.x = (r[0] * lens[0] / far + 1) * w / 2; part.y = (1 - (r[1] + lens[3]) * lens[1] / far) * h / 2 + (part.name === "vibration motor" ? 34 : -30)
+    }
+  }
+  // names only when it is open and seen from the side, and never one over the other
+  const show = open > .6 && Math.abs(Math.sin(yaw)) > .5, put = []
+  for (const part of D.parts.filter(one => one.tag).sort((one, two) => one.x - two.x)) {
+    const wide = part.tag.offsetWidth; let x = Math.max(8, Math.min(w - wide - 8, part.x - wide / 2)), y = part.y
+    for (let more = true; more;) { more = false; for (const o of put) if (x < o.x + o.w + 6 && x + wide + 6 > o.x && Math.abs(y - o.y) < 27) { y = o.y - 28; more = true } }
+    put.push({x, y, w: wide}); part.tag.style.transform = `translate(${x}px,${y}px)`; part.tag.style.opacity = show ? 1 : 0
+  }
+  if (goal || speed || open !== +slider.value) look()
+}
+const fingers = new Map(); let apart = 0
+canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); goal = null; speed = 0; apart = 0 }
+canvas.onpointermove = e => {
+  const was = fingers.get(e.pointerId); if (!was) return
+  const x = e.clientX - was[0], y = e.clientY - was[1]; fingers.set(e.pointerId, [e.clientX, e.clientY])
+  if (fingers.size === 1) { yaw += x * .009; pitch = Math.max(-1.4, Math.min(1.4, pitch + y * .009)); speed = speed * .6 + x * .009 / 16 * .4 }
+  else { const [a, b] = [...fingers.values()], now = Math.hypot(a[0] - b[0], a[1] - b[1]); if (apart) near = Math.max(.6, Math.min(4, near * now / apart)); apart = now }
+  look()
+}
+canvas.onpointerup = canvas.onpointercancel = e => { fingers.delete(e.pointerId); apart = 0; look() }
+canvas.addEventListener("wheel", e => { e.preventDefault(); near = Math.max(.6, Math.min(4, near * Math.exp(-e.deltaY * .0015))); look() }, {passive: false})
+slider.oninput = () => { if (slider.value > .3 && open < .3) { const side = Math.round((yaw - .95) / Math.PI / 2) * Math.PI * 2 + .95; goal = [side, .22] } look() }
+for (const button of document.querySelectorAll("button")) button.onclick = () => { const [a, b] = button.dataset.view.split(",").map(Number); speed = 0; goal = [Math.round((yaw - a) / Math.PI / 2) * Math.PI * 2 + a, b]; look() }
+addEventListener("resize", look); look()
+</script></body></html>

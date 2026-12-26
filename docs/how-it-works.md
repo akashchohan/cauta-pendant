@@ -1,0 +1,68 @@
+# How it works inside
+
+An Arduino sketch without extra libraries. Everything that needs no board (screens, fingers, mouse, sound, recorder) is in plain C++ headers, so `./test.sh` tries it on a computer.
+
+| File in `pendant/` | What |
+| --- | --- |
+| `pendant.ino` | The tasks: fast lane, sound, card, cable, Bluetooth, screen |
+| `board.h` | The chips |
+| `face.h`, `paint.h` | Screens and pages, drawing |
+| `touch.h`, `mouse.h` | When a finger begins and ends; what fingers and hand do as a mouse |
+| `days.h` | When the recorder opens |
+| `link.h`, `sound.h` | The line: text and sound |
+| `eyes.h` | The live picture of a computer |
+| `letters.swift` → `letters.h` | The letters, drawn once on a Mac |
+
+## The chips
+
+| Part | Address or pins |
+| --- | --- |
+| Screen CO5300, 466 x 466 | CS 12, clock 38, data 4 to 7, reset 39. The glass begins at column 6 |
+| Touch CST9217 | 0x5A, INT 11, reset 40 |
+| Bus | SDA 15, SCL 14 |
+| Power AXP2101 | 0x34. The program never changes its voltage rails |
+| Clock PCF85063 | 0x51 |
+| Movement QMI8658 | 0x6B. X points to the top of the glass, Y to its right, Z into the board |
+| Speaker ES8311, microphones ES7210 | 0x18, 0x40; MCLK 42, BCLK 9, WS 45, out 8, in 10, amplifier 46 |
+| Card | clock 2, command 1, data 3, select 41 |
+| Free on the header | 16, 17, 18 |
+
+## The fast lane
+
+`feeling()` in `pendant.ino` reads fingers and hand and moves the mouse. It is a task of its own that goes before the picture, because a whole picture takes about a tenth of a second. Its longest wait, measured with `!lane`: 8 ms.
+
+- **Touch.** The chip calls on its line when it has news. Asked in between, it often answers one byte too early; `spots()` reads that as well. `test/touches.txt` are 400 real answers with 181 fresh places. Without this, 96 of them were lost, and every gap looked like a lifted finger and became a click.
+- **Movement.** The chip says up to 15 degrees a second when nothing turns. `Air` learns that at the start, while it lies still, and slowly in a calm hand. Without it, the pointer runs to the side of the screen.
+- **The wheel.** A Mac hardly looks at the size of a click, only at how soon the next one comes. Measured: more than 150 ms apart, a click moves a tenth of a line; 100 ms apart about 2 lines; 50 ms apart 14 and more. So `Pad::beat` turns the finger's speed into an even beat instead of counting points. The page follows the finger when “natural scrolling” is on. `!roll 100 320` slides for you.
+- `remotes` is the lock around everything that goes to the computer, `line_` the one around the chips' bus.
+
+## Smooth pictures
+
+Measured on the board, pictures a second: at rest 60 (only the ring is sent), sliding 53 to 55, scrolling an answer 42 to 45, turning the light over 70. A full picture takes 19 ms to send at 40 MHz.
+
+- Only rows that changed are drawn and sent (`Rows`, `choose` in `paint.h`).
+- The big memory is slow, so what moves with the finger is drawn straight for the screen (`LIVE` in `face.h`).
+- Pages that slide are only moved. News waits until the finger is gone, and the ring stands still.
+- Pictures begin only when writing and reading cannot cross, so none is torn. The chip's own beat on GPIO 13 tells when.
+
+`test/look.cpp` checks that this gives the same picture, point for point, as drawing everything anew.
+
+**A trap:** an order to the screen without a value must not carry `SPI_TRANS_USE_TXDATA`. The driver refuses it, and the screen never wakes. `begin()` therefore looks at the beat: 60 a second, none while it sleeps.
+
+## Memory
+
+The quick memory is small. With the mouse and the card there are about 24 KB left (`!glass`). Three helpers keep their notes in the big memory; only tasks that never write to the flash may do that. Below about 10 KB the card no longer starts.
+
+## Recording
+
+`Gate` in `days.h` opens for a sound that hums like a voice, or for one ten times louder than the room, and keeps the half second before it. Fans, rain and most traffic stay out; a whisper may, too. “Save a moment” keeps everything. An hour of speech without a pause is about 30 MB.
+
+## Being worn
+
+`tilt()` in `face.h`: hanging, the top points up and the glass forward, and only the face shows. Lifted within 5 seconds, or tilted 30 degrees beyond flat, the picture stands on its head, which is upright for the one who looks down on it. Lying on a desk changes nothing.
+
+On a cable the glass stays bright for 2 minutes and half bright until 15. On the battery it is dark after 1 minute (15 seconds to 5 minutes in the settings), and recording goes on.
+
+## Battery
+
+It charges with at most 400 mA to 4.2 V, so 1100 mAh take about 3 to 3½ hours from empty (calculated). On the battery it writes down now and then how it is, and tells the host when the cable is back (`> run …`). `ended=ff`: it ran until the cable came. `ended=81,…`: it had lost its power.

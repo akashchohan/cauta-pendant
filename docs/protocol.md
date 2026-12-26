@@ -1,0 +1,96 @@
+# The line
+
+The pendant and its host send each other lines of text, with sound between them. It is the same by cable and by Bluetooth. [`tools/host.py`](../tools/host.py) is a working host.
+
+## To the pendant: facts
+
+One fact a line: `name words`, ended by a new line. Inside the words `\n` is a new line, `\\` a backslash, and a tab stands between parts. A fact stays until the next one with the same name. Send the clock at least every 10 seconds, because it is also the sign of life.
+
+| Fact | Parts | Shows |
+| --- | --- | --- |
+| `clock` | seconds since 1970, tab, minutes from UTC | Time and date |
+| `mood` | `rest`, `listening`, `thinking`, `answering`, `speaking`, `done` | What the ring and the face do |
+| `heard` | words | What you said, while you say it |
+| `doing` | words | What it works on, below your question |
+| `answer` | words | The answer. Lines that begin with `- ` become points |
+| `note` | words, or nothing | A message on top of everything. A tap sends `seen` |
+| `ask` | id, tab, question, tab, more about it | Yes and no |
+| `weather` | degrees, tab, words | First page and Today |
+| `today` | lines of time, tab, words | Today |
+| `ideas` | up to three lines | Suggestions on the first page |
+| `light` | on (1 or 0), tab, percent, tab, name | Light |
+| `music` | plays (1 or 0), tab, title, tab, artist | Music |
+| `devices` | lines of name, tab, battery percent, tab, charging, tab, words | Devices |
+| `job` | title, tab, step, tab, state | A longer task, on two pages |
+| `screen` | `on`, `off`, `starting`, `paused` | The computer's page |
+| `chats`, `chat` | see `case CLAUDE` in `face.h` | The page Claude |
+| `typed` | words | Spoken words for the keyboard |
+
+`hush` ends the sound that is still waiting.
+
+**A picture of a computer** comes as a JPEG in pieces: `eye number wide high piece pieces base64`. 352 points wide for the page, 1056 for reading.
+
+## From the pendant: wishes
+
+Lines that begin with `> `.
+
+| Wish | When |
+| --- | --- |
+| `talk 1`, `talk 0` | A finger is held down, and lifted. Between them it sends sound |
+| `talk type` | The same, but the words should come back as `typed` |
+| `say words` | A suggestion was tapped |
+| `yes id`, `no id` | The answer to `ask` |
+| `seen`, `stop` | A note was read; be quiet |
+| `light on`, `light off`, `light 60` | |
+| `music toggle`, `next`, `previous`, `louder`, `quieter` | |
+| `voice on`, `voice off` | Whether it wants to hear answers |
+| `eyes 0`, `1`, `2` | Its computer is out of view, on the page, brought near |
+| `click x y`, `scroll up`, `scroll down`, `type words`, `enter words`, `key BackSpace`, `start`, `pause` | For that computer. The computer counts as 1440 points wide |
+| `claude open id`, `claude say id words`, `claude close` | For the page Claude |
+
+Every few seconds comes a line about itself: `v=1 pendant battery=80 volt=4.01 charging=0 power=1 card=59952 voice=1 link=cable parts=… touches=0 picture=19/13 lost=0 memory=24 rec=0 left=0`. `card` is free megabytes, `left` files that wait.
+
+## Sound
+
+16,000 samples a second, 16 bits, one channel, in pieces of 20 ms (320 samples).
+
+**By cable** a piece is `F5 AF`, 640 bytes of sound (little endian), and one byte that is the sum of the 640. Text never holds `F5`.
+
+**By Bluetooth** it is packed four to one (IMA ADPCM), 165 bytes: number (2), first value (2), step (1), then 160 bytes with two samples each. `Packer` and `Unpacker` in `sound.h` do it.
+
+Send a voice at the speed at which it is spoken. The pendant keeps about six seconds.
+
+## Bluetooth
+
+Service `c4a7b000-6561-7220-8000-436175746121`. Everything needs a paired phone (six digits on the glass).
+
+| Characteristic | Way | What |
+| --- | --- | --- |
+| `c4a7b001…` | notify | Sound from its microphones |
+| `c4a7b002…` | notify | Lines from the pendant |
+| `c4a7b003…` | write | Lines to it, in any pieces |
+| `c4a7b004…` | write | Sound to it |
+
+It is also a HID mouse and keyboard, but only for a computer that was added on the page Mouse. A phone that takes it for a keyboard would hide its own.
+
+## The recorded day
+
+Send `files`. It answers `> file NAME SIZE` for each, then `> files COUNT`. `part NAME FROM BYTES` brings `> part NAME FROM base64` in several lines. After `kept NAME` a file may go when the card is nearly full; `drop NAME` removes it at once (`> dropped NAME`).
+
+A file is a row of blocks of 165 bytes. A block whose fifth byte is `FF` is a mark, any other is a packet of sound as above. A mark holds: seconds since 1970 (4 bytes), `FF`, milliseconds (2), battery percent or 255 (1), millivolts (2), charging (1), and 1 or 2 where a moment begins or ends (1). A file that breaks off in the middle is still good.
+
+## Orders for trying things
+
+On the cable, lines that begin with `!`.
+
+| Order | |
+| --- | --- |
+| `!show NAME` | Opens a page |
+| `!listen`, `!quiet`, `!tone`, `!chime`, `!echo` | Microphones and loudspeaker |
+| `!glass`, `!lane`, `!watch`, `!speed` | Screen and radio, the fast lane, what pictures cost |
+| `!touches`, `!hand`, `!turns` | What the touch chip and the movement chip said lately |
+| `!finger x y`, `!two x y x y`, `!up`, `!tilt up right front` | Pretended fingers, pretended position |
+| `!mouse`, `!glide x y`, `!roll points ms`, `!clicks size count ms`, `!type words` | The mouse, without a finger |
+| `!run`, `!unplug`, `!plug` | The last run on the battery; rehearse one |
+| `!forget` | Forgets every paired phone and computer |
+| `!wipe the card` | Only for a card it cannot read: **erases all of it** and makes it FAT32 |

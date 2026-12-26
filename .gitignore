@@ -1,0 +1,12 @@
+.DS_Store
+build/
+private/
+__pycache__/
+*.bin
+*.wav
+*.pcm
+*.cau
+.env*
+secrets.h
+CLAUDE.md
+.claude/

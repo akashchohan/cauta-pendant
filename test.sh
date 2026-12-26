@@ -1,0 +1,24 @@
+#!/bin/bash
+# Every test that needs no board, on a Mac with the Xcode command line tools. The pictures of all screens land in build/screens.
+cd "$(dirname "$0")" && mkdir -p build/screens || exit 1
+C="clang++ -std=c++17 -O1 -Wall -fsanitize=address,undefined"
+look() { $C -o build/look pendant/test/look.cpp && build/look build/screens > build/look.txt 2>&1; local r=$?; tail -2 build/look.txt; return $r; }
+mouse() { $C -o build/mouse pendant/test/mouse.cpp && build/mouse pendant/test/touches.txt; }
+sound() { # packed and unpacked again it must sound the same; the day's recorder opens for a humming voice, not for a hiss
+  $C -o build/pack pendant/test/pack.cpp && $C -o build/day pendant/test/day.cpp && python3 - <<'E'
+import array, math, os, random, subprocess
+os.chdir("build"); random.seed(1)
+hum = array.array("h", (int(sum(4000 / k * math.sin(k * 6.2832 * 140 * i / 16000) for k in range(1, 9)) * (.5 + .5 * math.sin(i / 1500))) for i in range(16000 * 6)))
+hiss = array.array("h", (int(random.gauss(0, 60)) for _ in range(16000 * 20)))
+open("in.pcm", "wb").write(hum); subprocess.run(["./pack", "pack", "in.pcm", "a"], check=True); subprocess.run(["./pack", "unpack", "a", "b"], check=True)
+back = array.array("h", open("b", "rb").read()); off = math.sqrt(sum((x - y) ** 2 for x, y in zip(hum, back)) / len(back)); loud = math.sqrt(sum(x * x for x in hum) / len(hum))
+kept = []
+for sound in (hiss, hiss + hum + hiss):
+    open("in.pcm", "wb").write(sound); subprocess.run(["./day", "in.pcm", "c"], check=True, capture_output=True); kept.append(os.path.getsize("c") // 165 / 50)
+print(f"sound: {20 * math.log10(loud / off):.0f} dB clean after packing; kept {kept[0]:.1f} s of 20 s hiss, {kept[1]:.1f} s around 6 s of voice")
+assert loud > 10 * off and kept[0] < 1 and 5.5 < kept[1] < 12
+E
+}
+look & a=$!; mouse & b=$!; sound & c=$!
+wait $a; x=$?; wait $b; y=$?; wait $c; z=$?
+[ $((x + y + z)) = 0 ] && echo "All good" || { echo "Something is wrong (screens $x, mouse $y, sound $z)"; exit 1; }
