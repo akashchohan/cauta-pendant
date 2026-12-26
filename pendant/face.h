@@ -123,7 +123,7 @@ public:
     dizzyAt = now | 1; wake(now); buzz(FINE); if (rang) rang = 0; else if (!quiet() && !talking) dismiss(); again(); }
   int clockIs(uint32_t now) const { return left(now); } // seconds on the timer
   bool twists() const { return page == TIMER && !apps && finger.down && !finger.woke && !finger.winds && plain(0) && far_off(finger.x - MIDDLE, finger.y - MIDDLE) < 100; } // held in the middle, the whole pendant is the knob
-  void twist(float degrees, uint32_t now) { if (!twists() || fabsf(degrees) < .05f) return; twisted_ += degrees; if (!finger.twisted && fabsf(twisted_) < 6) return; finger.twisted = finger.strayed = true; wind(twisted_ * 1.5f, now); twisted_ = 0; wake(now); }
+  void twist(float degrees, uint32_t now) { if (!twists() || fabsf(degrees) < .05f) return; if (!finger.twisted && (finger.strayed || now - finger.since < 300)) { twisted_ = 0; return; } /* a hand moves the pendant a little when it swipes: only a finger that lies still turns it */ twisted_ += degrees; if (!finger.twisted && fabsf(twisted_) < 6) return; finger.twisted = finger.strayed = true; wind(twisted_ * 1.5f, now); twisted_ = 0; wake(now); }
   float twisted_ = 0;
   static uint32_t ago(uint32_t at, uint32_t now) { return std::max<int32_t>(int32_t(now - at), 0); } // at may be a millisecond ahead: 0 means never
   bool covered() const { return faces || company; } // the face is on the glass: a touch is for the face, never for the mouse
