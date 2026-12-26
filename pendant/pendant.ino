@@ -554,13 +554,14 @@ void own(const std::string &order) { // from try_board.py: to try the board
     line(all);
   }
   else if (order == "!lane") { char words[120]; snprintf(words, sizeof words, "lane longest=%lu calls=%d touches=%d zero=%.1f,%.1f,%.1f pad=%d\n", (unsigned long)laneMost, edges, fingers.count, air.zero[0], air.zero[1], air.zero[2], int(padOn)); laneMost = 0; write((const uint8_t *)words, strlen(words)); }
-  else if (order == "!mouse") { face.mac = 3; face.mousing = true; face.fresh = true; }
+  else if (order == "!mouse") { face.show("mouse"); face.wake(millis()); face.mac = 3; face.mousing = true; face.fresh = true; }
   else if (order.rfind("!clicks ", 0) == 0) { int much = 1, many = 1, apart = 50; sscanf(order.c_str() + 8, "%d %d %d", &much, &many, &apart); for (int i = 0; i < many; i++) { xSemaphoreTake(remotes, portMAX_DELAY); remote.wheel(much); xSemaphoreGive(remotes); delay(apart); } } // the wheel itself, to see what the computer makes of it
   else if (order.rfind("!roll ", 0) == 0) { // "!roll 100 320": two fingers (in the air: one on the wheel) slide 100 points in 320 ms
     float far = 0; int ms = 320; sscanf(order.c_str() + 6, "%f %d", &far, &ms); const int steps = std::max(2, ms / 16); const float x = pad.air ? MIDDLE : 200, y = MIDDLE - 20 - far / 2;
     for (int i = 0; i <= steps; i++) { xSemaphoreTake(remotes, portMAX_DELAY); pad.touch(pad.air ? 1 : 2, x, y + far * i / steps, x + 70, y + far * i / steps, millis()); xSemaphoreGive(remotes); delay(16); }
     xSemaphoreTake(remotes, portMAX_DELAY); pad.touch(0, 0, 0, 0, 0, millis()); xSemaphoreGive(remotes);
   }
+  else if (order == "!leave") face.leave();
   else if (order == "!hand") for (int i = std::max(0, handAt - HANDS); i < handAt; i++) { const Hand &one = hands[i % HANDS]; char words[96]; snprintf(words, sizeof words, "hand %lu %d,%d,%d %d,%d,%d\n", (unsigned long)one.at, one.sky[0], one.sky[1], one.sky[2], one.turn[0], one.turn[1], one.turn[2]); write((const uint8_t *)words, strlen(words)); if (i % 40 == 0) delay(20); }
   else if (order == "!touches") for (int i = std::max(0, feltAt - FELTS); i < feltAt; i++) {
     const Felt &one = felts[i % FELTS]; char words[96];
@@ -615,7 +616,7 @@ void loop() {
   { // the mouse. Its fingers and its hand are felt in the fast lane; here it opens and closes, and gets its looks
     static bool was = false; static uint32_t kept_ = 0;
     pad.air = face.choice.air; pad.pace = face.choice.pace;
-    padOn = face.mousing && !face.typing && !face.talking && !face.asleep(now) && face.plain(now);
+    padOn = face.mousing && !face.typing && !face.talking && !face.asleep(now) && !face.covered() && face.plain(now);
     if (face.mousing != was) { was = face.mousing; hurry(was); }
     face.pressed_ = padOn ? pad.looks() : 0;
     if (padMoves) { padMoves = false; face.wake(now); }

@@ -123,6 +123,7 @@ public:
     if (was != faces) fresh = true;
   }
   std::string held() const { return std::string(over ? "over " : "") + (lean.hangs ? "hangs " : "") + (faces ? "faces " : "") + (company ? "company " : "") + (zoomed ? "near " : "") + (mousing ? "mouse " : "") + (typing ? "typing" : ""); }
+  bool covered() const { return faces || company; } // the face is on the glass: a touch is for the face, never for the mouse
   bool over = false; // the picture stands on its head, because its owner looks down on it
 
   void touch(float x, float y, bool down, uint32_t now) {
@@ -268,7 +269,7 @@ private:
     if (dark) { first = sheet(3, -1, [](Canvas &) {}); glide_(.05f, .3f, .34f, 0); return true; } // only the ring, slowly: Cauta is there
     if (!openUntil) openUntil = now + OPEN | 1;
     if (mac != wasMac) { wasMac = mac; renew(1 << MACMOUSE); if (mousing && mac != 3) { leave(); typing = false; typesTo.clear(); note = "Your Mac is away"; noteAt = now; } if (mac == 1) wake(now); fresh = true; }
-    const bool alone = board.power && !lean.hangs && linked(now) && page == HOME && pages && !typing && !zoomed && slide == 0 && !finger.down && mood == "rest" && int32_t(now - openUntil) >= 0;
+    const bool alone = board.power && !lean.hangs && linked(now) && page == HOME && pages && !typing && !mousing && !zoomed && slide == 0 && !finger.down && mood == "rest" && int32_t(now - openUntil) >= 0;
     if (alone != company) { if (!(company && finger.down && finger.blind)) { company = alone; fresh = false; for (auto &one : sheets) one.stale = ALL_ROWS; dirty = ALL_ROWS; } }
     if ((faces || company) && !board.code) { // others see the glass: Cauta's face, and nothing that is only for its owner
       if (sheets[3].key != -4) { sheet(3, -4, [](Canvas &) {}); look.rows = 0; } // black, and the face is drawn on its way to the glass

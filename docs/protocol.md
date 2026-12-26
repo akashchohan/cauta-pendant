@@ -90,7 +90,7 @@ On the cable, lines that begin with `!`.
 | `!glass`, `!lane`, `!watch`, `!speed` | Screen and radio, the fast lane, what pictures cost |
 | `!touches`, `!hand`, `!turns` | What the touch chip and the movement chip said lately |
 | `!finger x y`, `!two x y x y`, `!up`, `!tilt up right front` | Pretended fingers, pretended position |
-| `!mouse`, `!glide x y`, `!roll points ms`, `!clicks size count ms`, `!type words` | The mouse, without a finger |
+| `!mouse`, `!leave`, `!glide x y`, `!roll points ms`, `!clicks size count ms`, `!type words` | The mouse, without a finger |
 | `!run`, `!unplug`, `!plug` | The last run on the battery; rehearse one |
 | `!forget` | Forgets every paired phone and computer |
 | `!wipe the card` | Only for a card it cannot read: **erases all of it** and makes it FAT32 |

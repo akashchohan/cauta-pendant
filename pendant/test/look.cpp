@@ -135,6 +135,9 @@ int main(int, char **argv) {
     auto held = [&](const char *is) { if (f.held() != is) { printf("mouse: held %s instead of %s\n", f.held().c_str(), is); wrong++; } };
     f.show("mouse"); turn(); shot(f, "21-mouse"); tap(233, 253); want("a Mac is looked for", "find;"); f.mac = 1; turn(); shot(f, "21-looks"); f.mac = 3; turn(); shot(f, "21-here"); tap(233, 253); held("mouse "); shot(f, "21-air");
     turn(); turn(); f.pressed_ = 1 | 1 << 8; turn(); if (f.changed == ALL_ROWS || !f.changed) { printf("a press draws everything, or nothing: %llx\n", (unsigned long long)f.changed); wrong++; } shot(f, "21-left"); f.pressed_ = 0; turn();
+    { Face g = face({}); g.board.power = true; g.mac = 3; g.mousing = true; bool seen = false; // left alone for a minute on the first page: the face must not come up over the mouse
+      for (int i = 0; i < 60 * 25; i++) { if (i % 100 == 0) g.take("clock 1790000000\t0", now); g.draw(ring, now += 40); seen |= g.covered(); } if (seen || g.held() != "mouse ") { printf("the face covers the mouse: %s\n", g.held().c_str()); wrong++; }
+      g.leave(); for (int i = 0; i < 60 * 25; i++) { if (i % 100 == 0) g.take("clock 1790000000\t0", now); g.draw(ring, now += 40); } if (!g.covered()) { printf("and without the mouse it should come\n"); wrong++; } }
     f.keysForMac(); f.fresh = true; turn(); held("mouse typing"); shot(f, "21-keys"); tap(336, 361); tap(402, 302); tap(224, 361); want("keys go at once", "[\n][\b][ ]"); f.take("typed Hello", now); want("spoken words", "[Hello ]"); tap(233, 50); held("mouse ");
     f.key(true, now += 400); turn(300); shot(f, "21-speaks"); f.key(false, now += 900); turn(); want("the side key speaks", "talk type;talk 0;");
     f.choice.air = false; f.fresh = true; turn(); shot(f, "21-pad"); f.pressed_ = 4 | 1 << 8; turn(); shot(f, "21-holds"); f.pressed_ = 0; f.mac = 2; turn(); held(""); }
