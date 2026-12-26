@@ -34,15 +34,19 @@ The battery it is made for: 30.5 x 44 x 9.4 mm. Change `BAT` in `necklace.py` fo
 
 **The slot is tried:** exactly as large as the connector (`FIT = 0`, two dots on `10b`). With 0.1 mm around it, it was loose. `10b` helps you find the size for your printer. The dock's slot is printed at a slant, so it may come out a little tighter; then take a fine file to it.
 
-**Print the small test block first.** The connector is 30.5 x 4.41 mm; its depth of 5.5 mm is a guess. One half should go in with light pressure and end level with the top. If not, change `CONN` in `dock.py` and run it again. Measure your charging module, too (`MODULE`: 29 x 17.5 x 4.6 mm is a guess).
+**Print the small test block first.** The connector is 30.5 x 4.41 mm; its depth of 5.5 mm is a guess. One half should go in with light pressure and end level with the top. If not, change `CONN` in `dock.py` and run it again. Measure your cable, too (`CABLE`: 4 mm thick is a guess).
 
-1. Glue one half into the pendant's front, the flat contacts here. Its wires go through the slot to the inside. Which contact goes where is in the [main guide](../README.md#motor-dock-and-chain).
+![What to solder](wiring.png)
+
+1. Glue one half into the pendant's front, the flat contacts here. Its wires go through the slot to the inside.
 2. The rest goes together like `wear_battery`. A round motor of 10 x 3 mm fits the hole of the tray, with tape on both sides; its small board goes beside the battery, below, if it is no larger than 7 x 24 x 9 mm.
-3. Another half goes into the dock, its two wires down through the foot to the module's IN+ and IN-. Two of the four round pegs are glued in beside it, 4.6 mm long outside.
-4. The module lies in the box with its socket in the opening. Coins beside it keep the dock on the desk when you lift the pendant.
+3. Another half goes into the dock, its two wires go down through the foot. Two of the four round pegs are glued in beside it, 4.6 mm long outside.
+4. Cut a cable with a **USB-A** plug (from a USB-C plug no current may come). Push it through the hole in the box, wind it past the three posts, then solder. Coins beside it keep the dock on the desk when you lift the pendant.
 5. The holder for the chain takes a third half. Only its contacts 1, 2 and 3 are joined.
 
 A side of the dock covers the pendant's own USB-C port on purpose: two chargers at once could damage it. The loudspeaker still has no place in any case.
+
+**For later:** two small marks inside the wall, top left and top right behind the connector, show where to drill 2 mm for a thin wire to the ear or the jaw.
 
 ## The necklace (`necklace`)
 

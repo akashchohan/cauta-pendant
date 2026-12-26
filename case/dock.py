@@ -24,6 +24,7 @@ WIDE, TOP = PEG[0] + 3.0, CONN_Y + PEG[1] + 2.4
 STEEP = 1.4                 # design: the hill's underside grows 1.4 out for 1 up: still without supports
 MOTOR = (10.0, 3.0)         # assumed, measure: the round motor alone, taken off its small board: width and thickness
 MOTOR_AT = (0.5, 1.0)       # design: over the flat chips
+LATER, LATER_Z = (45, 135), 16.0         # design: free corners inside, beside the battery, just below the chain's holder
 WALL, DEEP, END = q.WALL, q.DEEP, q.DEEP + w.BACK
 
 def slot(x, y, z, z0, z1): return both(rect(x, y - CONN_Y, CONN[0] / 2 + FIT, CONN[1] / 2 + FIT, .3), between(z, z0, z1))
@@ -49,6 +50,8 @@ def front(x, y, z):                        # wear_battery's front, with the conn
     d = cut(d, both(np.abs(x) - 10.2, between(y, CONN_Y - 1.6, CONN_Y + 1.2), between(z, deep - 1.5, deep + 1)))    # its solder pins, bent flat
     d = cut(d, both(rect(x, z - deep - .2, 4.0, 1.7, .8), between(y, 20, CONN_Y)))                                 # their wires, to the inside
     d = cut(d, both(q.bead(r, z, q.HOLD_Z) - .1, q.near(x, y, q.HOLD, w.WIDE + 2)), both(q.bead(r, z, q.SHUT_Z) - .1, q.near(x, y, q.SHUT, w.WIDE + 2)))
+    for a in LATER:                        # small marks. Drill 2 mm there when a wire to the ear or the jaw comes one day
+        o, c = m.turned(x, y, a); d = cut(d, np.maximum(hyp(c, z - LATER_Z) - 1.0, 26.05 - o))
     return cut(d, both(np.abs(x) - 4, DEEP - .9 - z, y))
 
 def tray(x, y, z):                         # wear_battery's tray, with a hole for the motor
@@ -87,8 +90,7 @@ def sizes(x, y, z):                        # four slots, each a little tighter: 
     return d
 
 # ================= on the desk =================
-MODULE = (29.0, 17.5, 4.6)  # assumed, MEASURE: your USB-C charging module: length, width, height. Only its socket and its IN+ and IN- are used
-SOCKET = 1.0 + 1.6          # assumed, measure: middle of its socket above the bottom of its board
+CABLE = 4.0                 # assumed, MEASURE: how thick your cut USB-A cable is, with its skin. The hole is .5 wider
 LEAN = np.radians(20)
 S, C = np.sin(LEAN), np.cos(LEAN)
 SPLIT, PLATE = 8.0, 3.0     # design: the box ends here, the stand's foot is so thick
@@ -125,18 +127,15 @@ def stand(x, b, u):
     return d
 
 INNER = BOX[2] - 1.8
-def base(x, b, u):                         # the box under it: module, two wires, and coins to make it heavy
+def base(x, b, u):                         # the box under it: the cable comes in, and coins make it heavy
     d = both(foot(x, b), between(u, 0, SPLIT))
     d = np.maximum(d, (foot(x, b) + .8 - u) / 2 ** .5)
     d = cut(d, both(foot(x, b, 1.8), 1.4 - u))
-    at = INNER - MODULE[0]
-    rails = both(between(np.abs(x), MODULE[1] / 2 + .15, MODULE[1] / 2 + 1.75), between(b, at + 3, INNER - 7), between(u, 1, 5.4))
-    under = both(between(np.abs(x), MODULE[1] / 2 - 2.6, MODULE[1] / 2 + 1), between(b, at, INNER - 3), between(u, 1, 2.2))
-    stop = both(between(np.abs(x), 3.5, 7.0), between(b, at - 2.3, at - .3), between(u, 1, 6.4))                     # the cable cannot push it in
-    d = join(d, both(join(rails, under, stop), foot(x, b)))
+    for n, side in enumerate((-1, 1, -1)):                                       # the cable winds past three posts, so that a pull never reaches the solder
+        d = join(d, round_both(hyp(x - side * (CABLE / 2 + 1.0), b - (INNER - 8 - 9 * n)) - 1.9, between(u, 1, SPLIT - .4), .4))
     for px, pb in POSTS: d = join(d, round_both(hyp(x - px, b - pb) - 2.0, between(u, 1, SPLIT + 2.1), .4))
-    z = u - 2.2 - SOCKET
-    d = cut(d, both(rect(x, z, 4.9, 2.1, 1.8), 30 - b), both(rect(x, z, 6.6, 3.6, 2.2), BOX[2] - .8 - b))
+    hole = hyp(x, u - 1.6 - CABLE / 2) - CABLE / 2 - .25
+    d = cut(d, both(hole, INNER - 1 - b))
     return d
 
 def pins(x, y, z):                         # four round pegs for the dock, two to spare; printed lying, with a flat side
@@ -164,8 +163,7 @@ def fits():
     half = lambda z0, z1: p(-CONN[0] / 2 + .2, CONN[0] / 2 - .2, CONN_Y - CONN[1] / 2, CONN_Y + CONN[1] / 2, z0, z1)
     bat = p(-q.BAT[0] / 2, q.BAT[0] / 2, q.MID - q.BAT[1] / 2, q.MID + q.BAT[1] / 2, q.TRAY[1] + .1, q.TRAY[1] + .1 + q.BAT[2])
     pendant = np.concatenate([skin(front, (-29, -27, -w.LIP), (29, 35, DEEP)), skin(q.back, (-29, -27, DEEP), (29, 27, END))], 1)
-    at = INNER - MODULE[0]
-    module = p(-MODULE[1] / 2, MODULE[1] / 2, at, INNER - .1, 2.25, 2.2 + MODULE[2])
+    a_ = np.arange(40) / 6.3; cable = np.stack([np.tile(np.cos(a_) * CABLE / 2, 5), np.repeat(np.linspace(INNER - .5, BOX[2] + 5, 5), 40), np.tile(1.6 + CABLE / 2 + np.sin(a_) * CABLE / 2, 5)])
     plug = p(24, 40, -6, 6, m.USB_Z - 3.2, m.USB_Z + 3.2)
     tests = {'glass': (front, d(0, 0, m.GLASS_R, .05, m.GLASS_BACK)), 'circuit board': (all_, d(0, 0, m.PCB_R, 1.2, m.PCB_BACK)),
         'USB-C port': (all_, p(15.4, m.USB_X, -4.5, 4.5, m.PCB_BACK, 9.9)), 'USB-C plug': (all_, plug), 'battery': (all_, bat),
@@ -179,7 +177,9 @@ def fits():
         'chain with a 3.8 mm ring': (holder, np.stack([np.repeat(np.linspace(-19, 19, 39), 60), np.tile(CONN_Y + .15 + 1.9 * np.cos(np.arange(60) / 9.55), 39), np.tile(TUNNEL_Z + 1.9 * np.sin(np.arange(60) / 9.55), 39)])),
         'pendant in the dock': (lambda *a: join(stand(*stand_up(*a)), base(*stand_up(*a))), pendant),
         'pendant, half taken off': (lambda x, y, z: stand(*stand_up(x, y, z - 4)), pendant),
-        'module in the box': (base, module), 'module under the stand': (stand, module),
+        'cable in its hole': (base, cable),
+        'a later wire to the battery': (lambda x, y, z: both(np.abs(x) - q.BAT[0] / 2, np.abs(y - q.MID) - q.BAT[1] / 2), np.stack([np.cos(np.radians(LATER)) * 24.7, np.sin(np.radians(LATER)) * 24.7, [LATER_Z] * 2])),
+        'later marks: wall left': (lambda x, y, z: -front(x, y, z), np.stack([np.cos(np.radians(LATER)) * 25.35, np.sin(np.radians(LATER)) * 25.35, [LATER_Z] * 2])),
         'stand against box': (lambda *a: both(stand(*a), base(*a)), p(-31, 31, -17, 41, 6, 11, .4))}
     print('Smallest distance in mm (below 0 = collision):')
     for name, (f, pts) in tests.items(): print(f'  {name:26s} {f(*pts).min():6.2f}')
