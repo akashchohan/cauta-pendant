@@ -499,8 +499,12 @@ public:
     out -= x0;
     for (int end = y + rows; y < end; y++, out += wide) {
       const bool anew = every == 1 || (every && (y + count) % every == 0);
-      if (x0 < SEAM) { if (anew) work(row[y], lefts[y]); lay_on(out + leftmost[y], kept + row[y], lefts[y]); }
-      if (x1 > SEAM) { if (anew) work(half[y], rights[y]); lay_on(out + rightmost[y], kept + half[y], rights[y]); }
+      auto side = [&](uint32_t begin, int from, int count) { // what of this half lies in the piece
+        const int skip = std::max(0, x0 - from), size = std::min(from + count, x1) - from - skip; if (size <= 0) return;
+        if (anew) work(begin + skip, size);
+        lay_on(out + from + skip, kept + begin + skip, size); };
+      if (x0 < SEAM) side(row[y], leftmost[y], lefts[y]);
+      if (x1 > SEAM) side(half[y], rightmost[y], rights[y]);
     }
   }
 
@@ -563,12 +567,19 @@ inline std::vector<Piece> pieces(bool edge, int most) {
   }
   return out;
 }
-// What has to go out when only some rows have changed: those, and everywhere else the ring, if it moved
-inline void choose(const std::vector<Piece> &whole, const std::vector<Piece> &edge, Rows changed, bool ring, std::vector<Piece> &out) {
+struct Across { int16_t x0 = 0, x1 = SIDE; bool all() const { return x0 <= 0 && x1 >= SIDE; } }; // how wide the change is: even columns
+// What has to go out when only some rows have changed: first those, and then everywhere else the ring, if it moved. Gives how many come first
+inline size_t choose(const std::vector<Piece> &whole, const std::vector<Piece> &edge, Rows changed, bool ring, std::vector<Piece> &out, Across across = {}) {
   bool there[SIDE] = {};
   out.clear();
-  for (auto &p : whole) if (rows_of(p) & changed) { out.push_back(p); std::fill(there + p.y, there + p.y + p.rows, true); }
+  if (across.all()) { for (auto &p : whole) if (rows_of(p) & changed) { out.push_back(p); std::fill(there + p.y, there + p.y + p.rows, true); } }
+  else {
+    const int most = SIDE * SLICE / (across.x1 - across.x0) & ~1;
+    for (int a = 0; a < SLICES; a++) if (changed >> a & 1) { int b = a; while (b + 1 < SLICES && changed >> (b + 1) & 1) b++; const int end = std::min((b + 1) * SLICE, SIDE); for (int y = a * SLICE; y < end; y += most) out.push_back({int16_t(y), int16_t(std::min(most, end - y)), across.x0, across.x1}); a = b; }
+  }
+  const size_t first = out.size();
   if (ring) for (auto &p : edge) if (std::find(there + p.y, there + p.y + p.rows, false) != there + p.y + p.rows) out.push_back(p);
+  return first;
 }
 // The glass reads its picture from top to bottom, once a round, while we write into it. Our writing must never cross that line, or half of the
 // old picture stands beside half of the new. at: where in its round the glass may be when we begin (0 to 1, it goes on after 1). took: rounds for all of it

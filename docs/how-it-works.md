@@ -39,12 +39,13 @@ An Arduino sketch without extra libraries. Everything that needs no board (scree
 
 ## Smooth pictures
 
-Measured on the board, pictures a second: at rest 30 (only the ring is sent; more would only cost battery), scrolling an answer 42 to 45, turning the light over 70. The face 30 while it moves, 20 while it is calm. A full picture takes 19 ms to send at 40 MHz.
+Measured on the board, pictures a second: at rest 30 (only the ring is sent; more would only cost battery), scrolling an answer 42 to 45, turning the light over 70. The face 30, up to 37 when it is shaken, 23 while it listens or speaks with its waves. A full picture takes 19 ms to send at 40 MHz.
 
 - Only rows that changed are drawn and sent (`Rows`, `choose` in `paint.h`).
 - The big memory is slow, so what moves with the finger is drawn straight for the screen (`LIVE` in `face.h`).
 - News waits until the finger is gone, and the ring stands still.
 - The face is a ball of glass that is worked out once for each character's colour. Only the rows with eyes, mouth, words and waves are drawn; a lid is the ball's own glass, laid back over the eye.
+- What changed goes out first and only as wide as it is, then the ring, which nobody sees torn. With the face, the ring comes along with every second picture. Before that, every picture of the calm face was seen half written; now none of 122.
 - Pictures begin only when writing and reading cannot cross, so none is torn. The chip's own beat on GPIO 13 tells when.
 
 `test/look.cpp` checks that this gives the same picture, point for point, as drawing everything anew.

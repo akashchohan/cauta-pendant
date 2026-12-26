@@ -670,9 +670,9 @@ void loop() {
   static uint32_t before = 0; const uint32_t began = micros();
   if (face.draw(ring, now)) {
     const uint32_t from = micros();
-    screen.show([](uint16_t *out, const Piece &p) { face.paint(ring, out, p.y, p.rows, p.x0, p.x1); }, face.changed, face.ringMoved, face.over);
+    screen.show([](uint16_t *out, const Piece &p) { face.paint(ring, out, p.y, p.rows, p.x0, p.x1); }, face.changed, face.ringMoved, face.over, face.across);
     spent = micros() - from; drew = max<uint32_t>(drew, millis() - now); frames++;
-    if (watched) { char words[120]; snprintf(words, sizeof words, "picture rows=%d ring=%d compose=%lu show=%lu since=%lu waited=%lu torn=%d\n", __builtin_popcountll(face.changed), face.ringMoved, (unsigned long)(from - began), (unsigned long)spent, (unsigned long)(began - before), (unsigned long)(face.changed ? screen.waited : 0), face.changed && screen.crossed); write((const uint8_t *)words, strlen(words)); }
+    if (watched) { char words[150]; snprintf(words, sizeof words, "picture rows=%d ring=%d compose=%lu show=%lu since=%lu waited=%lu torn=%d part=%lu\n", __builtin_popcountll(face.changed), face.ringMoved, (unsigned long)(from - began), (unsigned long)spent, (unsigned long)(began - before), (unsigned long)(face.changed ? screen.waited : 0), face.changed && screen.crossed, (unsigned long)(face.changed ? screen.spent : 0)); write((const uint8_t *)words, strlen(words)); }
     before = began;
   }
   screen.light(face.brightness(now));

@@ -22,7 +22,7 @@ static void sent(const Ring &ring, const Face &f, bool all) {
   alignas(4) static uint16_t part[SIDE * 10], full[SIDE * SIDE];
   static const std::vector<Piece> whole = pieces(false, SIDE * SLICE), edge = pieces(true, SIDE * SLICE);
   static std::vector<Piece> some;
-  choose(whole, edge, all ? ALL_ROWS : f.changed, f.ringMoved, some);
+  choose(whole, edge, all ? ALL_ROWS : f.changed, f.ringMoved, some, all ? Across{} : f.across);
   for (const Piece &p : some) {
     if (p.y % 2 || p.rows % 2 || p.x0 % 2 || p.x1 % 2 || p.rows * (p.x1 - p.x0) > SIDE * 10) wrong++;
     f.paint(ring, part, p.y, p.rows, p.x0, p.x1);
@@ -49,7 +49,7 @@ int main(int, char **argv) {
     { // writing never crosses the line that the glass reads: whatever part goes out, whenever it may begin
       const std::vector<Piece> whole = pieces(false, SIDE * SLICE), edge = pieces(true, SIDE * SLICE); std::vector<Piece> some; int seen = 0, none = 0;
       for (int k = 0; k < 400; k++) {
-        const int a = rand() % 400, b = rand() % 400; const bool over = k & 1; choose(whole, edge, rows_between(a, a + 20 + rand() % 60) | rows_between(b, b + 30), k & 2, some);
+        const int a = rand() % 400, b = rand() % 400; const bool over = k & 1; some.resize(choose(whole, edge, rows_between(a, a + 20 + rand() % 60) | rows_between(b, b + 30), k & 2, some, k & 4 ? Across{60, 406} : Across{}));
         float all = 0; for (auto &p : some) all += p.rows * (p.x1 - p.x0);
         const float took = all * .1f / 16667 * (1 + (k % 5) * .1f); const Race safe = race(some, took, over); if (safe.to <= safe.from) { none++; continue; }
         for (float at = safe.from + 1e-3f; at < safe.to - 1e-3f; at += .02f) { float sent = 0; int lap = 99;

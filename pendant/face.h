@@ -213,13 +213,14 @@ public:
   bool headed() const { return orb.points(); }
   void anew() { remake = true; } // for the test: nothing drawn before counts, but the next picture comes when it would have come
 
+  Across across; // how wide the changed rows are
   Rows changed = 0; bool ringMoved = true; // since the last picture
   bool draw(Ring &ring, uint32_t now) { // true: there is a new picture, for paint()
     if (!compose(ring, now)) return false;
     const Shown is = {first, page, sub, dots};
     ringMoved = !ring.rests();
     first_ = first;
-    changed = is == shown ? dirty : ALL_ROWS;
+    changed = is == shown ? dirty : ALL_ROWS; across = own && changed == own ? Across{60, 406} : Across{}; own = 0;
     shown = is; dirty = 0;
     return true;
   }
@@ -272,13 +273,15 @@ private:
     bool still = false; // while a finger moves something, the ring waits: the big memory has enough to do
     auto glide_ = [&](float speed, float deep, float strong, float sweep, Colour one = MINT, Colour two = LIME) {
       if (still && way.at) { way.at = now | 1; ring.lay(way.turn / (2 * M_PI), way.deep, way.strong, way.sweep, one, two, 0); return; }
+      if (faced && !way.waits && way.at) { way.waits = true; ring.lay(way.turn / (2 * M_PI), way.deep, way.strong, way.sweep, one, two, 0); return; } // the face goes first: the ring comes along with every second picture
+      way.waits = false;
       const float k = way.at ? 1 - expf(-float(now - way.at) / 180) : 1, h = way.at ? 1 - expf(-float(now - way.at) / 60) : 1;
       way.speed += (speed - way.speed) * k; way.deep += (deep - way.deep) * h; way.strong += (strong - way.strong) * k; way.sweep += (sweep - way.sweep) * k;
       if (way.at) way.turn += way.speed * std::min<uint32_t>(now - way.at, 200) / 1000;
       way.at = now | 1;
       ring.lay(way.turn / (2 * M_PI), way.deep, way.strong, way.sweep, one, two, fabsf(way.strong - strong) + fabsf(way.deep - deep) + fabsf(way.sweep - sweep) > .03f ? 1 : std::clamp(1 + int(.4f / (.06f * way.speed * (13 * way.deep + 2.5f) + .01f)), 1, 4)); // a row that waits is never off by more than .4 points
     };
-    dots = lively = false; first = nullptr;
+    dots = lively = faced = false; first = nullptr;
     if (dark) { first = sheet(3, -1, [](Canvas &) {}); glide_(.05f, .3f, .34f, 0); return true; } // only the ring, slowly: Cauta is there
     if (!openUntil) openUntil = now + OPEN | 1;
     if (mac != wasMac) { wasMac = mac; renew(1 << MACMOUSE); if (mousing && mac != 3) { leave(); typing = false; typesTo.clear(); note = "Your Mac is away"; noteAt = now; } if (mac == 1) wake(now); fresh = true; }
@@ -392,11 +395,12 @@ private:
   struct Facts { int minute = -1, battery = -2, card = -2, recorded = -1; bool charging = false, linked = false, dark = false; int unsent = 0, kept = -1;
     bool operator==(const Facts &o) const { return minute == o.minute && battery == o.battery && card == o.card && recorded == o.recorded && charging == o.charging && linked == o.linked && dark == o.dark && unsent == o.unsent && kept == o.kept; } } known;
   struct Sheet { Canvas canvas{nullptr}; int key = -2; bool whole = false; Rows stale = ALL_ROWS, black = 0; } sheets[5]; // three pages that were open or may come next, everything else, and the icons
-  struct { double turn = 0; float speed = 0, deep = 0, strong = 0, sweep = 0; uint32_t at = 0; } way;
+  struct { double turn = 0; float speed = 0, deep = 0, strong = 0, sweep = 0; uint32_t at = 0; bool waits = false; } way;
   struct Shown { const uint16_t *first = nullptr; int page = 0, sub = 0; bool dots = false;
     bool operator==(const Shown &o) const { return first == o.first && page == o.page && sub == o.sub && dots == o.dots; } } shown;
   const uint16_t *first = nullptr, *first_ = nullptr; bool dots = false; // first_: of the last picture
-  Rows dirty = ALL_ROWS, liveRows = 0;
+  bool faced = false; // this picture is the face
+  Rows dirty = ALL_ROWS, liveRows = 0, own = 0; // own: rows that only the face changed
   std::function<void(Canvas &)> live;
   // NOW: write what is stale. LIVE: these words move with the
   // finger, so paint() draws the rows that changed straight for the screen; the big memory is too slow for that
@@ -868,16 +872,20 @@ private:
   // ---- Cauta's eyes: what others see while it hangs ----
   static constexpr float LOOK_Y = 212, DEEP = 150; // DEEP: how far from the middle of the ball the eyes are
   // The face of this moment, worked out once for each picture. Only the rows where it is, or was a picture ago, go to the glass
-  struct Look { struct { float x, y, w, h, lid; } eye[2]; float slant, crooked, up, down; bool grins; float waves, wave[3], beat; float bend, mx, my, smile, wide, open, deep; Colour above, below; bool shine, closed; Rows rows, words; std::string says; float glint; } look = {};
+  struct Look { struct { float x, y, w, h, lid; } eye[2]; float slant, crooked, up, down; bool grins; float waves, wave[3], beat; float bend, mx, my, smile, wide, open, deep; Colour above, below; bool shine, closed; Rows rows, words; std::string says, end; float glint; } look = {};
   // The head is a ball of glass that is always ready; only the rows with the eyes and the mouth are drawn on their way to the glass
   void head(uint32_t now, const std::string &says, bool waves = false) {
+    faced = true; const Rows others = dirty; // of somebody else, so perhaps wider
     const bool there = first_ == orb.points(); const Rows old = there ? look.rows : 0, spoke = there ? look.words : 0;
     lively = pose(now); shades.of_(look.above, look.below); if (orb.tint(soul().below)) dirty = ALL_ROWS;
-    if (says != look.says || !there) { look.says = says; dirty |= spoke; look.words = says.empty() ? 0 : rows_between(WORD - 26, WORD + 10); dirty |= look.words; }
+    if (says != look.says || !there) { look.says = says; // of what was said, the end
+      size_t at = 0; while (width_of(SMALL, says.c_str() + at) > 312) { const size_t gap = says.find(' ', at + 1); if (gap == std::string::npos) break; at = gap + 1; } look.end = says.substr(at); dirty |= spoke; look.words = says.empty() ? 0 : rows_between(WORD - 26, WORD + 10); dirty |= look.words; }
     look.waves += ((waves ? 1 : 0) - look.waves) * .25f; if (!waves && look.waves < .03f) look.waves = 0;
     if (look.waves > 0) { // three threads that swing with the voice
-      const float t = now / 1000.f; look.beat = look.waves * (3 + loud * 19); look.wave[0] = t * 7.1f; look.wave[1] = -t * 5.3f + 1; look.wave[2] = t * 3.7f + 2; look.rows |= rows_between(WAVE - 24, WAVE + 24); lively = true; }
-    first = orb.points(); live = [this](Canvas &c) { looking(c); }; liveRows = look.rows | old | look.words | spoke; dirty |= look.rows | old;
+      const float t = now / 1000.f; look.beat = look.waves * (3 + loud * 19); look.wave[0] = t * 7.1f; look.wave[1] = -t * 5.3f + 1; look.wave[2] = t * 3.7f + 2;
+      for (int n = 0; n < 3; n++) for (int i = 0; i < THREAD; i++) { const float u = (i - SPAN) / SPAN, soft = (1 - u * u) * (1 - u * u); thread[n][i] = WAVE + look.beat * TALL[n] * soft * sinf(u * MANY[n] + look.wave[n]); }
+      look.rows |= rows_between(WAVE - 24, WAVE + 24); lively = true; }
+    first = orb.points(); live = [this](Canvas &c) { looking(c); }; liveRows = look.rows | old | look.words | spoke; dirty |= look.rows | old; own = others ? 0 : dirty;
   }
   bool pose(uint32_t now) { // true: they are just on their way somewhere, or blink
     const Soul &me = soul(); const uint32_t EACH = 2600 / me.pace;
@@ -950,20 +958,21 @@ private:
     else if (look.grins) smiles(c, look.mx, look.my - 4, look.smile, look.below);
     else if (look.smile > 0) c.arc(look.mx + look.crooked * .5f, look.my - look.smile * .8f, look.smile, 2.8f, 180 - look.wide * .9f + look.crooked, 180 + look.wide * .9f + look.crooked, look.below, .95f);
     else c.line(look.mx - look.wide, look.my, look.mx + look.wide, look.my, 2.8f, look.below, .95f);
-    if (!look.says.empty() && c.sees(WORD - 26, WORD + 10)) { // of what was said, the end
-      size_t at = 0; while (width_of(SMALL, look.says.c_str() + at) > 312) { const size_t gap = look.says.find(' ', at + 1); if (gap == std::string::npos) break; at = gap + 1; }
-      c.centredBrief(SMALL, WORD, look.says.substr(at), 318, mix(look.above, look.below, .35f)); }
+    if (!look.end.empty() && c.sees(WORD - 26, WORD + 10))
+      c.centredBrief(SMALL, WORD, look.end, 318, mix(look.above, look.below, .35f));
     if (look.waves > 0 && c.sees(WAVE - 24, WAVE + 24)) waves(c);
   }
   static constexpr float WORD = 356, WAVE = 386, SPAN = 96;
   struct { float x = 0, y = 0, vx = 0, vy = 0, up = 0; bool set = false; uint32_t at = 0; } swing;
+  static constexpr int THREAD = int(SPAN) * 2 + 1; float thread[3][THREAD] = {}; // where each runs in this picture
+  static constexpr float MANY[3] = {7.5f, 10.5f, 5.2f}, TALL[3] = {1, .7f, .5f}, CLEAR[3] = {1, .6f, .4f};
   void waves(Canvas &c) const { // what it hears, or says, as three threads of light
-    static constexpr float MANY[3] = {7.5f, 10.5f, 5.2f}, TALL[3] = {1, .7f, .5f}, CLEAR[3] = {1, .6f, .4f}; const Colour colours_[3] = {mix(look.below, 0xFFFFFF, .35f), soul().second, look.below};
+    const Colour colours_[3] = {mix(look.below, 0xFFFFFF, .35f), soul().second, look.below};
     for (int n = 2; n >= 0; n--) { const Ink ink(colours_[n]); float was = WAVE;
-      for (int x = int(MIDDLE - SPAN); x <= MIDDLE + SPAN; x++) {
-        const float u = (x - MIDDLE) / SPAN, soft = (1 - u * u) * (1 - u * u), y = WAVE + look.beat * TALL[n] * soft * sinf(u * MANY[n] + look.wave[n]); const float a = std::min(was, y) - 1.3f, b = std::max(was, y) + 1.3f; was = y;
+      for (int i = 0; i < THREAD; i++) {
+        const int x = int(MIDDLE - SPAN) + i; const float y = thread[n][i], a = std::min(was, y) - 1.3f, b = std::max(was, y) + 1.3f; was = y;
         if (x < c.left || x >= c.right || b < c.from || a >= c.to) continue;
-        const float much = 256 * CLEAR[n] * look.waves * std::min(1.f, (1 - fabsf(u)) * 5);
+        const float much = 256 * CLEAR[n] * look.waves * std::min(1.f, std::min(i, THREAD - 1 - i) * 5 / SPAN);
         for (int row = std::max(c.from, int(a)); row < c.to && row <= int(b); row++) ink.on(c.points[row * c.wide + x], uint32_t(much * std::clamp(std::min(row + 1 - a, b - row), 0.f, 1.f)));
       } }
   }
