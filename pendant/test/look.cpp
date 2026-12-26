@@ -143,6 +143,14 @@ int main(int, char **argv) {
     down(233, 414); up(233, 414); down(233, 240); up(233, 240); is(false, "home", "the middle");
     down(233, 414); up(233, 414); down(128, 128); now += 700; f.draw(ring, now); if (said.find("talk") != std::string::npos) { printf("a finger on an icon speaks\n"); wrong++; } up(128, 128); is(false, "settings", "a slow finger");
     down(233, 414); up(233, 414); down(233, 233); now += 700; f.draw(ring, now); if (said.find("talk 1") == std::string::npos) { printf("the eyes do not listen\n"); wrong++; } up(233, 233); }
+  { // a pretended finger never opens the microphone, a real one does
+    Face f = face({}); std::string said; f.say = [&](const std::string &w) { said += w + ";"; }; f.show("home"); f.draw(ring, now += 20); f.deaf = true;
+    f.touch(233, 120, true, now += 500); for (int i = 0; i < 80; i++) f.draw(ring, now += 16); f.touch(233, 120, false, now += 16); f.key(true, now += 500); for (int i = 0; i < 40; i++) f.draw(ring, now += 16); f.key(false, now += 16);
+    if (said.find("talk") != std::string::npos) { printf("a pretended finger opens the microphone: %s\n", said.c_str()); wrong++; }
+    f.deaf = false; f.touch(233, 120, true, now += 900); for (int i = 0; i < 40; i++) f.draw(ring, now += 16); if (said.find("talk 1") == std::string::npos) { printf("a real finger is not heard\n"); wrong++; } f.touch(233, 120, false, now += 16); }
+  { // after a restart: Cauta says done, but the answer was from before. The pages stay, not an empty glass
+    Face f = face({"mood rest", "mood done"}); f.show("music"); f.draw(ring, now += 20); if (f.lit() < 5000) { printf("done without an answer covers the pages: %d points\n", f.lit()); wrong++; }
+    f.take("answer Here it is.", now); if (!f.reading(now)) { printf("an answer that comes after done is not shown\n"); wrong++; } }
   { // the settings: two bars that are pulled, four buttons; pulling a bar does not turn the page
     Face f = face({}); std::string did; f.board.battery = 62; f.board.charging = true; f.sound = [&](int n) { did += n == 1 ? "sound;" : "echo;"; }; f.chosen = [&] { did += "kept;"; }; f.show("settings"); f.draw(ring, now += 20); shot(f, "20-settings");
     auto tap = [&](float x, float y) { f.touch(x, y, true, now += 900); f.draw(ring, now += 20); f.touch(x, y, false, now += 60); f.draw(ring, now += 20); };

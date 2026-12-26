@@ -541,9 +541,10 @@ void own(const std::string &order) { // from try_board.py: to try the board
     snprintf(words_, sizeof words_, "speed stack=%u least memory=%u\n", screen.spare(), unsigned(ESP.getMinFreeHeap())); write((const uint8_t *)words_, strlen(words_));
     ring.none(); const unsigned long sheet = time([&] { all([&](int y, int rows) { face.paint(ring, strip, y, rows); }); });
     char words[160]; snprintf(words, sizeof words, "speed whole=%lu sheet=%lu ring=%lu send=%lu together=%lu edge=%lu edges=%lu lay=%lu cpu=%lu\n", whole, sheet, threads, send, together, edge, edges, lay, (unsigned long)getCpuFrequencyMhz()); write((const uint8_t *)words, strlen(words)); free(strip);
-    for (const char *name : {"home", "computer", "today", "light", "music", "record", "claude", "settings"}) { face.show(name); const unsigned long page = time([] { face.draw(ring, millis()); }); snprintf(words, sizeof words, "speed %s=%lu\n", name, page); write((const uint8_t *)words, strlen(words)); }
+    for (const char *name : {"home", "computer", "today", "light", "music", "record", "claude", "settings", "apps"}) { face.show(name); const unsigned long page = time([] { face.draw(ring, millis()); }); snprintf(words, sizeof words, "speed %s=%lu lit=%d\n", name, page, face.lit()); write((const uint8_t *)words, strlen(words)); }
   }
-  else if (order == "!glass") { // what the chips of the screen and of the power say
+  else if (order == "!glass") {
+    { const std::string is = "glass shows " + face.over_() + "\n"; write((const uint8_t *)is.data(), is.size()); } // what the chips of the screen and of the power say
     auto line = [](const std::string &words) { const std::string all = "glass " + words + "\n"; write((const uint8_t *)all.c_str(), all.size()); };
     char words[120];
     snprintf(words, sizeof words, "refused=%d why=%d bright=%d waited %lu us", screen.refused, screen.why, face.brightness(millis()), (unsigned long)screen.waited); line(words);
@@ -575,7 +576,7 @@ void own(const std::string &order) { // from try_board.py: to try the board
   else if (order.rfind("!tilt ", 0) == 0) pretend = sscanf(order.c_str() + 6, "%f %f %f", &held[0], &held[1], &held[2]) == 3; // "!tilt off": the chip again
   else if (order.rfind("!two ", 0) == 0) { float a = 0, b = 0, c = 0, d = 0; sscanf(order.c_str() + 5, "%f %f %f %f", &a, &b, &c, &d); face.pinch(a, b, c, d, millis()); }
   else if (order == "!up") face.touch(0, 0, false, millis());
-  else if (order.rfind("!finger ", 0) == 0) { float x = 0, y = 0; sscanf(order.c_str() + 8, "%f %f", &x, &y); face.touch(x, y, true, millis()); }
+  else if (order.rfind("!finger ", 0) == 0) { float x = 0, y = 0; sscanf(order.c_str() + 8, "%f %f", &x, &y); face.deaf = true; face.touch(x, y, true, millis()); } // deaf until a real finger or the key comes
   else if (order.rfind("!light ", 0) == 0) { face.choice.light = constrain(atoi(order.c_str() + 7), 10, 255); kept.putInt("light", face.choice.light); }
   else if (order.rfind("!volume ", 0) == 0) sounds.volume(constrain(atoi(order.c_str() + 8), 0, 85));
 }
@@ -608,10 +609,11 @@ void loop() {
 
   for (Felt_ one; xQueueReceive(touches, &one, 0) == pdTRUE;) { // felt in the fast lane, also while the last picture was made
     const uint32_t then = int32_t(one.at - now) > 0 ? now : one.at;
+    if (one.fingers) face.deaf = false;
     if (one.fingers == 2) face.pinch(one.x, one.y, one.x2, one.y2, then); else face.touch(one.x, one.y, one.fingers, then);
   }
   const bool key = digitalRead(KEY) == LOW;
-  if (key != keyWas) { keyWas = key; face.key(key, now); delay(15); }
+  if (key != keyWas) { keyWas = key; if (key) face.deaf = false; face.key(key, now); delay(15); }
 
   { // on its chain, on its dock, or in the hand. Nothing joined to that pin: always in the hand, and nothing happens
     static bool was = false; static uint32_t since = 0; const bool sits = digitalRead(SEAT) == LOW;
