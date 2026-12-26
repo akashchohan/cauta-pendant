@@ -15,19 +15,15 @@ One fact a line: `name words`, ended by a new line. Inside the words `\n` is a n
 | `answer` | words | The answer. Lines that begin with `- ` become points |
 | `note` | words, or nothing | A message on top of everything. A tap sends `seen` |
 | `ask` | id, tab, question, tab, more about it | Yes and no |
-| `weather` | degrees, tab, words | First page and Today |
+| `weather` | degrees, tab, words | Today |
 | `today` | lines of time, tab, words | Today |
-| `ideas` | up to three lines | Suggestions on the first page |
-| `light` | on (1 or 0), tab, percent, tab, name | Light |
+| `light` | on (1 or 0), tab, percent, tab, name, tab, `#colour` | Light, all lamps together |
+| `lamps` | lines of name, tab, on, tab, percent, tab, `#colour` | Each lamp |
 | `music` | plays (1 or 0), tab, title, tab, artist | Music |
-| `job` | title, tab, step, tab, state | A longer task, on two pages |
-| `screen` | `on`, `off`, `starting`, `paused` | The computer's page |
 | `chats`, `chat` | see `case CLAUDE` in `face.h` | The page Claude |
 | `typed` | words | Spoken words for the keyboard |
 
 `hush` ends the sound that is still waiting.
-
-**A picture of a computer** comes as a JPEG in pieces: `eye number wide high piece pieces base64`. 352 points wide for the page, 1056 for reading.
 
 ## From the pendant: wishes
 
@@ -37,17 +33,14 @@ Lines that begin with `> `.
 | --- | --- |
 | `talk 1`, `talk 0` | A finger is held down, and lifted. Between them it sends sound |
 | `talk type` | The same, but the words should come back as `typed` |
-| `say words` | A suggestion was tapped |
 | `yes id`, `no id` | The answer to `ask` |
 | `seen`, `stop` | A note was read; be quiet |
-| `light on`, `light off`, `light 60` | |
+| `light on`, `light off`, `light 60`, `light colour name` | For all lamps. With a tab and a lamp's name behind it: only for that one |
 | `music toggle`, `next`, `previous`, `louder`, `quieter` | |
 | `voice on`, `voice off` | Whether it wants to hear answers |
-| `eyes 0`, `1`, `2` | Its computer is out of view, on the page, brought near |
-| `click x y`, `scroll up`, `scroll down`, `type words`, `enter words`, `key BackSpace`, `start`, `pause` | For that computer. The computer counts as 1440 points wide |
 | `claude open id`, `claude say id words`, `claude close` | For the page Claude |
 
-Every few seconds comes a line about itself: `v=1 pendant battery=80 volt=4.01 charging=0 power=1 card=59952 voice=1 link=cable parts=… touches=0 picture=19/13 lost=0 memory=24 rec=0 left=0`. `card` is free megabytes, `left` files that wait.
+Every few seconds comes a line about itself: `v=1 pendant battery=80 volt=4.01 charging=0 power=1 card=59952 voice=1 link=cable parts=… touches=0 picture=19/13 lost=0 memory=24 rec=0 left=0 quiet=0 manner=cauta`. `card` is free megabytes, `left` files that wait, `manner` the character that was picked (`key` in `souls.h`): the host answers in its way and with its voice.
 
 ## Sound
 

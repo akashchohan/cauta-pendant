@@ -32,7 +32,6 @@ def facts() -> dict[str, str]:
         "clock": f"{int(now)}\t{time.localtime(now).tm_gmtoff // 60}",
         "weather": "18\tSunny",
         "today": "18:00\tWater the plants\n19:30\tDinner",
-        "ideas": "What can you do?\nTell me something new",
     }
 
 

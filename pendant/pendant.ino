@@ -12,7 +12,6 @@
 #include "board.h"
 #include "face.h"
 #include "touch.h"
-#include "eyes.h"
 #include "days.h"
 #include "mouse.h"
 
@@ -24,7 +23,7 @@ static const BLEUUID STATE("c4a7b002-6561-7220-8000-436175746121");   // to the 
 static const BLEUUID ORDERS("c4a7b003-6561-7220-8000-436175746121");  // from the phone: lines of text, in any pieces
 static const BLEUUID VOICE("c4a7b004-6561-7220-8000-436175746121");   // from the phone: packets of 20 ms
 
-Screen screen; Glass glass; Motion motion; Battery power; Sound sounds; Face face; Ring ring; Eyes eyes; Shaker shaker; Preferences kept;
+Screen screen; Glass glass; Motion motion; Battery power; Sound sounds; Face face; Ring ring; Shaker shaker; Preferences kept;
 Fingers fingers;
 struct Felt { uint32_t at; int8_t said; uint8_t is; int16_t x, y; uint8_t raw[7]; };
 constexpr int FELTS = 400; Felt *felts = nullptr; int feltAt = 0; // !touches: what the touch chip said lately
@@ -44,6 +43,8 @@ volatile uint16_t phone = 0xFFFF;
 volatile uint32_t cableAt = 0, airAt = 0, code = 0; // when Cauta last sent a line this way; the digits to show
 volatile bool open_ = false, writes = false;        // the microphones go to Cauta; they go to the card
 volatile float level = 0;
+volatile bool tellNow = false; // something changed that Cauta should hear at once
+volatile bool knobOn = false; volatile float knobbed = 0; // the timer's page is held in its middle, and how far the pendant was turned since
 volatile uint32_t beep = 0, chime = 0, lost = 0;   // chime: samples of the test sound that are still to come
 volatile uint8_t echo = 0;                         // "Hear me": 1 it listens, 2 it plays that. It stays in this memory and is written over
 int16_t *echoed = nullptr; constexpr int ECHO = RATE * 3, CHIME = RATE * 6 / 5;
@@ -277,7 +278,6 @@ void cardKeeping(void *) {
 // ---- Bluetooth ----
 void arrived(const std::string &line, bool air) { // from both lines: loop() reads it
   if (air) airAt = millis() | 1; else cableAt = millis() | 1;
-  if (line.rfind("eye ", 0) == 0) { if (!air) eyes.take(line); return; }
   auto *one = new std::string(line);
   const bool card = line == "files" || line.rfind("part ", 0) == 0 || line.rfind("kept ", 0) == 0 || line.rfind("drop ", 0) == 0;
   if (xQueueSend(card ? wishes : lines, &one, 0) != pdTRUE) delete one;
@@ -404,11 +404,12 @@ void feeling(void *) {
         else xQueueSend(touches, &one, 0);
       }
     }
-    const bool wants = padOn && pad.air && motionFine;
+    const bool knob = !padOn && knobOn && motionFine, wants = (padOn && pad.air && motionFine) || knob; // knob: the whole pendant is turned, for the timer
     if (wants != turns) { turns = wants; motion.turns(turns); at = micros(); }
     if (turns && micros() - at >= 7500) {
       const float seconds = std::min((micros() - at) / 1e6f, .05f); at = micros(); float turn[3], sky[3], yaw, pitch;
       if (motion.read(sky, turn)) {
+        if (knob) { const float by = turn[2] - air.zero[2]; if (fabsf(by) > 4) knobbed = knobbed + by * seconds; for (int i = 0; i < 3; i++) held[i] = i < 2 ? sky[i] : -sky[i]; continue; }
         for (int i = 0; i < 3; i++) lies[i] += (sky[i] - lies[i]) * .12f;
         air.feel(turn, lies, face.over, yaw, pitch);
         if (hands) { Hand &one = hands[handAt++ % HANDS]; one.at = now; for (int i = 0; i < 3; i++) { one.sky[i] = sky[i] * 8192; one.turn[i] = turn[i] * 64; } }
@@ -435,7 +436,6 @@ void setup() {
   face.keepIn(roomy);
   if (!face.ready() || !playing || !taping) for (;;) { Serial.println("v=1 pendant parts=no-memory"); delay(2000); } // PSRAM is off or missing
   ring.begin(roomy);
-  if (!eyes.begin()) Serial.println("eyes: no memory");
 
   kept.begin("cauta");
   startedBy = esp_reset_reason(); Wire.begin(BUS_DATA, BUS_CLOCK, 400000); powerOn = get(POWER, 0x20); powerOff = get(POWER, 0x21);
@@ -443,7 +443,7 @@ void setup() {
   if (run.magic && !run.why) { run.why = startedBy | 0x80; run.on = powerOn; run.off = powerOff; kept.putBytes("run", &run, sizeof run); } // that run ended with this start
   echoed = (int16_t *)heap_caps_calloc(ECHO, 2, MALLOC_CAP_SPIRAM);
   face.choice.voice = kept.getBool("voice", true); face.choice.light = kept.getInt("light", 200); face.choice.loud = kept.getInt("loud", 70); face.choice.stay = kept.getInt("stay", 60);
-  face.choice.air = kept.getBool("air", true); face.choice.pace = kept.getInt("pace", 1); face.choice.buzz = kept.getBool("buzz", true);
+  face.choice.air = kept.getBool("air", true); face.choice.pace = kept.getInt("pace", 1); face.choice.buzz = kept.getBool("buzz", true); face.choice.soul = constrain(kept.getInt("soul", 0), 0, SOULS - 1);
   macIs = kept.getString("mac", ""); if (kept.getBool("find", false)) { kept.remove("find"); macFrom = millis() | 1; face.show("mouse"); }
   if (kept.getBytes("zero", air.zero, sizeof air.zero) == sizeof air.zero) air.known = true;
   face.types = [](const std::string &words) { xSemaphoreTake(remotes, portMAX_DELAY); remote.type(words); xSemaphoreGive(remotes); };
@@ -456,6 +456,7 @@ void setup() {
   face.hush = [] { xStreamBufferReset(playing); };
   face.chosen = [] {
     kept.putBool("air", face.choice.air); kept.putInt("pace", face.choice.pace); kept.putBool("buzz", face.choice.buzz);
+    static int soul = -1; if (soul != face.choice.soul) { soul = face.choice.soul; kept.putInt("soul", soul); tellNow = true; } // Cauta hears at once who it is now
     static int was = -1;
     kept.putInt("light", face.choice.light); kept.putInt("loud", face.choice.loud); kept.putInt("stay", face.choice.stay);
     if (was != face.choice.voice) { was = face.choice.voice; kept.putBool("voice", face.choice.voice); tell(face.choice.voice ? "voice on" : "voice off"); }
@@ -541,14 +542,13 @@ void own(const std::string &order) { // from try_board.py: to try the board
     snprintf(words_, sizeof words_, "speed stack=%u least memory=%u\n", screen.spare(), unsigned(ESP.getMinFreeHeap())); write((const uint8_t *)words_, strlen(words_));
     ring.none(); const unsigned long sheet = time([&] { all([&](int y, int rows) { face.paint(ring, strip, y, rows); }); });
     char words[160]; snprintf(words, sizeof words, "speed whole=%lu sheet=%lu ring=%lu send=%lu together=%lu edge=%lu edges=%lu lay=%lu cpu=%lu\n", whole, sheet, threads, send, together, edge, edges, lay, (unsigned long)getCpuFrequencyMhz()); write((const uint8_t *)words, strlen(words)); free(strip);
-    for (const char *name : {"home", "computer", "today", "light", "music", "record", "claude", "settings", "apps"}) { face.show(name); const unsigned long page = time([] { face.draw(ring, millis()); }); snprintf(words, sizeof words, "speed %s=%lu lit=%d\n", name, page, face.lit()); write((const uint8_t *)words, strlen(words)); }
+    for (const char *name : {"home", "timer", "moods", "today", "light", "music", "record", "claude", "settings", "apps"}) { face.show(name); const unsigned long page = time([] { face.draw(ring, millis()); }); snprintf(words, sizeof words, "speed %s=%lu lit=%d\n", name, page, face.lit()); write((const uint8_t *)words, strlen(words)); }
   }
   else if (order == "!glass") {
     { const std::string is = "glass shows " + face.over_() + "\n"; write((const uint8_t *)is.data(), is.size()); } // what the chips of the screen and of the power say
     auto line = [](const std::string &words) { const std::string all = "glass " + words + "\n"; write((const uint8_t *)all.c_str(), all.size()); };
     char words[120];
     snprintf(words, sizeof words, "refused=%d why=%d bright=%d waited %lu us", screen.refused, screen.why, face.brightness(millis()), (unsigned long)screen.waited); line(words);
-    line("eyes " + eyes.about());
     snprintf(words, sizeof words, "held up=%.2f right=%.2f front=%.2f %s", held[0], held[1], held[2], face.held().c_str()); line(words);
     snprintf(words, sizeof words, "radio mouse=%d mac=%d known=%d looks=%d connected=%u bonds=%u calls=%d", isMouse, mac != 0xFFFF, macIs.length() > 0, macFrom > 0, unsigned(server.getConnectedCount()), unsigned(BLE.getSecurity().getBondedDevices().size()), BLE.getAdvertising().isAdvertising()); line(words);
     snprintf(words, sizeof words, "memory inside=%u biggest=%u least=%u outside=%u", unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), unsigned(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), unsigned(heap_caps_get_free_size(MALLOC_CAP_SPIRAM))); line(words);
@@ -574,7 +574,6 @@ void own(const std::string &order) { // from try_board.py: to try the board
   }
   else if (order == "!watch") watched = !watched;
   else if (order.rfind("!tilt ", 0) == 0) pretend = sscanf(order.c_str() + 6, "%f %f %f", &held[0], &held[1], &held[2]) == 3; // "!tilt off": the chip again
-  else if (order.rfind("!two ", 0) == 0) { float a = 0, b = 0, c = 0, d = 0; sscanf(order.c_str() + 5, "%f %f %f %f", &a, &b, &c, &d); face.pinch(a, b, c, d, millis()); }
   else if (order == "!up") face.touch(0, 0, false, millis());
   else if (order.rfind("!finger ", 0) == 0) { float x = 0, y = 0; sscanf(order.c_str() + 8, "%f %f", &x, &y); face.deaf = true; face.touch(x, y, true, millis()); } // deaf until a real finger or the key comes
   else if (order.rfind("!light ", 0) == 0) { face.choice.light = constrain(atoi(order.c_str() + 7), 10, 255); kept.putInt("light", face.choice.light); }
@@ -610,7 +609,7 @@ void loop() {
   for (Felt_ one; xQueueReceive(touches, &one, 0) == pdTRUE;) { // felt in the fast lane, also while the last picture was made
     const uint32_t then = int32_t(one.at - now) > 0 ? now : one.at;
     if (one.fingers) face.deaf = false;
-    if (one.fingers == 2) face.pinch(one.x, one.y, one.x2, one.y2, then); else face.touch(one.x, one.y, one.fingers, then);
+    face.touch(one.x, one.y, one.fingers, then);
   }
   const bool key = digitalRead(KEY) == LOW;
   if (key != keyWas) { keyWas = key; if (key) face.deaf = false; face.key(key, now); delay(15); }
@@ -620,6 +619,7 @@ void loop() {
     if (sits != was) { was = sits; since = now; } // the pins bounce when they meet
     else if (now - since > 200) face.placed(!sits ? 0 : face.board.power ? 2 : face.place ? face.place : 1, now);
   }
+  knobOn = face.twists(); if (const float by = knobbed) { knobbed = 0; face.twist(by, now); }
   static uint32_t felt = 0;
   if ((motionFine || pretend) && now - felt >= (slow ? 200 : 40)) { felt = now; face.tilt(held[0], held[1], held[2], now); }
 
@@ -661,8 +661,6 @@ void loop() {
   face.board.echo = echo;
   if (face.board.code != code) { face.board.code = code; face.wake(now); face.fresh = true; }
   face.board.loud = level;
-  face.board.busy = eyes.works();
-  eyes.ready([](const uint16_t *big, const uint16_t *small, int wide, int high) { face.see(big, small, wide, high); });
 
   const bool wants = face.talking;
   static bool wanted = false;
@@ -681,11 +679,11 @@ void loop() {
 
   static uint16_t knew = 0xFFFF;
   if (knew != phone) { knew = phone; told = now - 60000; } // a phone that has just come hears at once how it is
-  if (now - told > (toPhone() ? 20000 : 5000)) {
-    told = now;
-    char words[250];
-    snprintf(words, sizeof words, "v=1 pendant battery=%d volt=%.2f charging=%d power=%d card=%d voice=%d link=%s parts=%s touches=%d picture=%lu/%lu frames=%lu lost=%lu memory=%u rec=%d left=%d quiet=%d\n", face.board.battery, power.millivolts() / 1000.f, face.board.charging, face.board.power, int(cardFree),
-             face.choice.voice, byCable() ? "cable" : byAir() ? "air" : "none", parts.c_str(), fingers.count, (unsigned long)drew, (unsigned long)spent / 1000, (unsigned long)frames, (unsigned long)lost, unsigned(ESP.getFreeHeap() / 1024), face.recording, int(unsent), int(hush));
+  if (tellNow || now - told > (toPhone() ? 20000 : 5000)) {
+    told = now; tellNow = false;
+    char words[280];
+    snprintf(words, sizeof words, "v=1 pendant battery=%d volt=%.2f charging=%d power=%d card=%d voice=%d link=%s parts=%s touches=%d picture=%lu/%lu frames=%lu lost=%lu memory=%u rec=%d left=%d quiet=%d manner=%s\n", face.board.battery, power.millivolts() / 1000.f, face.board.charging, face.board.power, int(cardFree),
+             face.choice.voice, byCable() ? "cable" : byAir() ? "air" : "none", parts.c_str(), fingers.count, (unsigned long)drew, (unsigned long)spent / 1000, (unsigned long)frames, (unsigned long)lost, unsigned(ESP.getFreeHeap() / 1024), face.recording, int(unsent), int(hush), ALL_SOULS[face.choice.soul].key);
     drew = 0; // the slowest picture since the last line
     write((const uint8_t *)words, strlen(words));
     if (phone != 0xFFFF && state.getSubscribedCount()) state.notify(phone, (const uint8_t *)words, strlen(words));

@@ -343,12 +343,20 @@ struct Canvas {
 
 // Cauta's head: a ball of dark glass inside the ring, worked out once. The eyes are drawn on it, picture by picture.
 class Orb {
-  uint16_t *all = nullptr;
+  uint16_t *all = nullptr, *worn = nullptr; Colour is = 0;
 public:
   static constexpr float R = 181;
-  const uint16_t *points() const { return all; }
+  const uint16_t *points() const { return worn; }
+  bool tint(Colour one) { // the glass takes a breath of its character's colour. How bright each point is stays as it was worked out
+    if (one == is || !worn) return false;
+    is = one; const Colour soft = mix(one, 0xFFFFFF, .12f); const int most = std::max({soft >> 16 & 255, soft >> 8 & 255, soft & 255});
+    uint16_t of[64]; for (int g = 0; g < 64; g++) { auto part = [&](int at, int bits) { return std::min(bits, int(g / 63.f * bits * (soft >> at & 255) / most + .5f)); }; of[g] = __builtin_bswap16(uint16_t(part(16, 31) << 11 | part(8, 63) << 5 | part(0, 31))); }
+    for (int i = 0; i < SIDE * SIDE; i++) worn[i] = one == MINT ? all[i] : all[i] ? of[__builtin_bswap16(all[i]) >> 5 & 63] : 0;
+    return true;
+  }
   template <class Give> void begin(Give give) {
-    if (!(all = (uint16_t *)give(SIDE * SIDE * 2))) return;
+    if (!(all = (uint16_t *)give(SIDE * SIDE * 2)) || !(worn = (uint16_t *)give(SIDE * SIDE * 2))) return;
+    memset(worn, 0, SIDE * SIDE * 2);
     memset(all, 0, SIDE * SIDE * 2);
     auto soft = [](float x, float from, float to) { const float t = std::clamp((x - from) / (to - from), 0.f, 1.f); return t * t * (3 - 2 * t); };
     for (int y = MIDDLE - int(R) - 1; y <= MIDDLE + int(R) + 1; y++) {

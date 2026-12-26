@@ -7,10 +7,10 @@ An Arduino sketch without extra libraries. Everything that needs no board (scree
 | `pendant.ino` | The tasks: fast lane, sound, card, cable, Bluetooth, screen |
 | `board.h` | The chips |
 | `face.h`, `paint.h` | Screens and pages, drawing |
+| `souls.h` | The characters: eyes, lids, mouth, colours, how lively. A line each |
 | `touch.h`, `mouse.h` | When a finger begins and ends; what fingers and hand do as a mouse |
 | `days.h` | When the recorder opens |
 | `link.h`, `sound.h` | The line: text and sound |
-| `eyes.h` | The live picture of a computer |
 | `letters.swift` → `letters.h` | The letters, drawn once on a Mac |
 
 ## The chips
@@ -39,11 +39,12 @@ An Arduino sketch without extra libraries. Everything that needs no board (scree
 
 ## Smooth pictures
 
-Measured on the board, pictures a second: at rest 30 (only the ring is sent; more would only cost battery), sliding 53 to 55, scrolling an answer 42 to 45, turning the light over 70. The face 30 while it moves, 20 while it is calm. A full picture takes 19 ms to send at 40 MHz.
+Measured on the board, pictures a second: at rest 30 (only the ring is sent; more would only cost battery), scrolling an answer 42 to 45, turning the light over 70. The face 30 while it moves, 20 while it is calm. A full picture takes 19 ms to send at 40 MHz.
 
 - Only rows that changed are drawn and sent (`Rows`, `choose` in `paint.h`).
 - The big memory is slow, so what moves with the finger is drawn straight for the screen (`LIVE` in `face.h`).
-- Pages that slide are only moved. News waits until the finger is gone, and the ring stands still.
+- News waits until the finger is gone, and the ring stands still.
+- The face is a ball of glass that is worked out once for each character's colour. Only the rows with eyes, mouth, words and waves are drawn; a lid is the ball's own glass, laid back over the eye.
 - Pictures begin only when writing and reading cannot cross, so none is torn. The chip's own beat on GPIO 13 tells when.
 
 `test/look.cpp` checks that this gives the same picture, point for point, as drawing everything anew.

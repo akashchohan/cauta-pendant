@@ -1,4 +1,4 @@
-// Every screen as a picture, on the Mac:  look FOLDER [picture of a computer]
+// Every screen as a picture, on the Mac:  look FOLDER
 // PART=screens, asis, anew or bench does only that part, so ../../test.sh can run them side by side; without it, all of them
 #include <chrono>
 #include <cstdio>
@@ -31,18 +31,14 @@ static void sent(const Ring &ring, const Face &f, bool all) {
   f.paint(ring, full, 0, SIDE);
   for (int i = 0; i < SIDE * SIDE; i++) { const float x = i % SIDE - MIDDLE + .5f, y = i / SIDE - MIDDLE + .5f; if (x * x + y * y < 233.5f * 233.5f && glass[i] != full[i]) wrong++; }
 }
-static uint16_t desk[2][1056 * 660]; // its computer: argv[2], 1056 x 660 points of the kind the screen wants, or stripes
 int main(int, char **argv) {
-  if (FILE *f = argv[2] ? fopen(argv[2], "rb") : nullptr) { if (fread(desk[0], 2, 1056 * 660, f) != 1056 * 660) return 2; fclose(f); }
-  else for (int i = 0; i < 1056 * 660; i++) desk[0][i] = (i / 1056 / 20 + i % 1056 / 20) & 1 ? 0x1084 : 0xFFFF;
-  for (int y = 0; y < 220; y++) for (int x = 0; x < 352; x++) desk[1][y * 352 + x] = desk[0][(y * 3 + 1) * 1056 + x * 3 + 1];
   const std::string to = std::string(argv[1]) + "/", part = getenv("PART") ? getenv("PART") : ""; auto wants = [&](const char *one) { return part.empty() || part == one; };
   static Ring ring; ring.begin(malloc);
   auto paint = [&](const Face &f) { for (int y = 0; y < SIDE; y += 20) f.paint(ring, points + y * SIDE, y, std::min(20, SIDE - y)); flipped(points, SIDE * SIDE); }; // in strips, like the board
   uint32_t now = 1000;
   auto face = [&](std::initializer_list<const char *> lines) {
     Face f; f.keepIn(malloc); f.board.battery = 80; f.board.card = 29000; f.board.cable = true;
-    for (auto line : {"clock 1766591040\t0", "mood rest", "weather 9\tCloudy", "ideas What comes next today?\\nWhat did I do today?\\nNews in my research?", "screen on", "today 18:00\tCall the workshop about the hinge\\n19:30\tDinner\\n21:00\tCharge the glasses", "light 1\t62\tBedroom", "music 1\tClair de lune\tClaude Debussy", "devices iPhone\t82\t0\t\\nGlasses\t58\t0\t\\nMac\t\t0\thelps\\nRaspberry Pi\t\t0\t51 °C"}) f.take(line, now);
+    for (auto line : {"clock 1766591040\t0", "mood rest", "weather 9\tCloudy", "today 18:00\tCall the workshop about the hinge\\n19:30\tDinner\\n21:00\tCharge the glasses", "light 1\t62\tBedroom", "music 1\tClair de lune\tClaude Debussy", "devices iPhone\t82\t0\t\\nGlasses\t58\t0\t\\nMac\t\t0\thelps\\nRaspberry Pi\t\t0\t51 °C"}) f.take(line, now);
     for (auto line : lines) f.take(line, now);
     f.wake(now); f.show("home");
     return f;
@@ -63,29 +59,21 @@ int main(int, char **argv) {
       if (seen || none > 40) { printf("the glass shows a picture half written: %d times, no room %d\n", seen, none); wrong++; }
     }
   shot(face({}), "01-home");
-  for (auto name : {"today", "light", "music", "computer", "record"}) { Face f = face({"job Compare three batteries\tReading page 4 of the shop\tworking"}); f.show(name); f.see(desk[0], desk[1], 1056, 660); shot(f, (std::string("02-") + name).c_str()); }
-  { Face f = face({"job Compare three batteries\tReading page 4 of the shop\tworking"}); shot(f, "01-works"); }
-  for (auto is : {"off", "starting", "away"}) { Face f = face({}); f.take(std::string("screen ") + is, now); f.show("computer"); shot(f, (std::string("02-computer-") + is).c_str()); }
-  { // two fingers, the keyboard
-    Face f = face({}); std::string said; f.say = [&](const std::string &w) { if (w.compare(0, 4, "eyes")) said += w + ";"; }; f.show("computer"); f.see(desk[0], desk[1], 1056, 660); f.draw(ring, now += 20);
+  for (auto name : {"today", "light", "music", "record", "timer", "moods"}) { Face f = face({}); f.show(name); shot(f, (std::string("02-") + name).c_str()); }
+  { // the keyboard
+    Face f = face({"chat c1\tPendant\tdone\tReady."}); std::string said; f.say = [&](const std::string &w) { said += w + ";"; }; f.show("claude"); f.draw(ring, now += 20);
     auto tap = [&](float x, float y) { f.touch(x, y, true, now += 500); f.draw(ring, now += 20); f.touch(x, y, false, now += 60); f.draw(ring, now += 20); };
-    for (int i = 0; i <= 20; i++) { f.pinch(200 - i * 5, 210, 266 + i * 5, 210, now += 16); f.draw(ring, now); if (i == 9) shot(f, "15-pinching"); }
-    f.touch(100, 210, true, now += 16); f.touch(100, 210, false, now += 16); f.draw(ring, now += 20);
-    if (f.held().find("near") == std::string::npos) { printf("two fingers do not bring it near: %s\n", f.held().c_str()); wrong++; }
-    shot(f, "15-pinched"); tap(233, 200); if (said.find("click ") != 0) { printf("no click after a pinch: %s\n", said.c_str()); wrong++; } said.clear();
-    for (int i = 0; i <= 14; i++) f.pinch(233 - i * 13, 210, 233 + i * 13 + 60, 210, now += 16); f.touch(60, 210, false, now += 16); shot(f, "15-large");
-    f.touch(233, 200, true, now += 500); f.touch(233, 200, false, now += 900);
-    tap(193, 408); if (f.held().find("typing") == std::string::npos) { printf("no keyboard\n"); wrong++; } shot(f, "16-keyboard");
+    tap(277, 366); if (f.held().find("typing") == std::string::npos) { printf("no keyboard\n"); wrong++; } shot(f, "16-keyboard");
     said.clear(); tap(64, 302); shot(f, "16-shift"); tap(233 - 1.5f * 42.5f, 184); // shift, then the fourth key
     tap(233 - 4.5f * 42.5f, 184); tap(402, 302); tap(233 + 1.5f * 42.5f, 184); tap(224, 361); tap(118, 361); shot(f, "16-signs"); tap(233 - 4.5f * 42.5f, 184); tap(224, 361);
     f.touch(233, 184, true, now += 400); f.draw(ring, now += 20); f.touch(233 - 2 * 44, 243, true, now += 60); shot(f, "16-pressed"); f.touch(233 - 2 * 44, 243, false, now += 40);
     f.touch(233, 113, true, now += 400); for (int i = 0; i < 40; i++) f.draw(ring, now += 16); const bool speaks = f.talking; shot(f, "16-speaks"); f.touch(233, 113, false, now += 20); f.take("typed in Delhi", now); shot(f, "16-typed");
     tap(336, 361);
-    if (!speaks || said != "talk type;talk 0;enter Ru 1 d in Delhi;") { printf("typing failed: %d %s\n", speaks, said.c_str()); wrong++; } }
+    if (!speaks || said != "talk type;talk 0;claude say c1 Ru 1 d in Delhi;") { printf("typing failed: %d %s\n", speaks, said.c_str()); wrong++; } }
   { // fingers on the keyboard: the chip has news every 12 ms, the board asks every 6, some news is lost, a lift trembles
-    Face f = face({}); f.show("computer"); f.see(desk[0], desk[1], 1056, 660); f.draw(ring, now += 20);
+    Face f = face({"chat c1\tPendant\tdone\tReady."}); f.show("claude"); f.draw(ring, now += 20);
     auto tap = [&](float x, float y) { f.touch(x, y, true, now += 500); f.touch(x, y, false, now += 60); f.draw(ring, now += 20); };
-    tap(200, 200); tap(193, 408); std::string sent; f.say = [&](const std::string &w) { if (w.compare(0, 4, "eyes")) sent += w; };
+    tap(277, 366); std::string sent; f.say = [&](const std::string &w) { if (w.compare(0, 4, "eyes")) sent += w; };
     Fingers fingers; std::string want;
     for (int n = 0; n < 200; n++) {
       const bool twice = n % 5 == 4; // some letters are really typed twice, quickly
@@ -100,7 +88,7 @@ int main(int, char **argv) {
         want += 'u';
       }
     }
-    tap(336, 361); const std::string got = sent.substr(std::min<size_t>(6, sent.size()));
+    tap(336, 361); const std::string got = sent.substr(std::min<size_t>(14, sent.size()));
     if (got != want) { printf("typed %zu letters, wanted %zu\n", got.size(), want.size()); wrong++; } else printf("%zu letters typed, none twice\n", got.size()); }
   { // how it is held
     Face f = face({}); std::string said; f.board.power = false; f.choice.stay = 20; f.wake(now); f.say = [&](const std::string &w) { if (w.compare(0, 4, "eyes")) said += w + ";"; };
@@ -114,18 +102,7 @@ int main(int, char **argv) {
     Face g = face({}); g.board.power = true; for (int i = 0; i < 2000; i++) g.tilt(.5f * sinf(i / 9.f) * .4f - .2f, .1f, .95f, now += 40); if (g.held() != "") { printf("on the desk it became: %s\n", g.held().c_str()); wrong++; }
     hold(.98f, 0, .1f, 25000); f.take("ask 12\tDelete 3 files?\tDraft.pages", now); shot(f, "17-asks"); f.take("ask ", now); f.take("mood listening", now); f.board.loud = .05f; shot(f, "17-listens"); f.board.loud = 0; f.take("mood thinking", now); shot(f, "17-thinks");
     f.take("answer Something private", now); f.take("mood speaking", now); f.board.loud = .03f; shot(f, "17-speaks"); f.board.loud = 0; f.take("mood done", now); shot(f, "17-done"); f.take("mood rest", now); shot(f, "17-rest"); now += 2600 - now % 2600 + 1200; for (int i = 0; i < 60; i++) f.draw(ring, now += 33); shot(f, "17-looks"); }
-  { // pause and play; and a short gap in the line leaves the pages as they are
-    Face f = face({}); std::string said; f.say = [&](const std::string &w) { said += w + ";"; }; f.show("computer"); f.see(desk[0], desk[1], 1056, 660);
-    auto tap = [&](float x, float y) { f.touch(x, y, true, now += 500); f.touch(x, y, false, now += 60); f.draw(ring, now += 20); };
-    tap(233, 366); f.take("screen paused", now); f.fresh = true; shot(f, "02-paused"); tap(233, 216); shot(f, "02-starts-again"); f.take("screen on", now); tap(233, 366); tap(233, 60); f.take("screen off", now); tap(233, 330);
-    std::string only; for (size_t at = 0, to; (to = said.find(';', at)) != std::string::npos; at = to + 1) if (said.compare(at, 4, "eyes")) only += said.substr(at, to - at + 1);
-    if (only != "pause;start;pause;start;") { printf("pause and play failed: %s\n", only.c_str()); wrong++; }
-    Face g = face({}); g.say = [&](const std::string &w) { said += w + ";"; }; now += 40000; g.touch(233, 440, true, now); g.touch(233, 440, false, now += 50); shot(g, "01-gap"); }
-  { Face f = face({}); f.show("computer"); f.see(desk[0], desk[1], 1056, 660); std::string said; f.say = [&](const std::string &w) { said += w + ";"; };
-    auto tap = [&](float x, float y) { f.touch(x, y, true, now += 500); f.touch(x, y, false, now += 60); f.draw(ring, now += 20); };
-    f.see(nullptr, desk[1], 1056, 660); tap(200, 200); shot(f, "02-near-soft"); f.see(desk[0], desk[1], 1056, 660); shot(f, "02-near"); tap(300, 200); shot(f, "02-click"); tap(115, 374); tap(273, 408); tap(233, 150);
-    f.touch(300, 330, true, now += 900); for (int y = 330; y > 150; y -= 10) f.touch(300, y, true, now += 16); f.touch(300, 150, false, now); shot(f, "02-moved");
-    if (said.find("click ") == std::string::npos || said.find("scroll up;") == std::string::npos) { printf("tapping the computer failed: %s\n", said.c_str()); wrong++; } printf("%s\n", said.c_str()); }
+  { Face g = face({}); now += 40000; g.touch(233, 440, true, now); g.touch(233, 440, false, now += 50); shot(g, "01-gap"); }
   { // on the desk: left alone on its first page it is company, a touch brings the page back and presses nothing, and what it has to say is shown in words
     Face f = face({}); std::string said; f.board.power = true; f.show("home"); f.wake(now); f.say = [&](const std::string &w) { if (w.compare(0, 4, "eyes")) said += w + ";"; };
     auto wait = [&](int ms) { for (int i = 0; i < ms; i += 500) { f.take("mood rest", now); f.draw(ring, now += 500); } };
@@ -133,7 +110,7 @@ int main(int, char **argv) {
     wait(22000); if (!(f.held() == "company ")) { printf("no company on the desk\n"); wrong++; } shot(f, "19-desk");
     f.touch(233, 292, true, now += 20); f.draw(ring, now += 20); f.touch(233, 292, false, now += 60); f.draw(ring, now += 20); if ((f.held() == "company ") || !said.empty()) { printf("a touch on the face: %s\n", said.c_str()); wrong++; }
     wait(22000); f.take("ask 3\tSend it?\tDraft", now); f.draw(ring, now += 20); if ((f.held() == "company ")) { printf("the face hides a question on the desk\n"); wrong++; } f.take("ask ", now);
-    wait(300000); shot(f, "19-sleepy"); f.show("light"); f.draw(ring, now += 20); if ((f.held() == "company ")) { printf("it covers a page that was chosen\n"); wrong++; } }
+    wait(300000); shot(f, "19-sleepy"); f.touch(233, 233, true, now += 20); f.touch(233, 233, false, now += 60); f.show("light"); f.draw(ring, now += 20); if ((f.held() == "company ")) { printf("it covers a page that was chosen\n"); wrong++; } }
   { // hand, chain and dock; what shakes; the head while there are no words yet
     Face f = face({}); std::string did, shook; f.say = [&](const std::string &w) { if (w.rfind("eyes", 0)) did += w + ";"; }; f.types = [&](const std::string &w) { did += "[" + w + "]"; }; f.obeys = [&](const std::string &w) { return w == "click"; }; f.shake = [&](int n) { shook += std::to_string(n); };
     auto turn = [&](int ms = 20) { f.take("clock 1790000000\t0", now); f.draw(ring, now += ms); }; auto is = [&](const char *want, const char *when) { if (f.held() != want) { printf("%s: it is '%s', not '%s'\n", when, f.held().c_str(), want); wrong++; } };
@@ -149,12 +126,32 @@ int main(int, char **argv) {
     Face f = face({}); std::string said; f.say = [&](const std::string &w) { said += w + ";"; }; f.board.power = false; int ticks = 0; f.shake = [&](int) { ticks++; };
     auto down = [&](float x, float y) { f.touch(x, y, true, now += 16); f.draw(ring, now); }; auto up = [&](float x, float y) { f.touch(x, y, false, now += 16); f.draw(ring, now); now += 400; f.draw(ring, now); };
     auto is = [&](bool icons, const char *name, const char *when) { Face g = face({}); g.show(name); if (f.apps != icons || f.where() != g.where()) { printf("%s: icons %d, page %d\n", when, f.apps, f.where()); wrong++; } };
+    auto on = [&](int n) { return std::array<float, 2>{MIDDLE + 148 * sinf((n - 1) * 2 * float(M_PI) / 9), MIDDLE - 148 * cosf((n - 1) * 2 * float(M_PI) / 9)}; }; auto go = [&](int n) { down(on(n)[0], on(n)[1]); }; auto end = [&](int n) { up(on(n)[0], on(n)[1]); };
     f.show("home"); f.draw(ring, now += 20); for (int i = 0; i < 8; i++) down(233, 330 - i * 14); up(233, 232); is(true, "home", "a swipe up"); shot(f, "24-apps");
-    down(233, 85); down(338, 128); down(381, 233); shot(f, "24-glides"); const int before = ticks; down(338, 338); if (ticks != before + 1) { printf("gliding is not felt\n"); wrong++; } up(338, 338); is(false, "music", "a finger that glides to music");
-    down(233, 414); up(233, 414); is(true, "music", "the small circle"); shot(f, "24-from-music"); down(128, 338); up(128, 338); is(false, "computer", "a tap on the computer");
-    down(233, 414); up(233, 414); down(233, 240); up(233, 240); is(false, "home", "the middle");
-    down(233, 414); up(233, 414); down(128, 128); now += 700; f.draw(ring, now); if (said.find("talk") != std::string::npos) { printf("a finger on an icon speaks\n"); wrong++; } up(128, 128); is(false, "settings", "a slow finger");
+    go(1); go(2); go(3); shot(f, "24-glides"); const int before = ticks; go(4); if (ticks != before + 1) { printf("gliding is not felt\n"); wrong++; } end(4); is(false, "music", "a finger that glides to music");
+    down(233, 414); up(233, 414); is(true, "music", "the small circle"); shot(f, "24-from-music"); go(6); end(6); is(false, "timer", "a tap on the timer");
+    for (int i = 0; i < 9; i++) down(320 - i * 14, 200); up(200, 200); is(true, "timer", "a swipe to the side goes back"); down(233, 240); up(233, 240); is(false, "home", "the middle");
+    down(233, 300); up(233, 300); is(true, "home", "a tap on the face"); go(8); now += 700; f.draw(ring, now); if (said.find("talk") != std::string::npos) { printf("a finger on an icon speaks\n"); wrong++; } end(8); is(false, "settings", "a slow finger");
     down(233, 414); up(233, 414); down(233, 233); now += 700; f.draw(ring, now); if (said.find("talk 1") == std::string::npos) { printf("the eyes do not listen\n"); wrong++; } up(233, 233); }
+  { // the lamps: all of them, or one; colours; and the page never jumps back to old news
+    const char *LAMPS = "lamps Room\t1\t62\t#ffd9a0\\nDesk\t1\t40\t#a028ff\\nShelf\t0\t10\t#14ff78"; Face f = face({"light 1\t62\tWarm\t#ffb866", LAMPS}); std::string said; f.say = [&](const std::string &w) { said += w + ";"; };
+    auto tap = [&](float x, float y) { f.touch(x, y, true, now += 500); f.draw(ring, now += 20); f.touch(x, y, false, now += 60); f.draw(ring, now += 20); }; auto want = [&](const char *is, const char *when) { if (said != is) { printf("the lamps, %s: %s\n", when, said.c_str()); wrong++; } said.clear(); };
+    f.show("light"); f.draw(ring, now += 20); shot(f, "25-light"); tap(189, 366); want("", "the list opens"); shot(f, "25-lamps"); tap(233, 265); want("", "one is chosen"); shot(f, "25-one"); tap(277, 366); shot(f, "25-colours"); tap(233 - 166, 233); want("light purple\tDesk;", "one is purple");
+    for (int i = 0; i < 9; i++) f.touch(233 + i, 233, true, now += 16); f.touch(233, 233, false, now += 16); f.draw(ring, now += 20); tap(233, 233); want("light off\tDesk;", "one is off"); f.take("light 1\t11\tOld", now += 100); f.draw(ring, now += 20); tap(189, 366); tap(233, 137); tap(233, 233); want("light off;", "all are off");
+    f.touch(233, 73, true, now += 500); f.take("light 1\t11\tOld", now += 3000); f.draw(ring, now += 20); f.touch(300, 88, true, now += 16); f.touch(300, 88, false, now += 16); f.draw(ring, now += 20); if (said.rfind("light 5", 0) && said.rfind("light 6", 0)) { printf("old news moved the light under the finger: %s\n", said.c_str()); wrong++; } }
+  { // the timer: a turn is an hour; it starts by itself, waits, is cancelled, rings, and a touch or a shake ends that
+    Face f = face({}); int calls = 0, ticks = 0; f.shake = [&](int n) { calls += n == Face::CALL; ticks += n == Face::TICK; }; f.show("timer"); auto turn = [&](int ms) { for (int i = 0; i < ms; i += 40) { f.take("clock 1790000000\t0", now); f.draw(ring, now += 40); } };
+    auto twist = [&](float a, float b) { for (float at = a; at <= b; at += 4) { f.touch(MIDDLE + 172 * sinf(at / 57.2958f), MIDDLE - 172 * cosf(at / 57.2958f), true, now += 16); f.draw(ring, now); } f.touch(0, 0, false, now += 16); f.draw(ring, now += 16); };
+    turn(100); twist(0, 72); shot(f, "26-set"); if (f.clockIs(now) != 720 || ticks < 6) { printf("a fifth of a turn is %d s, felt %d times\n", f.clockIs(now), ticks); wrong++; } turn(1600); if (f.clockIs(now) >= 720 || f.clockIs(now) < 715) { printf("it does not start by itself: %d\n", f.clockIs(now)); wrong++; } shot(f, "26-runs");
+    auto tap = [&](float x, float y) { f.touch(x, y, true, now += 500); f.draw(ring, now += 20); f.touch(x, y, false, now += 60); f.draw(ring, now += 20); }; tap(233, 200); const int waits = f.clockIs(now); turn(5000); if (f.clockIs(now) != waits) { printf("it does not wait\n"); wrong++; } tap(233, 340); if (f.clockIs(now)) { printf("it is not cancelled\n"); wrong++; }
+    twist(0, 360); twist(0, 80); shot(f, "26-long"); if (f.clockIs(now) != 73 * 60 + 0 && std::abs(f.clockIs(now) - 73 * 60) > 60) { printf("more than a turn: %d\n", f.clockIs(now)); wrong++; } tap(233, 340);
+    f.touch(233, 200, true, now += 500); for (int i = 0; i < 50; i++) { f.twist(1, now += 16); f.draw(ring, now); } f.touch(233, 200, false, now += 16); if (f.clockIs(now) < 600 || f.clockIs(now) > 900) { printf("turned in the hand: %d\n", f.clockIs(now)); wrong++; } tap(233, 340);
+    twist(0, 6); f.show("home"); calls = 0; turn(64000); if (!calls || !f.busy()) { printf("it does not ring: %d\n", calls); wrong++; } shot(f, "26-rings"); f.touch(233, 200, true, now += 40); f.touch(233, 200, false, now += 60); if (f.busy() || f.apps) { printf("a touch does not end it, or does more\n"); wrong++; } }
+  { // its characters: chosen by a finger that glides, each with its own face; shaken it gets dizzy and is silent; a swing on the chain is no shake
+    for (int n = 0; n < SOULS; n++) { Face f = face({}); f.choice.soul = n; f.show("home"); f.take("clock 1790000000\t0", now); f.wake(now); for (int i = 0; i < 240; i++) f.draw(ring, now += 33); shot(f, (std::string("27-") + ALL_SOULS[n].key).c_str()); f.take("mood listening", now); f.board.loud = .05f; f.take("heard What do we do tonight", now); shot(f, (std::string("28-") + ALL_SOULS[n].key).c_str()); f.take("mood thinking", now); f.take("answer Well, listen.", now); f.take("mood speaking", now); f.board.loud = .06f; shot(f, (std::string("29-") + ALL_SOULS[n].key).c_str()); }
+    Face f = face({}); std::string said; f.say = [&](const std::string &w) { said += w + ";"; }; int kept = 0; f.chosen = [&] { kept++; }; f.show("moods"); f.draw(ring, now += 20); f.touch(233, 85, true, now += 500); f.draw(ring, now += 20); f.touch(338, 128, true, now += 40); f.touch(381, 233, true, now += 40); f.draw(ring, now += 20); shot(f, "24-moods"); f.touch(0, 0, false, now += 20); f.draw(ring, now += 20); if (f.choice.soul != 2 || kept != 1) { printf("no character was chosen: %d\n", f.choice.soul); wrong++; } shot(f, "27-hello");
+    f.take("mood thinking", now); f.take("answer Once upon a time.", now); f.take("mood speaking", now); for (int i = 0; i < 100; i++) f.tilt(.9f + .1f * sinf(i / 5.f), .25f * sinf(i / 4.f), .2f, now += 40); f.draw(ring, now += 20); if (said.find("stop") != std::string::npos) { printf("a walk shakes it\n"); wrong++; }
+    for (int i = 0; i < 14; i++) f.tilt(.3f, i & 1 ? 1.1f : -1.1f, .6f, now += 40); f.draw(ring, now += 20); if (said.find("stop") == std::string::npos) { printf("a shake does not silence it\n"); wrong++; } f.take("mood rest", now); f.draw(ring, now += 200); paint(f); save(to + "27-dizzy"); }
   { // a pretended finger never opens the microphone, a real one does
     Face f = face({}); std::string said; f.say = [&](const std::string &w) { said += w + ";"; }; f.show("home"); f.draw(ring, now += 20); f.deaf = true;
     f.touch(233, 120, true, now += 500); for (int i = 0; i < 80; i++) f.draw(ring, now += 16); f.touch(233, 120, false, now += 16); f.key(true, now += 500); for (int i = 0; i < 40; i++) f.draw(ring, now += 16); f.key(false, now += 16);
@@ -250,11 +247,12 @@ int main(int, char **argv) {
         else if (i == 500) news({"mood thinking", "mood answering", "answer One.\\n\\nTwo.\\n\\nThree.\\n\\nFour.\\n\\nFive.\\n\\nSix.\\n\\nSeven."});
         else if (i > 540 && i < 900) { if (at < 14) finger(233, i < 780 ? 330 - at * 14 : 130 + at * 14); else if (at == 14) f.touch(x, y, false, now); }
         else if (i == 900) news({"mood rest"});
-        else if (i == 1100) { f.show("computer"); f.see(nullptr, desk[1], 1056, 660); }
-        else if (i == 1120) finger(220, 210); else if (i == 1123) f.touch(x, y, false, now); // near, still soft
-        else if (i > 1130 && i < 1300) { if (at < 14) finger(300 - at * 9, 300 - at * (i < 1200 ? 11 : -6)); else if (at == 14) f.touch(x, y, false, now); if (i == 1215) f.see(desk[0], desk[1], 1056, 660); }
-        else if (i == 1340) finger(250, 200); else if (i == 1343) f.touch(x, y, false, now); // a click
-        else if (i == 1400) finger(233, 414); else if (i == 1403) f.touch(x, y, false, now); // far again
+        else if (i == 1100) f.show("timer");
+        else if (i > 1110 && i < 1200) { const float a = (i - 1110) / 9.f; finger(MIDDLE + 172 * sinf(a), MIDDLE - 172 * cosf(a)); } else if (i == 1200) f.touch(x, y, false, now);
+        else if (i == 1300) finger(233, 200); else if (i == 1303) f.touch(x, y, false, now); // it waits
+        else if (i == 1330) finger(233, 340); else if (i == 1333) f.touch(x, y, false, now); // cancelled
+        else if (i == 1350) f.show("moods");
+        else if (i > 1355 && i < 1390) { const float a = (i - 1355) * .15f; finger(MIDDLE + 148 * sinf(a), MIDDLE - 148 * cosf(a)); } else if (i == 1390) f.touch(x, y, false, now);
         else if (i == 1410) { f.show("home"); f.tilt(.97f, 0, .1f, now); now += 26000; f.wake(now); }
         else if (i > 1410 && i < 1900) { // it hangs, swings a little, and Cauta's eyes do what Cauta does
           f.tilt(.97f, .2f * sinf(i / 11.f), .1f, now);
@@ -262,11 +260,10 @@ int main(int, char **argv) {
           if (i == 1450 && f.held() != "hangs faces ") { printf("the long run shows no eyes: %s\n", f.held().c_str()); wrong++; }
           f.board.loud = i > 1640 && i < 1720 ? .04f : 0;
         }
-        else if (i == 1900) { for (int k = 0; k < 20; k++) f.tilt(0, 0, 1, now); f.show("computer"); news({"screen on"}); f.wake(now); }
-        else if (i > 1910 && i < 1960) f.pinch(210 - (i - 1910), 210, 260 + i - 1910, 212, now);
-        else if (i == 1960) { f.touch(200, 210, true, now); f.touch(200, 210, false, now); }
-        else if (i == 1990) finger(193, 408); else if (i == 1993) f.touch(x, y, false, now);
-        else if (i == 1996 && f.held() != "near typing") { printf("the long run has no keyboard: %s\n", f.held().c_str()); wrong++; }
+        else if (i == 1900) { for (int k = 0; k < 20; k++) f.tilt(0, 0, 1, now); news({"chat c1\tPendant\tdone\tReady."}); f.show("claude"); f.wake(now); }
+        else if (i > 1910 && i < 1930) f.tilt(.3f, i & 1 ? 1.1f : -1.1f, .6f, now);
+        else if (i == 1990) finger(277, 366); else if (i == 1993) f.touch(x, y, false, now);
+        else if (i == 1996 && f.held().find("typing") == std::string::npos) { printf("the long run has no keyboard: %s\n", f.held().c_str()); wrong++; }
         else if (i > 2000 && i < 2200) { if (i % 20 < 8) finger(60 + i * 37 % 340, 184 + i * 7 % 3 * 59); else if (i % 20 == 8) f.touch(x, y, false, now); }
         else if (i == 2205) finger(233, 50); else if (i == 2207) f.touch(x, y, false, now); // the keyboard goes
         else if (i == 2215) f.show("home");
@@ -288,7 +285,7 @@ int main(int, char **argv) {
     wrong += other;
   }
   if (!wants("bench")) return wrong != 0;
-  for (auto name : {"home", "today", "light", "music", "computer", "claude", "mouse", "record", "settings"}) { // the board needs very roughly a hundred times as long
+  for (auto name : {"home", "today", "light", "music", "claude", "mouse", "record", "settings", "timer", "moods"}) { // the board needs very roughly a hundred times as long
     Face f = face({}); f.show(name); auto from = std::chrono::steady_clock::now();
     for (int i = 0; i < 200; i++) f.fresh = true, f.draw(ring, now), paint(f);
     printf("%s %.2f ms  ", name, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count() / 200);
