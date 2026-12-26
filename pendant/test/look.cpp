@@ -50,6 +50,18 @@ int main(int, char **argv) {
   auto shot = [&](auto &&f, const char *name) { // the face itself: a copy would share its memory
      f.fresh = true; for (int i = 0; i < 40; i++) if (f.draw(ring, now += 33)) paint(f); f.fresh = true; f.draw(ring, now); paint(f); save(to + name); };
   if (wants("screens")) {
+    { // writing never crosses the line that the glass reads: whatever part goes out, whenever it may begin
+      const std::vector<Piece> whole = pieces(false, SIDE * SLICE), edge = pieces(true, SIDE * SLICE); std::vector<Piece> some; int seen = 0, none = 0;
+      for (int k = 0; k < 400; k++) {
+        const int a = rand() % 400, b = rand() % 400; const bool over = k & 1; choose(whole, edge, rows_between(a, a + 20 + rand() % 60) | rows_between(b, b + 30), k & 2, some);
+        float all = 0; for (auto &p : some) all += p.rows * (p.x1 - p.x0);
+        const float took = all * .1f / 16667 * (1 + (k % 5) * .1f); const Race safe = race(some, took, over); if (safe.to <= safe.from) { none++; continue; }
+        for (float at = safe.from + 1e-3f; at < safe.to - 1e-3f; at += .02f) { float sent = 0; int lap = 99;
+          for (size_t n = 0; n < some.size(); n++) { const Piece &p = some[over ? some.size() - 1 - n : n]; const float more = p.rows * (p.x1 - p.x0); const int y = over ? SIDE - p.y - p.rows : p.y;
+            if (p.x0 < MIDDLE && p.x1 > MIDDLE) for (int i = 0; i <= p.rows; i++) { const int is = int(floorf(at + (sent + more * i / p.rows) / all * took - float(y + i) / SIDE)); if (lap == 99) lap = is; if (is != lap) seen++; }
+            sent += more; } } }
+      if (seen || none > 40) { printf("the glass shows a picture half written: %d times, no room %d\n", seen, none); wrong++; }
+    }
   shot(face({}), "01-home");
   for (auto name : {"today", "light", "music", "computer", "record"}) { Face f = face({"job Compare three batteries\tReading page 4 of the shop\tworking"}); f.show(name); f.see(desk[0], desk[1], 1056, 660); shot(f, (std::string("02-") + name).c_str()); }
   { Face f = face({"job Compare three batteries\tReading page 4 of the shop\tworking"}); shot(f, "01-works"); }

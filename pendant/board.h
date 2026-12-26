@@ -69,16 +69,16 @@ class Screen {
     for (auto &part : one.parts) if (const esp_err_t went = spi_device_queue_trans(line, &part, portMAX_DELAY); went != ESP_OK) refused++, why = went;
     xSemaphoreGive(sends);
   }
-  uint32_t took = 20000;
-  void inStep() { // Writing must not cross the line that the glass is just reading, or half of the old picture stands beside half of the new
-    constexpr float ROUND = 16667;
-    const float first = std::max(.04f, 1 - took / ROUND), last = std::max(first + .05f, std::min(.95f, 2 - took / ROUND)); // of a round: from here on it is never overtaken, and never overtakes
+  static constexpr float ROUND = 16667; // us, in which the glass reads its picture once
+  float each = .1f; // us for one point, as it was last time
+  static float points(const std::vector<Piece> &all) { float n = 0; for (auto &p : all) n += p.rows * (p.x1 - p.x0); return n; }
+  float place() const { return fmodf((micros() - beatAt) / ROUND, 1); }
+  void inStep(Race safe) { // begins when writing and reading cannot cross, see race()
     const uint32_t from = micros();
     if (from - beatAt > 100000) return; // no beat: do not wait for it
-    for (;;) {
-      const float at = fmodf((micros() - beatAt) / ROUND, 1);
-      if (at >= first && at <= last) break;
-      const float rest = (at < first ? first - at : 1 - at + first) * ROUND;
+    if (const float room = safe.to - safe.from; room > .12f) safe.from += .04f, safe.to -= .04f; else safe.from += room / 2 - .02f, safe.to = safe.from + .04f;
+    for (float at; !safe.holds(at = place());) {
+      const float rest = fmodf(safe.from - at + 2, 1) * ROUND;
       if (rest > 1500) delay(1); else delayMicroseconds(std::max(1, int(rest)));
     }
     waited = micros() - from;
@@ -129,8 +129,8 @@ public:
     if (!helper) return;
     if (changed != ALL_ROWS) choose(whole, edge, changed, ring, some);
     const std::vector<Piece> &all = changed == ALL_ROWS ? whole : some;
-    if (changed) inStep(); // the ring alone moves too little to be seen torn
-    const uint32_t from = micros();
+    const float many = points(all); if (changed) inStep(race(all, many * each / ROUND, over));
+    const uint32_t from = micros(); const float at = place();
     std::atomic<size_t> next{0};
     share([&](uint16_t *) {
       for (size_t n; (n = next++) < all.size();) {
@@ -141,11 +141,12 @@ public:
         send(*one, p);
       }
     }, false);
-    if (changed) took = std::clamp<uint32_t>(micros() - from, 8000, 32000);
+    if (changed) { const float took = micros() - from; crossed = !race(all, took / ROUND, over).holds(at); each += (std::clamp(took / many, .05f, .3f) - each) * .5f; }
   }
   unsigned spare() const { return uxTaskGetStackHighWaterMark(helper); } // of the helper's stack, in bytes
   int refused = 0, why = 0; // orders that did not go out
   uint32_t waited = 0;      // for the glass, last time
+  bool crossed = false;     // the last picture was seen half done
   int beats() const { // pictures the chip itself puts on the glass in a fifth of a second. None: it sleeps, whatever we send
     int n = 0; bool was = digitalRead(SCREEN_BEAT);
     for (const uint32_t from = millis(); millis() - from < 200;) { const bool is = digitalRead(SCREEN_BEAT); n += is && !was; was = is; }

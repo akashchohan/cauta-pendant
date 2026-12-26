@@ -62,7 +62,7 @@ public:
     else if (name == "ask") { ask = words; askSent = false; if (!words.empty()) { wake(now); buzz(CALL); } }
     else if (name == "weather") { if (words != weather) { weather = words; renew(1 << HOME | 1 << TODAY); } return; }
     else if (name == "today") { if (words != today) { today = words; renew(1 << HOME | 1 << TODAY); } return; }
-    else if (name == "light") { if (words != light && !(turned && now - turned <= 2500)) { light = words; renew(1 << LIGHT); } return; }
+    else if (name == "light") { lightNews = words; lightCame = true; return; } // see compose(): not under the finger
     else if (name == "music") { if (words != music) { music = words; renew(1 << MUSIC); } return; }
     else if (name == "job") { if (words != job) { job = words; renew(1 << HOME | 1 << DESKTOP); } return; }
     else if (name == "ideas") { if (words != ideas) { ideas = words; renew(1 << HOME); } return; }
@@ -146,7 +146,7 @@ public:
       if (!faces) openUntil = std::max(openUntil, now + OPEN);
       finger.at = now; speed = 0;
       wake(now);
-      if (!finger.woke && !finger.blind && !typing && !mousing && !zoomed) { if (spark.much > 0) dirty |= rows_between(spark.y - SPARK, spark.y + SPARK); spark = {x, y, 1, 0}; }
+      if (!finger.woke && !finger.blind && !typing && !mousing && !zoomed) { if (spark.much > 0) dirty |= rows_between(spark.y - SPARK, spark.y + SPARK); spark = {x, y, page == LIGHT && fabsf(far_off(x - MIDDLE, y - MIDDLE) - ARC) < 34 ? 0.f : 1.f, 0}; } // on the circle its own point is the light
       if (typing && !finger.woke && !finger.blind && plain(now)) { finger.keys = true; pressAt(x, y, now); return; }
       if (apps && !finger.woke && !finger.blind && plain(now)) { finger.picks = true; pick(x, y); return; }
       if (!finger.woke && !finger.blind) finger.onArc = page == LIGHT && plain(now) && fabsf(far_off(x - MIDDLE, y - MIDDLE) - ARC) < 34 && !light.empty();
@@ -190,7 +190,7 @@ public:
     if (finger.woke) return;
     if (finger.blind) { openUntil = now + OPEN; faces = company = false; again(); return; } // a touch opens the pages, it presses nothing that was not seen
     if (two.on || (zoomed && size < .45f)) { two.on = false; speed = flick = 0; if (zoomed && size < .45f) unzoom(); return; }
-    if (finger.onArc) { say("light " + std::to_string(number(light, 1))); return; }
+    if (finger.onArc) { turned = now | 1; say("light " + std::to_string(number(light, 1))); return; }
     if (finger.bar) { const int bar = finger.bar; finger.bar = 0; pull(finger.x, finger.y, bar); chosen(); if (bar == 1) sound(1); return; }
     if (finger.moved) {
       if (zoomed && plain(now)) return;
@@ -243,6 +243,7 @@ private:
   bool compose(Ring &ring, uint32_t now) {
     if (finger.down && !finger.woke && !finger.moved && !finger.onArc && !finger.bar && !finger.strayed && !talking && int32_t(now - finger.since) > HOLD && slide == 0 && ask.empty() && !board.code && !finger.keys && (finger.blind || !button(finger.x, finger.y))) begin(now);
     if (finger.keys && !talking) held(now);
+    if (lightCame && !(finger.down && finger.onArc) && !(turned && now - turned <= 2500)) { lightCame = false; if (light != lightNews) { light = lightNews; renew(1 << LIGHT); } } // what the lamps say, once the finger has done
     if (keyAt && !talking && now - keyAt > 260) begin(now);
     if (!plain(now) && finger.picks) { finger.picks = false; sheets[4].stale |= iconRows(std::max(picked, 0)) | iconRows(0); picked = -1; }
     if (!note.empty() && now - noteAt > 20000) { note.clear(); say("seen"); again(); }
@@ -488,10 +489,11 @@ private:
   static constexpr int HOLD = 400; // ms until a finger that rests means talking
   static constexpr float ARC = 160;
   Dial dial; Orb orb; Canvas::Shades shades;
-  std::string mood = "rest", heard, doing, answer, note, ask, weather, today, light, music, job, ideas, screen, chats, chat;
+  std::string mood = "rest", heard, doing, answer, note, ask, weather, today, light, lightNews, music, job, ideas, screen, chats, chat;
   std::vector<std::string> wrapped;
   int page = HOME;
   float slide = 0, flick = 0, scroll = 0, speed = 0, loud = 0; // speeds in points a millisecond
+  bool lightCame = false;
   bool lively = false; // the eyes move: they get more pictures than the ring alone needs
   bool hidden = false, askSent = false, wasDark = false;
   uint32_t keyAt = 0, pressedOnce = 0; // the key: down since then; pressed shortly then

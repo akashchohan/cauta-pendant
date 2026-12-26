@@ -562,3 +562,17 @@ inline void choose(const std::vector<Piece> &whole, const std::vector<Piece> &ed
   for (auto &p : whole) if (rows_of(p) & changed) { out.push_back(p); std::fill(there + p.y, there + p.y + p.rows, true); }
   if (ring) for (auto &p : edge) if (std::find(there + p.y, there + p.y + p.rows, false) != there + p.y + p.rows) out.push_back(p);
 }
+// The glass reads its picture from top to bottom, once a round, while we write into it. Our writing must never cross that line, or half of the
+// old picture stands beside half of the new. at: where in its round the glass may be when we begin (0 to 1, it goes on after 1). took: rounds for all of it
+struct Race { float from = 0, to = 1; bool holds(float at) const { return (at >= from && at <= to) || (at + 1 >= from && at + 1 <= to) || (at - 1 >= from && at - 1 <= to); } };
+inline Race race(const std::vector<Piece> &all, float took, bool over = false) {
+  float points = 0, sent = 0, most = -9, least = 9;
+  for (auto &p : all) points += p.rows * (p.x1 - p.x0);
+  for (size_t n = 0; n < all.size(); n++) {
+    const Piece &p = all[over ? all.size() - 1 - n : n]; const float more = p.rows * (p.x1 - p.x0), y = over ? SIDE - p.y - p.rows : p.y;
+    if (p.x0 < MIDDLE && p.x1 > MIDDLE) // the ring by itself moves too little to be seen torn
+      for (const float ahead : {y / SIDE - sent / points * took, (y + p.rows) / SIDE - (sent + more) / points * took}) most = std::max(most, ahead), least = std::min(least, ahead);
+    sent += more;
+  }
+  return {most, 1 + least};
+}
