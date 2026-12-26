@@ -9,6 +9,9 @@ For the Waveshare ESP32-S3-Touch-AMOLED-1.75. Every shape is made by Python with
 | **To try the board in your hand** | `print/1-ring-first.3mf` | | 20 min, 4 g |
 | **To wear it without a battery** | `print/3-wear-now.3mf` | 16.6 mm | 32 min, 9 g |
 | **To wear it with 1100 mAh** | `print/5-with-battery.3mf` | 23.8 mm | 49 min, 15 g |
+| **To try your magnetic connector** | `print/10-pin-test-first.3mf` | | 14 min, 2 g |
+| **To dock it and take it off the chain** | `print/11-pendant-with-pins.3mf` | 23.8 mm | 61 min, 19 g |
+| **The dock for the desk** | `print/12-desk-dock.3mf` | | 90 min, 34 g |
 | The necklace that comes off its holder | `print/2-all-four-parts.3mf` | 23.6 mm | 52 min, 16 g |
 
 The projects are for Bambu Studio (Bambu Lab A1, 0.4 nozzle, PLA, layers 0.16, no supports). Times are its own estimates. For other printers take the `.stl` files; each lies the way it is printed. For daily wear PETG is better.
@@ -23,6 +26,20 @@ The projects are for Bambu Studio (Bambu Lab A1, 0.4 nozzle, PLA, layers 0.16, n
 4. Click the tray in, then the back.
 
 The battery it is made for: 30.5 x 44 x 9.4 mm. Change `BAT` in `necklace.py` for another one and run `python3 wear_battery.py`.
+
+## With a dock (`dock`)
+
+![On its dock, from behind, and with the chain's holder](dock.png)
+
+**Print the small test block first.** The connector is 30.5 x 4.41 mm; its depth of 5.5 mm is a guess. One half should go in with light pressure and end level with the top. If not, change `CONN` in `dock.py` and run it again. Measure your charging module, too (`MODULE`: 29 x 17.5 x 4.6 mm is a guess).
+
+1. Glue one half into the pendant's front, the flat contacts here. Its wires go through the slot to the inside. Which contact goes where is in the [main guide](../README.md#motor-dock-and-chain).
+2. The rest goes together like `wear_battery`. A round motor of 10 x 3 mm fits the hole of the tray, with tape on both sides; its small board goes beside the battery, below, if it is no larger than 7 x 24 x 9 mm.
+3. Another half goes into the dock, its two wires down through the foot to the module's IN+ and IN-. Two of the four round pegs are glued in beside it, 4.6 mm long outside.
+4. The module lies in the box with its socket in the opening. Coins beside it keep the dock on the desk when you lift the pendant.
+5. The holder for the chain takes a third half. Only its contacts 1, 2 and 3 are joined.
+
+A side of the dock covers the pendant's own USB-C port on purpose: two chargers at once could damage it. The loudspeaker still has no place in any case.
 
 ## The necklace (`necklace`)
 
@@ -45,6 +62,7 @@ A thin wire may follow the chain to a bone pad behind one ear (`ear_pod`, `nape_
 ```bash
 pip install numpy
 python3 wear_battery.py
+python3 dock.py
 ```
 
 `make.py` holds the board's sizes and the tools; `neckband.py` and `necklace.py` hold numbers that the others use. The pictures need macOS.
