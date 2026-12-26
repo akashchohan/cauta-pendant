@@ -44,7 +44,7 @@ int main(int, char **argv) {
     Face f; f.keepIn(malloc); f.board.battery = 80; f.board.card = 29000; f.board.cable = true;
     for (auto line : {"clock 1766591040\t0", "mood rest", "weather 9\tCloudy", "ideas What comes next today?\\nWhat did I do today?\\nNews in my research?", "screen on", "today 18:00\tCall the workshop about the hinge\\n19:30\tDinner\\n21:00\tCharge the glasses", "light 1\t62\tBedroom", "music 1\tClair de lune\tClaude Debussy", "devices iPhone\t82\t0\t\\nGlasses\t58\t0\t\\nMac\t\t0\thelps\\nRaspberry Pi\t\t0\t51 °C"}) f.take(line, now);
     for (auto line : lines) f.take(line, now);
-    f.wake(now);
+    f.wake(now); f.show("home");
     return f;
   };
   auto shot = [&](auto &&f, const char *name) { // the face itself: a copy would share its memory

@@ -375,12 +375,11 @@ class Dial {
   uint32_t *all = nullptr; // column (9 bits), angle (10), how much of the point it covers (9, 256 is all)
   uint32_t row[SIDE + 1] = {};
   Ink colours[128];
-  float r, half; Colour one;
+  float r, half; Colour one = 0, two = 0;
 
 public:
   template <class Give> void begin(Give give, float radius, float thick, Colour from, Colour to) {
-    r = radius; half = thick; one = from;
-    for (int i = 0; i < 128; i++) colours[i] = Ink(mix(from, to, i / 127.f));
+    r = radius; half = thick; tint(from, to);
     const size_t need = size_t(2 * float(M_PI) * r * (2 * half + 2) * .8f) + 2000;
     all = (uint32_t *)give(need * sizeof(uint32_t));
     uint32_t count = 0;
@@ -395,6 +394,7 @@ public:
     }
     row[SIDE] = count;
   }
+  void tint(Colour from, Colour to) { if (from == one && to == two) return; one = from; two = to; for (int i = 0; i < 128; i++) colours[i] = Ink(mix(from, to, i / 127.f)); }
   void draw(Canvas &c, float end) const {
     const uint32_t until = end <= -135 ? 0 : uint32_t((std::min(end, 135.f) + 135) / 270 * (FINE - 1)) + 1;
     const Ink dark(GLASS);
