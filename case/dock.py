@@ -75,6 +75,17 @@ def trial(x, y, z):                        # a small piece of the pendant, to tr
     d = cut(d, slot(x, y, z, FACE_Z - CONN[2] - FIT, 99), pegs(x, y, z, PEG[1] + .2, FACE_Z - PEG[2] - .4, 99))
     return cut(d, both(np.abs(x) - 10.2, np.abs(y - CONN_Y) - 1.4, z - FACE_Z + 1))
 
+TRY = (.05, .0, -.05, -.10)                # free space around the connector in the four slots, marked with 1 to 4 dots. FIT = .1 was loose
+def sizes(x, y, z):                        # four slots, each a little tighter: which one grips?
+    step, deep = CONN[1] + 1.9, CONN[2] + .1
+    high = len(TRY) * step + 1.7
+    d = round_both(rect(x + 2.6, y, CONN[0] / 2 + 4.4, high / 2, 2.0), between(z, 0, deep + 1.0), .4)
+    for n, fit in enumerate(TRY):
+        at = y - (len(TRY) / 2 - .5 - n) * step
+        d = cut(d, both(rect(x, at, CONN[0] / 2 + fit, CONN[1] / 2 + fit, .3), 1.0 - z), both(np.abs(x) - 10.2, np.abs(at) - 1.4))
+        for k_ in range(n + 1): d = cut(d, both(hyp(x + CONN[0] / 2 + 2.3 + 1.7 * (k_ // 2), at - (.9 if k_ % 2 == 0 else -.9)) - .55, deep - z))
+    return d
+
 # ================= on the desk =================
 MODULE = (29.0, 17.5, 4.6)  # assumed, MEASURE: your USB-C charging module: length, width, height. Only its socket and its IN+ and IN- are used
 SOCKET = 1.0 + 1.6          # assumed, measure: middle of its socket above the bottom of its board
@@ -137,6 +148,7 @@ NAME = {
     'pogo_tray': (tray, (-26, -26, q.TRAY[0]), (26, 26, q.HOLD_Z + 1.2), 0.265, m.KEEP),
     'pogo_holder': (holder, (-22, 26, 7), (22, 35, HOLD_END), 0.22, m.FLIP),
     'pogo_trial': (trial, (-22, 25, FACE_Z - CONN[2] - 1.6), (22, 35, FACE_Z), 0.22, m.KEEP),
+    'pogo_sizes': (sizes, (-23, -15, 0), (18, 15, CONN[2] + 1.1), 0.2, m.KEEP),
     'dock_stand': (stand, (-BOX[0], BOX[1], SPLIT), (BOX[0], BOX[2], 62), 0.32, m.KEEP),
     'dock_base': (base, (-BOX[0], BOX[1], 0), (BOX[0], BOX[2], SPLIT + 2.2), 0.3, m.KEEP),
     'dock_pegs': (pins, (-9, -6, 0), (9, 6, 3), 0.16, m.KEEP),

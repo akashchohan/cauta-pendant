@@ -10,13 +10,14 @@ For the Waveshare ESP32-S3-Touch-AMOLED-1.75. Every shape is made by Python with
 | **To wear it without a battery** | `print/3-wear-now.3mf` | 16.6 mm | 32 min, 9 g |
 | **To wear it with 1100 mAh** | `print/5-with-battery.3mf` | 23.8 mm | 49 min, 15 g |
 | **To try your magnetic connector** | `print/10-pin-test-first.3mf` | | 14 min, 2 g |
+| **To find the slot that grips it** (four, each tighter) | `print/10b-pin-test-four-sizes.3mf` | | 19 min, 4 g |
 | **To dock it and take it off the chain** | `print/11-pendant-with-pins.3mf` | 23.8 mm | 61 min, 19 g |
 | **The dock for the desk** | `print/12-desk-dock.3mf` | | 90 min, 34 g |
 | The necklace that comes off its holder | `print/2-all-four-parts.3mf` | 23.6 mm | 52 min, 16 g |
 
 The projects are for Bambu Studio (Bambu Lab A1, 0.4 nozzle, PLA, layers 0.16, no supports). Times are its own estimates. For other printers take the `.stl` files; each lies the way it is printed. For daily wear PETG is better.
 
-**Printed so far:** the first ring; the board fits. All others are checked by the program only.
+**Printed so far:** the first ring; the board fits. The first pin test; its slot is a little loose. All others are checked by the program only.
 
 ## With the battery (`wear_battery`)
 
@@ -30,6 +31,8 @@ The battery it is made for: 30.5 x 44 x 9.4 mm. Change `BAT` in `necklace.py` fo
 ## With a dock (`dock`)
 
 ![On its dock, from behind, and with the chain's holder](dock.png)
+
+**The first test block was printed: its slot, 0.1 mm wider all round, is loose.** Print `10b` and take the slot that grips; put its number from `TRY` into `FIT` in `dock.py` before you print the pendant or the dock.
 
 **Print the small test block first.** The connector is 30.5 x 4.41 mm; its depth of 5.5 mm is a guess. One half should go in with light pressure and end level with the top. If not, change `CONN` in `dock.py` and run it again. Measure your charging module, too (`MODULE`: 29 x 17.5 x 4.6 mm is a guess).
 
