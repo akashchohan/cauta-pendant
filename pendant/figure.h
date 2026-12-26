@@ -46,7 +46,7 @@ private:
   const uint8_t *all = nullptr; const Clip *clips = nullptr; const Frame *frames = nullptr; int count = 0; uint16_t colours[256] = {};
   static int bend(int lean, int y) { const int h = std::max(FEET - y, 0); return lean ? (lean * h * h + (lean > 0 ? 43512 : -43512)) / 87025 : 0; } // 295 points above its feet it is all of it
   void cover(const Pose &p, int one, Part &out) const { const Frame &f = frames[one]; if (!f.rows) return;
-    const int wide = p.tall == 256 ? 0 : 5, lean = bend(p.lean, f.y); out.add(FEET - (FEET - f.y) * p.tall / 256.f - 1, FEET - (FEET - f.y - f.rows) * p.tall / 256.f + 1, f.left + std::min(lean, 0) - wide, f.right + std::max(lean, 0) + wide); }
+    const int wide = p.tall == 256 ? 0 : int(125 * abs(256 - p.tall) / float(p.tall)) + 3, lean = bend(p.lean, f.y); out.add(FEET - (FEET - f.y) * p.tall / 256.f - 1, FEET - (FEET - f.y - f.rows) * p.tall / 256.f + 1, f.left + std::min(lean, 0) - wide, f.right + std::max(lean, 0) + wide); }
   void row(Canvas &c, const Pose &p, int one, int y, int from, int lean) const {
     const Frame &f = frames[one]; if (f.base >= 0) row(c, p, f.base, y, from, lean);
     if (from < f.y || from >= f.y + f.rows) return;

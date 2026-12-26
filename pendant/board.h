@@ -246,6 +246,7 @@ public:
     change(POWER, 0x50, 0xF0, 0x10); change(POWER, 0x30, ~0x02, 0x01); // no heat sensor in this battery; measure its voltage
     change(POWER, 0x68, 0xFF, 0x01);                                   // look whether there is one
     change(POWER, 0x61, 0xF0, 2); change(POWER, 0x62, 0xE0, 10); change(POWER, 0x63, 0xF0, 1); change(POWER, 0x64, 0xF8, 3); // 50, 400 and 25 mA, and never more than 4.2 V
+    if (!(get(POWER, 0x16) & 7)) change(POWER, 0x16, 0xF8, 1), change(POWER, 0x15, 0xF0, 6); // the test of the battery (!load) ended in a fall: 500 mA from the cable again
     put(POWER, 0x49, 0xFF);
     change(POWER, 0x41, 0xFF, 0x08); // it notes a short press of the PWR key
     return true;

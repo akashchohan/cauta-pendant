@@ -52,7 +52,7 @@ int16_t *echoed = nullptr; constexpr int ECHO = RATE * 3, CHIME = RATE * 6 / 5;
 #include <esp_system.h>
 #include <freertos/idf_additions.h>
 struct Run { uint32_t magic, seconds; int32_t millivolts, percent; uint8_t dark, power, records, why, on, off; } run = {}; // the last time on the battery, kept where no power is needed
-uint8_t startedBy = 0, powerOn = 0, powerOff = 0; bool unplugged = false; // unplugged: only pretended, to try the battery's way on the cable
+uint8_t startedBy = 0, powerOn = 0, powerOff = 0; uint32_t aloneUntil = 0; int aloneWas = 0; bool unplugged = false; // unplugged: only pretended, to try the battery's way on the cable
 std::string runWords();
 volatile bool inMoment = false, turnFile = false; // a moment its owner wants by itself; it is over, so its file may go to Cauta now
 volatile int volts = 0; volatile float hush = 0; // of the battery; how quiet the room is
@@ -449,6 +449,7 @@ void setup() {
   startedBy = esp_reset_reason(); Wire.begin(BUS_DATA, BUS_CLOCK, 400000); powerOn = get(POWER, 0x20); powerOff = get(POWER, 0x21);
   if (kept.getBytes("run", &run, sizeof run) != sizeof run || run.magic != 0xBA77) run = {};
   if (run.magic && !run.why) { run.why = startedBy | 0x80; run.on = powerOn; run.off = powerOff; kept.putBytes("run", &run, sizeof run); } // that run ended with this start
+  face.board.weak = run.magic && run.why == 0x81 && !run.power && run.seconds < 60 && run.millivolts > 3700; // it had all its voltage, and then nothing: a plug, a wire, or the battery's own protection
   echoed = (int16_t *)heap_caps_calloc(ECHO, 2, MALLOC_CAP_SPIRAM);
   face.choice.voice = kept.getBool("voice", true); face.choice.light = kept.getInt("light", 200); face.choice.loud = kept.getInt("loud", 70); face.choice.stay = kept.getInt("stay", 60);
   face.choice.air = kept.getBool("air", true); face.choice.pace = kept.getInt("pace", 1); face.choice.buzz = kept.getBool("buzz", true); face.choice.soul = constrain(kept.getInt("soul", 0), 0, SOULS - 1);
@@ -525,6 +526,12 @@ void own(const std::string &order) { // from try_board.py: to try the board
   else if (order == "!seat") { char words[60]; snprintf(words, sizeof words, "seat joined=%d place=%d\n", digitalRead(SEAT) == LOW, face.place); write((const uint8_t *)words, strlen(words)); }
   else if (order == "!unplug") unplugged = true;
   else if (order == "!plug") unplugged = false;
+  else if (order == "!load") { // can the battery carry the board? For a second and a half the cable gives only 100 mA, and the battery has to help. begin() sets it back, also after a fall
+    const int most = get(POWER, 0x16), least = get(POWER, 0x15), light = face.choice.light; std::string all = "load was=" + std::to_string(most) + "/" + std::to_string(least);
+    auto look = [&](const char *when, int n) { all += std::string(" ") + when; int low = 9999; for (int i = 0; i < n; i++) { delay(20); low = min(low, power.millivolts()); if (i % 10 == 9) { all += "," + std::to_string(low) + "/" + std::to_string(get(POWER, 0x01) >> 5 & 3); low = 9999; } } };
+    look("cable", 20); screen.light(255); screen.show([](uint16_t *out, const Piece &p) { memset(out, 255, p.rows * (p.x1 - p.x0) * 2); }, ALL_ROWS); look("white", 30); // /1: it charges, /2: the battery gives
+    put(POWER, 0x16, most & 0xF8); put(POWER, 0x15, least | 0x0F); look("held", 60); shaker.go(Face::CALL); look("motor", 20); put(POWER, 0x15, least); put(POWER, 0x16, most); screen.light(light); face.fresh = true; look("cable", 20); all += "\n"; write((const uint8_t *)all.data(), all.size()); }
+  else if (order.rfind("!alone ", 0) == 0) { aloneUntil = millis() + constrain(atoi(order.c_str() + 7), 1, 120) * 1000 | 1; aloneWas = get(POWER, 0x16) << 8 | get(POWER, 0x15); unplugged = true; put(POWER, 0x16, aloneWas >> 8 & 0xF8); put(POWER, 0x15, aloneWas | 0x0F); } // as if the cable was pulled out: the battery carries it for so many seconds
   else if (order == "!run") { const std::string words = runWords() + "\n"; write((const uint8_t *)words.data(), words.size()); }
   else if (order == "!chime") chime = CHIME;
   else if (order == "!echo") face.sound(2);
@@ -660,13 +667,14 @@ void loop() {
     }
     face.board.cable = byCable(); face.board.air = byAir();
   }
+  if (aloneUntil && int32_t(now - aloneUntil) >= 0) { aloneUntil = 0; unplugged = false; put(POWER, 0x15, aloneWas & 255); put(POWER, 0x16, aloneWas >> 8); }
   { // on the battery it writes down now and then how it is, so that after a sudden end somebody can tell why
     static uint32_t since = 0, wrote = 0;
     if (face.board.power) { if (since && run.magic) { run.why = 0xFF; run.seconds = (now - since) / 1000; kept.putBytes("run", &run, sizeof run); ranTold = false; } since = 0; } // 0xFF: it ran on until the cable came
     else {
       if (!since) { since = now | 1; wrote = 0; }
       const uint32_t runs = now - since;
-      if (!wrote || now - wrote > (runs < 180000 ? 5000 : 60000)) { wrote = now | 1; run = {0xBA77, runs / 1000, volts, face.board.battery, uint8_t(face.asleep(now)), uint8_t(unplugged), uint8_t(face.recording), 0, 0, 0}; kept.putBytes("run", &run, sizeof run); }
+      if (!wrote || now - wrote > (runs < 15000 ? 900 : runs < 180000 ? 5000 : 60000)) { wrote = now | 1; run = {0xBA77, runs / 1000, volts, face.board.battery, uint8_t(face.asleep(now)), uint8_t(unplugged), uint8_t(face.recording), 0, 0, 0}; kept.putBytes("run", &run, sizeof run); }
     }
   }
   face.board.echo = echo;
