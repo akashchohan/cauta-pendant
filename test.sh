@@ -2,7 +2,15 @@
 # Every test that needs no board, on a Mac with the Xcode command line tools. The pictures of all screens land in build/screens.
 cd "$(dirname "$0")" && mkdir -p build/screens || exit 1
 C="clang++ -std=c++17 -O1 -Wall -fsanitize=address,undefined"
-look() { $C -o build/look pendant/test/look.cpp && build/look build/screens > build/look.txt 2>&1; local r=$?; tail -2 build/look.txt; return $r; }
+look() { # four parts side by side; a picture that was only changed must be the same as one drawn anew
+  $C -o build/look pendant/test/look.cpp || return 1
+  local all=() bad=0 p; rm -f build/screens/*.sums
+  for p in screens asis anew; do PART=$p build/look build/screens > build/look-$p.txt 2>&1 & all+=($!); done
+  for p in "${all[@]}"; do wait $p || bad=1; done
+  cmp build/screens/asis.sums build/screens/anew.sums || { echo "pictures that were only changed differ from those drawn anew (8 bytes each)"; bad=1; }
+  PART=bench build/look build/screens > build/look-bench.txt 2>&1 || bad=1 # alone, so that its times mean something
+  tail -qn 1 build/look-screens.txt build/look-asis.txt build/look-bench.txt; return $bad
+}
 mouse() { $C -o build/mouse pendant/test/mouse.cpp && build/mouse pendant/test/touches.txt; }
 sound() { # packed and unpacked again it must sound the same; the day's recorder opens for a humming voice, not for a hiss
   $C -o build/pack pendant/test/pack.cpp && $C -o build/day pendant/test/day.cpp && python3 - <<'E'

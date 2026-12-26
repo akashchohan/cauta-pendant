@@ -36,6 +36,7 @@ inline uint32_t next_letter(const char *&at) { // UTF-8
   return code;
 }
 inline const Letter *find(const Letters &set, uint32_t code) {
+  if (const uint32_t n = code - set.all[0].code; n < uint32_t(set.count) && set.all[n].code == code) return set.all + n; // the usual ones lie one after the other
   const Letter *end = set.all + set.count, *it = std::lower_bound(set.all, end, code, [](const Letter &l, uint32_t c) { return l.code < c; });
   if (it != end && it->code == code) return it;
   switch (code) { // the nearest one we have
@@ -266,6 +267,9 @@ struct Canvas {
     return at - shift;
   }
   bool sees(float y0, float y1) const { return y1 >= from && y0 < to; }
+  // The same for words that may be too long. They are only measured where they are seen: a page is drawn in 47 strips
+  void brief(const Letters &set, float x, float base, const std::string &text, float width, Colour c, float alpha = 1) { if (sees(base - set.size * 1.5f, base + set.size)) words(set, x, base, shortened(set, text, width), c, alpha); }
+  void centredBrief(const Letters &set, float base, const std::string &text, float width, Colour c, float alpha = 1, float x = MIDDLE) { if (sees(base - set.size * 1.5f, base + set.size)) centred(set, base, shortened(set, text, width), c, alpha, x); }
   void centred(const Letters &set, float base, const std::string &text, Colour c, float alpha = 1, float x = MIDDLE) { if (sees(base - set.size * 1.5f, base + set.size)) words(set, x - width_of(set, text.c_str()) / 2, base, text, c, alpha); }
 };
 

@@ -1,4 +1,5 @@
-// Every screen as a picture, on the Mac:  test/try.sh look
+// Every screen as a picture, on the Mac:  look FOLDER [picture of a computer]
+// PART=screens, asis, anew or bench does only that part, so ../../test.sh can run them side by side; without it, all of them
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -35,7 +36,7 @@ int main(int, char **argv) {
   if (FILE *f = argv[2] ? fopen(argv[2], "rb") : nullptr) { if (fread(desk[0], 2, 1056 * 660, f) != 1056 * 660) return 2; fclose(f); }
   else for (int i = 0; i < 1056 * 660; i++) desk[0][i] = (i / 1056 / 20 + i % 1056 / 20) & 1 ? 0x1084 : 0xFFFF;
   for (int y = 0; y < 220; y++) for (int x = 0; x < 352; x++) desk[1][y * 352 + x] = desk[0][(y * 3 + 1) * 1056 + x * 3 + 1];
-  const std::string to = std::string(argv[1]) + "/";
+  const std::string to = std::string(argv[1]) + "/", part = getenv("PART") ? getenv("PART") : ""; auto wants = [&](const char *one) { return part.empty() || part == one; };
   static Ring ring; ring.begin(malloc);
   auto paint = [&](const Face &f) { for (int y = 0; y < SIDE; y += 20) f.paint(ring, points + y * SIDE, y, std::min(20, SIDE - y)); flipped(points, SIDE * SIDE); }; // in strips, like the board
   uint32_t now = 1000;
@@ -48,8 +49,9 @@ int main(int, char **argv) {
   };
   auto shot = [&](auto &&f, const char *name) { // the face itself: a copy would share its memory
      f.fresh = true; for (int i = 0; i < 40; i++) if (f.draw(ring, now += 33)) paint(f); f.fresh = true; f.draw(ring, now); paint(f); save(to + name); };
+  if (wants("screens")) {
   shot(face({}), "01-home");
-  for (auto name : {"today", "light", "music", "computer", "record", "devices"}) { Face f = face({"job Compare three batteries\tReading page 4 of the shop\tworking"}); f.show(name); f.see(desk[0], desk[1], 1056, 660); shot(f, (std::string("02-") + name).c_str()); }
+  for (auto name : {"today", "light", "music", "computer", "record"}) { Face f = face({"job Compare three batteries\tReading page 4 of the shop\tworking"}); f.show(name); f.see(desk[0], desk[1], 1056, 660); shot(f, (std::string("02-") + name).c_str()); }
   { Face f = face({"job Compare three batteries\tReading page 4 of the shop\tworking"}); shot(f, "01-works"); }
   for (auto is : {"off", "starting", "away"}) { Face f = face({}); f.take(std::string("screen ") + is, now); f.show("computer"); shot(f, (std::string("02-computer-") + is).c_str()); }
   { // two fingers, the keyboard
@@ -184,9 +186,11 @@ int main(int, char **argv) {
   { Face f; f.keepIn(malloc); shot(f, "11-first"); }
   { Face f = face({}); f.touch(330, 200, true, now); for (int x = 330; x > 150; x -= 20) f.touch(x, 200, true, now += 16); shot(f, "13-sliding"); f.touch(150, 200, false, now); for (int i = 0; i < 60; i++) if (f.draw(ring, now += 16)) paint(f); shot(f, "14-slid"); }
   { Face f = face({}); now += 100000; shot(f, "12-asleep"); now = 1000; }
-  { // a finger that slides, scrolls and turns the light, picture by picture: once as on the board, once with everything drawn anew
+  }
+  if (wants("asis") || wants("anew")) { // a finger that slides, scrolls and turns the light, picture by picture: once as on the board, once with everything drawn anew
     std::vector<size_t> seen[2]; int rings = 0, few = 0;
     for (int anew = 0; anew < 2; anew++) {
+      if (!wants(anew ? "anew" : "asis")) continue;
       static Ring own[2]; own[anew].begin(malloc);
       Face f; f.keepIn(malloc); f.board.battery = 80; f.board.card = 29000; f.board.cable = true; now = 5000; memset(glass, 0, sizeof glass);
       auto news = [&](std::initializer_list<const char *> lines) { for (auto line : lines) f.take(line, now); };
@@ -196,7 +200,7 @@ int main(int, char **argv) {
       for (int i = 0; i < 2300; i++) {
         now += 16;
         const int at = i % 60;
-        if (i < 240) { if (at < 14) finger(330 - at * 14, 200); else if (at == 14) f.touch(x, y, false, now); } // four pages on
+        if (i < 240) { if (at < 14) finger(330 - at * 14, 200); else if (at == 14) f.touch(x, y, false, now); } // five pages on
         else if (i == 250) news({"music 0\tRondo\tMozart", "job Compare\tReading\tworking", "weather 7\tRain"});
         else if (i == 260) f.show("light");
         else if (i > 280 && i < 400) { const float a = (i - 340) / 60.f * 2.2f; finger(MIDDLE + 160 * sinf(a), MIDDLE - 160 * cosf(a)); }
@@ -232,11 +236,13 @@ int main(int, char **argv) {
       }
     }
     int other = 0, at = -1;
-    for (size_t i = 0; i < seen[0].size(); i++) if (seen[0][i] != seen[1][i]) { if (at < 0) at = int(i); other++; }
-    printf("%zu pictures, %d of them only the ring, %d only some rows, %d points wrong, %d unlike the ones drawn anew (first: %d)\n", seen[0].size(), rings, few, wrong, other, at);
+    if (!part.empty()) { FILE *f = fopen((to + part + ".sums").c_str(), "wb"); fwrite(seen[part == "anew"].data(), sizeof(size_t), 2300, f); fclose(f); } // test.sh compares them
+    else for (size_t i = 0; i < seen[0].size(); i++) if (seen[0][i] != seen[1][i]) { if (at < 0) at = int(i); other++; }
+    printf("%zu pictures, %d of them only the ring, %d only some rows, %d points wrong", std::max(seen[0].size(), seen[1].size()), rings, few, wrong); if (part.empty()) printf(", %d unlike the ones drawn anew (first: %d)", other, at); puts("");
     wrong += other;
   }
-  for (auto name : {"home", "today", "light", "music", "computer", "claude", "mouse", "record", "devices", "settings"}) { // the board needs very roughly a hundred times as long
+  if (!wants("bench")) return wrong != 0;
+  for (auto name : {"home", "today", "light", "music", "computer", "claude", "mouse", "record", "settings"}) { // the board needs very roughly a hundred times as long
     Face f = face({}); f.show(name); auto from = std::chrono::steady_clock::now();
     for (int i = 0; i < 200; i++) f.fresh = true, f.draw(ring, now), paint(f);
     printf("%s %.2f ms  ", name, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count() / 200);

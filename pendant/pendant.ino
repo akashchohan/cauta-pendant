@@ -538,7 +538,7 @@ void own(const std::string &order) { // from try_board.py: to try the board
     snprintf(words_, sizeof words_, "speed stack=%u least memory=%u\n", screen.spare(), unsigned(ESP.getMinFreeHeap())); write((const uint8_t *)words_, strlen(words_));
     ring.none(); const unsigned long sheet = time([&] { all([&](int y, int rows) { face.paint(ring, strip, y, rows); }); });
     char words[160]; snprintf(words, sizeof words, "speed whole=%lu sheet=%lu ring=%lu send=%lu together=%lu edge=%lu edges=%lu lay=%lu cpu=%lu\n", whole, sheet, threads, send, together, edge, edges, lay, (unsigned long)getCpuFrequencyMhz()); write((const uint8_t *)words, strlen(words)); free(strip);
-    for (const char *name : {"home", "computer", "today", "light", "music", "record", "devices"}) { face.show(name); const unsigned long page = time([] { face.draw(ring, millis()); }); snprintf(words, sizeof words, "speed %s=%lu\n", name, page); write((const uint8_t *)words, strlen(words)); }
+    for (const char *name : {"home", "computer", "today", "light", "music", "record", "claude", "settings"}) { face.show(name); const unsigned long page = time([] { face.draw(ring, millis()); }); snprintf(words, sizeof words, "speed %s=%lu\n", name, page); write((const uint8_t *)words, strlen(words)); }
   }
   else if (order == "!glass") { // what the chips of the screen and of the power say
     auto line = [](const std::string &words) { const std::string all = "glass " + words + "\n"; write((const uint8_t *)all.c_str(), all.size()); };
