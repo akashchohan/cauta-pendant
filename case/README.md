@@ -17,7 +17,7 @@ For the Waveshare ESP32-S3-Touch-AMOLED-1.75. Every shape is made by Python with
 
 The projects are for Bambu Studio (Bambu Lab A1, 0.4 nozzle, PLA, layers 0.16, no supports). Times are its own estimates. For other printers take the `.stl` files; each lies the way it is printed. For daily wear PETG is better.
 
-**Printed so far:** the first ring; the board fits. The first pin test; its slot is a little loose. All others are checked by the program only.
+**Printed so far:** the first ring; the board fits. Both pin tests; the slot with two dots holds the connector. All others are checked by the program only.
 
 ## With the battery (`wear_battery`)
 
@@ -32,7 +32,7 @@ The battery it is made for: 30.5 x 44 x 9.4 mm. Change `BAT` in `necklace.py` fo
 
 ![On its dock, from behind, and with the chain's holder](dock.png)
 
-**The first test block was printed: its slot, 0.1 mm wider all round, is loose.** Print `10b` and take the slot that grips; put its number from `TRY` into `FIT` in `dock.py` before you print the pendant or the dock.
+**The slot is tried:** exactly as large as the connector (`FIT = 0`, two dots on `10b`). With 0.1 mm around it, it was loose. `10b` helps you find the size for your printer. The dock's slot is printed at a slant, so it may come out a little tighter; then take a fine file to it.
 
 **Print the small test block first.** The connector is 30.5 x 4.41 mm; its depth of 5.5 mm is a guess. One half should go in with light pressure and end level with the top. If not, change `CONN` in `dock.py` and run it again. Measure your charging module, too (`MODULE`: 29 x 17.5 x 4.6 mm is a guess).
 

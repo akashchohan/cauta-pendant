@@ -16,7 +16,7 @@ import wear_battery as q
 from make import hyp, cut, both, join, melt, round_both, between, rect
 
 CONN = (30.5, 4.41, 5.5)    # width and height measured; depth assumed, MEASURE: without its solder pins
-FIT = .1                    # design: free space around it. It gets a drop of glue
+FIT = .0                    # printed and tried: the slot with two dots holds it. With .1 it was loose
 PIN = 2.54                  # published: from one contact to the next
 CONN_Y, FACE_Z = 29.9, 12.8 # design: its middle, and where the two halves meet
 PEG = (CONN[0] / 2 + 2.8, 1.5, 4.6)      # design: from the middle, radius, length. They carry the weight, not the magnets
