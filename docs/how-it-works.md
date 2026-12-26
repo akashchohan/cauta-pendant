@@ -39,7 +39,7 @@ An Arduino sketch without extra libraries. Everything that needs no board (scree
 
 ## Smooth pictures
 
-Measured on the board, pictures a second: at rest 30 (only the ring is sent; more would only cost battery), sliding 53 to 55, scrolling an answer 42 to 45, turning the light over 70. A full picture takes 19 ms to send at 40 MHz.
+Measured on the board, pictures a second: at rest 30 (only the ring is sent; more would only cost battery), sliding 53 to 55, scrolling an answer 42 to 45, turning the light over 70. The face 30 while it moves, 20 while it is calm. A full picture takes 19 ms to send at 40 MHz.
 
 - Only rows that changed are drawn and sent (`Rows`, `choose` in `paint.h`).
 - The big memory is slow, so what moves with the finger is drawn straight for the screen (`LIVE` in `face.h`).

@@ -140,7 +140,7 @@ struct Canvas {
   }
   // A part of a circle with round ends. Degrees, 0 is up, clockwise
   void arc(float x, float y, float r, float half, float begin, float end, Colour c, float alpha = 1) {
-    if (end <= begin) return;
+    if (end <= begin || !sees(y - r - half - 2, y + r + half + 2)) return;
     const float mid = (begin + end) / 2 * float(M_PI) / 180, wide = (end - begin) / 2 * float(M_PI) / 180, sm = sinf(mid), cm = -cosf(mid), sw = sinf(wide), cw = cosf(wide);
     float x0 = 1e6, y0 = 1e6, x1 = -1e6, y1 = -1e6; // only where it is
     for (int i = 0; i <= 36; i++) {
@@ -271,26 +271,41 @@ struct Canvas {
     }
   }
   // One eye: a lens of light, round to its sides, nearly white where the lamp is and deep below, with a bright edge and a glow. bend: 0 a pill, 1 a smile
-  void eye(float x, float y, float w, float h, float bend, Colour above, Colour below, float much = 1) {
-    constexpr float GLOW = 30, SEEN = 21; constexpr int SHADES = 48;
+  struct Shades { // its colours, from the brightest to the deepest. Mixed once, not for every few rows
+    static constexpr int MANY = 48; Colour above = 0, below = 0; Ink of[MANY], halo;
+    void of_(Colour a, Colour b) {
+      if (a == above && b == below) return;
+      above = a; below = b; halo = Ink(b); const Colour deep = mix(b, 0x034236, .72f), white = mix(a, 0xFFFFFF, .5f);
+      for (int i = 0; i < MANY; i++) { const float t = i / (MANY - 1.f); of[i] = Ink(t < .16f ? mix(white, a, t / .16f) : t < .5f ? mix(a, b, (t - .16f) / .34f) : mix(b, deep, (t - .5f) / .5f)); }
+    }
+  };
+  void eye(float x, float y, float w, float h, float bend, const Shades &shades) {
+    static constexpr float GLOW = 30, SEEN = 21; static constexpr int SHADES = Shades::MANY, FINE = 256; // FINE: parts of a shade, so its inside needs whole numbers only
     const float r = std::min(w, h) / 2, sag = bend * w * .34f, y0 = y - h / 2 - sag - SEEN, y1 = y + h / 2 + sag + SEEN;
     const int a = std::max(left, int(x - w / 2 - SEEN)), b = std::min(right - 1, int(x + w / 2 + SEEN)), high = std::min(to - 1, int(y1)); if (a > b || int(y0) > high || y1 < from) return;
-    const Colour deep = mix(below, 0x034236, .72f), white = mix(above, 0xFFFFFF, .5f); const Ink halo(below);
-    Ink shades[SHADES]; for (int i = 0; i < SHADES; i++) { const float t = i / (SHADES - 1.f); shades[i] = Ink(t < .16f ? mix(white, above, t / .16f) : t < .5f ? mix(above, below, (t - .16f) / .34f) : mix(below, deep, (t - .5f) / .5f)); }
-    static constexpr uint8_t TURN[2][2] = {{0, 2}, {3, 1}}; // neighbours take turns, so its shades run into each other
+    struct Column { float dx, sag; int side; }; std::array<Column, 160> all; const int count = std::min(b - a + 1, int(all.size())); const float per = 2 / w, flat = w / 2 - r, tall = h / 2 - r;
+    for (int i = 0; i < count; i++) { const float u = (a + i - x) * per, side = u + .22f; all[i] = {fabsf(a + i - x) - flat, bend == 0 ? 0 : sag * (1 - std::min(u * u, 1.6f)), int(.26f * side * side * SHADES * FINE)}; }
+    static const auto light = [] { std::array<uint8_t, int(SEEN) * 4 + 3> of = {}; for (size_t i = 0; i < of.size(); i++) { const float far = std::max((i - 1.5f) / 4, 0.f), glow = 1 - far / GLOW; of[i] = uint8_t(std::max(0.f, 87 * glow * glow * glow * (1 - far / SEEN))); } return of; }();
+    static constexpr int TURN[2][2] = {{0, FINE / 2}, {FINE * 3 / 4, FINE / 4}}; // neighbours take turns, so its shades run into each other
     for (int row = std::max(from, int(y0)); row <= high; row++) {
-      uint16_t *line = points + row * wide; const float v = (row - y) * 2 / h, t = v * .5f + .5f, base = .12f + .60f * t * t + (t > .74f ? (.74f - t) * 1.5f : 0);
-      const float qy = std::max(fabsf(row - y) - (h / 2 - r), 0.f), reach = r + SEEN, flat = w / 2 - r; int first = a, last = b;
-      if (bend == 0) { if (qy >= reach) continue; const float out = flat + sqrtf(reach * reach - qy * qy); first = std::max(a, int(ceilf(x - out))); last = std::min(b, int(x + out)); }
-      for (int col = first; col <= last; col++) {
-        const float u = (col - x) * 2 / w; float far;
-        if (bend == 0) { const float qx = std::max(fabsf(col - x) - flat, 0.f); far = (qy > 0 ? (qx > 0 ? far_off(qx, qy) : qy) : qx) - r; if (qx == 0 && qy == 0) far = std::max(fabsf(col - x) - w / 2, fabsf(row - y) - h / 2); }
-        else far = box(col, row + sag * (1 - std::min(u * u, 1.6f)), x, y, w, h, r);
-        if (far >= SEEN) continue;
-        if (far > -.5f) { const float glow = 1 - std::max(far, 0.f) / GLOW; halo.on(line[col], uint32_t(256 * much * .34f * glow * glow * glow * (1 - far / SEEN))); if (far >= .5f) continue; }
-        const float side = u + .22f, dark = base + .26f * side * side * (.4f + t) - (far > -3.2f ? .24f * (1 - fabsf(far + 1.6f) / 1.6f) : 0);
-        shades[std::clamp(int(dark * SHADES + TURN[row & 1][col & 1] * .25f), 0, SHADES - 1)].on(line[col], uint32_t(256 * much * std::min(.5f - far, 1.f)));
+      uint16_t *line = points + row * wide + a; const float t = (row - y) / h + .5f;
+      const int base = int((.12f + .60f * t * t + (t > .74f ? (.74f - t) * 1.5f : 0)) * SHADES * FINE), deeper = int((.4f + t) * 256); const int *turn = TURN[row & 1];
+      int first = 0, last = count - 1, in0 = count, in1 = count - 1; const float up = fabsf(row - y) - tall, qy = std::max(up, 0.f);
+      if (bend == 0) {
+        const float reach = r + SEEN; if (qy >= reach) continue; const float out = flat + sqrtf(reach * reach - qy * qy); first = std::max(0, int(ceilf(x - out)) - a); last = std::min(last, int(x + out) - a);
+        if (const float deep = r - 3.3f; qy < deep && up - r < -3.3f) { const float half = flat + sqrtf(deep * deep - qy * qy); in0 = std::max(first, int(ceilf(x - half)) - a); in1 = std::min(last, int(floorf(x + half)) - a); if (in1 < in0) in0 = count, in1 = count - 1; }
       }
+      auto edge = [&](int i, int end) { while (i < end) {
+        const Column &at = all[i]; const float dy = bend == 0 ? up : fabsf(row + at.sag - y) - tall, far = (at.dx <= 0 || dy <= 0 ? std::max(at.dx, dy) : far_off(at.dx, dy)) - r;
+        if (far >= SEEN) { i++; continue; }
+        if (far >= 2) { const uint32_t much = light[int(far * 4 + 2)]; shades.halo.on(line[i], much); if (++i < end && far < SEEN - 1) shades.halo.on(line[i], much), i++; continue; } // the glow is soft: two at a time
+        if (far > -.5f) { shades.halo.on(line[i], light[int(far * 4 + 2)]); if (far >= .5f) { i++; continue; } }
+        int dark = base + (at.side * deeper >> 8) + turn[(a + i) & 1]; if (far > -3.2f) dark -= int(.24f * SHADES * FINE * (1 - fabsf(far + 1.6f) * .625f));
+        shades.of[std::clamp(dark / FINE, 0, SHADES - 1)].on(line[i], far <= -.5f ? 256 : uint32_t(256 * std::min(.5f - far, 1.f))); i++;
+      } };
+      edge(first, std::min(in0, last + 1));
+      for (int i = in0; i <= in1; i++) line[i] = shades.of[std::clamp((base + (all[i].side * deeper >> 8) + turn[(a + i) & 1]) / FINE, 0, SHADES - 1)].full;
+      if (in0 <= in1) edge(in1 + 1, last + 1);
     }
   }
   float words(const Letters &set, float x, float base, const std::string &text, Colour c, float alpha = 1) { // base: the line they stand on

@@ -94,7 +94,7 @@ The order is the same from both ends, so a connector that was turned round does 
 - Taken off the chain, with its computer near, it opens as a mouse at once.
 - Back on the chain or the dock, the mouse closes.
 
-**Before the first use** measure with a meter that IN+ of your module carries 5 V, and that contacts 4 and 5 have no connection to the others. **Never feed it from its own USB-C port and from the dock at once.** The printed dock covers that port. A module's BAT and OUT stay empty: the board charges its battery itself.
+**Before the first use** measure with a meter that IN+ of your module carries 5 V, and that contacts 4 and 5 have no connection to the others. **Never feed it from its own USB-C port and from the dock at once.** The printed dock covers that port. A module's BAT and OUT stay empty: the board charges its battery itself. The module is only a socket here, so a cut USB-A cable does the same: its 5 V wire to contacts 4 and 5, its ground to the others. Measure which wire is which.
 
 The dock brings power only. Words still come by Bluetooth or cable.
 

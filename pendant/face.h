@@ -487,7 +487,7 @@ private:
   static constexpr float SPARK = 50; struct { float x = 0, y = 0, much = 0, drawn = 0; } spark;
   static constexpr int HOLD = 400; // ms until a finger that rests means talking
   static constexpr float ARC = 160;
-  Dial dial; Orb orb;
+  Dial dial; Orb orb; Canvas::Shades shades;
   std::string mood = "rest", heard, doing, answer, note, ask, weather, today, light, music, job, ideas, screen, chats, chat;
   std::vector<std::string> wrapped;
   int page = HOME;
@@ -644,8 +644,9 @@ private:
   void icons(Canvas &c) const {
     static const char *NAMES[PAGES] = {"Home", "Mouse", "Claude", "Today", "Music", "Light", "Computer", "Record", "Settings"};
     constexpr Colour DEEP_ = 0x08110D;
+    static const Canvas::Shades small = [] { Canvas::Shades one; one.of_(0xDFFFF0, MINT); return one; }();
     if (picked > 0) c.centred(TEXT, MIDDLE + 9, NAMES[picked], INK);
-    else { for (int side : {-1, 1}) c.eye(MIDDLE + side * 23, MIDDLE - 8, 24, 35, 0, 0xDFFFF0, MINT); c.centred(SMALL, MIDDLE + 40, "Home", picked ? SOFT : MINT); }
+    else { for (int side : {-1, 1}) c.eye(MIDDLE + side * 23, MIDDLE - 8, 24, 35, 0, small); c.centred(SMALL, MIDDLE + 40, "Home", picked ? SOFT : MINT); }
     for (int n = 1; n < PAGES; n++) {
       const auto at = seat(n, ROUND); const float x = MIDDLE + at[0], y = MIDDLE + at[1]; const bool on = n == picked, here = n == page;
       if (!c.sees(y - BALL / 2 - 2, y + BALL / 2 + 2)) continue;
@@ -831,7 +832,7 @@ private:
   // The head is a ball of glass that is always ready; only the rows with the eyes and the mouth are drawn on their way to the glass
   void head(uint32_t now, const char *says) {
     const bool there = first_ == orb.points(); const Rows old = there ? look.rows : 0, spoke = there ? look.words : 0;
-    lively = pose(now); if (says != look.says || !there) { look.says = says; dirty |= spoke; look.words = *says ? rows_between(346, 380) : 0; dirty |= look.words; }
+    lively = pose(now); shades.of_(look.above, look.below); if (says != look.says || !there) { look.says = says; dirty |= spoke; look.words = *says ? rows_between(346, 380) : 0; dirty |= look.words; }
     first = orb.points(); live = [this](Canvas &c) { looking(c); }; liveRows = look.rows | old | look.words | spoke; dirty |= look.rows | old;
   }
   bool pose(uint32_t now) { // true: they are just on their way somewhere, or blink
@@ -869,7 +870,7 @@ private:
     for (int y = c.from; y < c.to; y++) memcpy(c.points + y * c.wide + c.left, orb.points() + y * SIDE + c.left, (c.right - c.left) * 2);
     for (auto &e : look.eye) {
       if (look.closed) { c.arc(e.x, e.y - 24, 32, 4, 145, 215, MINT, .9f); continue; }
-      c.eye(e.x, e.y, e.w, e.h, look.bend, look.above, look.below);
+      c.eye(e.x, e.y, e.w, e.h, look.bend, shades);
       if (!look.shine || e.h <= 26) continue; // the lamp, on each of them
       c.block(e.x - e.w * .14f + look.glint, e.y - e.h * .29f, e.w * .34f, e.h * .15f, e.h * .07f, 0xFFFFFF, .85f);
       if (look.bend < .5f) c.disc(e.x + e.w * .2f + look.glint * .6f, e.y + e.h * .25f, e.w * .06f, 0xFFFFFF, .45f);
