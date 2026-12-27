@@ -1,0 +1,66 @@
+# How it came about
+
+Two cases and three looks so far. All their files are here, so either can be printed and changed. On GitHub a click on a `.stl` file shows it in 3D, to turn with the mouse.
+
+## The case
+
+### Version 1: round
+
+![The first design: worn, its sides, and what is inside](../case/necklace.png)
+
+A round ring for the board, a flat back, and a small holder that stays on the chain. Two pegs carry the pendant, magnets keep it from sliding off. Later it got a magnetic connector with 8 contacts at its top, a holder for the chain with the same connector, and a dock for the desk.
+
+![Version 1 on its dock, from behind, and with the chain's holder](../case/dock.png)
+
+| Part | Ready project | Shapes |
+| --- | --- | --- |
+| First ring, to try the board | [1](../case/print/1-ring-first.3mf) | [ring](../case/necklace_shell.stl) |
+| The necklace | [2](../case/print/2-all-four-parts.3mf) | [shell](../case/necklace_shell.stl), [plate](../case/necklace_plate.stl), [back](../case/necklace_back.stl), [holder](../case/necklace_holder.stl) |
+| Without a battery | [3](../case/print/3-wear-now.3mf) | [front](../case/wear_now_front.stl), [back](../case/wear_now_back.stl); the [holder](../case/wear_now_holder.stl) is [project 4](../case/print/4-holder-for-the-first-ring.3mf) |
+| With 1100 mAh | [5](../case/print/5-with-battery.3mf) | [front](../case/wear_battery_front.stl), [tray](../case/wear_battery_tray.stl), [back](../case/wear_battery_back.stl) |
+| With the magnetic connector | [11](../case/print/11-pendant-with-pins.3mf) | [front](../case/pogo_front.stl), [tray](../case/pogo_tray.stl), [back](../case/wear_battery_back.stl), [holder](../case/pogo_holder.stl) |
+| Its dock | [12](../case/print/12-desk-dock.3mf) | [stand](../case/dock_stand.stl), [base](../case/dock_base.stl), [pegs](../case/dock_pegs.stl) |
+
+**What it taught:** the board fits, and so does the connector once its slot is exactly as large as the connector. But the pegs and the latches of the back broke in use, there was no place for the loudspeaker, and round with a ring it looked like a watch on a chain.
+
+### Version 2: the pebble
+
+![The second design: worn, from behind, the cap coming off, in its dock, and inside](../case/pebble.png)
+
+A soft stone. No latch and no peg: the back hangs on two hooks and is held by magnets, the cap on the chain, too. The loudspeaker stands in the foot and sounds to the ground. Two keys lie level with its side, and the dock leaves its USB-C port free.
+
+| Part | Ready project | Shapes |
+| --- | --- | --- |
+| Small test for magnets and loudspeaker, first | [13](../case/print/13-magnet-and-speaker-test-first.3mf) | [trial](../case/pebble_trial.stl) |
+| The pebble | [14](../case/print/14-pebble.3mf) | [front](../case/pebble_front.stl), [tray](../case/pebble_tray.stl), [back](../case/pebble_back.stl), [cap](../case/pebble_cap.stl), [keys](../case/pebble_keys.stl) |
+| Its dock | [15](../case/print/15-pebble-dock.3mf) | [stand](../case/pebble_stand.stl), [base](../case/dock_base.stl) |
+
+How to put either together: [case/README.md](../case/README.md). The Python that makes each shape lies beside it; `pebble.py` for version 2, `necklace.py`, `wear_battery.py` and `dock.py` for version 1.
+
+## The screen
+
+**First: pages in a row.** Ten slides beside each other, a thin ring of light, two eyes. It worked, but to reach the last page took nine swipes.
+
+![The first screens](screens-version-1.jpg)
+
+**Then: a face of glass, and icons in a circle.** Every page is one tap away. It was quick, and looked like any other round gadget.
+
+![The screens of glass](screens-glass.jpg)
+
+**Now: a figure.** Eight small plush characters on plain black. They listen, think and speak with their whole body, each with its own gestures, voice and chair.
+
+![The eight characters](characters.jpg)
+
+![All screens as they are now](all-screens.jpg)
+
+## What else changed since the first version
+
+- **Quick.** Only what changed is drawn, and the finger always comes first.
+- **It is felt.** A small motor for a tap, a question, the start of listening. Tilted, shaken, stroked or laid on its face, it answers to that, too.
+- **Talking without a cable.** Through an iPhone, also while its app is closed. Words and sound wait in one row, so nothing is lost while the line wakes.
+- **iPhone and Mac at the same time.** The Bluetooth library has room for 8 subscriptions of all devices together and threw out a whole device when they ran out. Now the pendant makes the room itself.
+- **The mouse** moves only while a thumb holds it, so that the arm can rest. The wheel is at the rim, and a swipe from there leads back.
+- **Music** of a paired iPhone, a timer that is twisted, colours for each lamp, a vivid screen.
+- What is said when nobody is near is kept on the card, for later.
+
+How all of it works inside: [how-it-works.md](how-it-works.md). What was never tried: [What is not done](../README.md#what-is-not-done).

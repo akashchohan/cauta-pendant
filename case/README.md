@@ -2,6 +2,8 @@
 
 For the Waveshare ESP32-S3-Touch-AMOLED-1.75. Every shape is made by Python with numpy, with its checks for walls and collisions, so other sizes are a number away.
 
+Two designs: **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is the pebble (13, 14, 15). What each taught: [How it came about](../docs/versions.md).
+
 ## Which one
 
 | You want | Print | Thick | Time, plastic |

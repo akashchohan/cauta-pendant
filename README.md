@@ -4,7 +4,13 @@ A small round screen to wear on a chain. It has a face, listens while you hold i
 
 It does no thinking itself. It is the face and ears of an assistant that runs somewhere else, and it is yours to connect: the line it speaks is plain text, and [a small example](tools/host.py) shows how.
 
+![The figure moves, listens, speaks, gets dizzy, and changes who it is](docs/moves.gif)
+
+*How it moves. Drawn on a Mac with the same figure, not filmed.*
+
 ![Twelve of its screens](docs/screens.jpg)
+
+[All 30 screens](docs/all-screens.jpg)
 
 **State: a working prototype.** What was measured and what was never tried stands in [What is not done](#what-is-not-done).
 
@@ -19,6 +25,15 @@ It does no thinking itself. It is the face and ears of an assistant that runs so
 | It feels it: tilt it and it leans, shake it and it gets dizzy, touch it and it gives way | |
 
 ![The mouse: its page, in the air, as a trackpad, the keyboard](docs/mouse.jpg)
+
+## Two versions
+
+| Version 1: round | Version 2: the pebble |
+| --- | --- |
+| ![Version 1 on its dock](case/dock.png) | ![Version 2, worn, open and in its dock](case/pebble.png) |
+| Pegs, latches, a magnetic connector, a dock. Printed in parts; its pegs and latches broke in use | A soft stone with a loudspeaker and magnets, without pegs or latches |
+
+**[How it came about](docs/versions.md)**: both designs with all their 3D files, the screens from the first to now, and what each step taught.
 
 ## What you need
 
@@ -125,7 +140,6 @@ It never records by itself. Recording begins with a tap on its page, and a red p
 
 Printable parts, ready projects for Bambu Studio, and the Python that makes every shape are in [case/](case/README.md).
 
-![A pebble on a chain: worn, from behind, open, and in its dock](case/pebble.png)
 
 ## What is where
 
@@ -134,11 +148,13 @@ Printable parts, ready projects for Bambu Studio, and the Python that makes ever
 | `pendant/` | The program (an Arduino sketch), its tests, and the scripts that write it to the board |
 | `tools/host.py` | The smallest thing it can talk to |
 | `case/` | Shapes, print files, and how to put it together |
-| `docs/` | [The line](docs/protocol.md) and [how it works inside](docs/how-it-works.md) |
+| `figure/` | How the eight figures are drawn in 3D and packed |
+| `docs/` | [The versions](docs/versions.md), [the line](docs/protocol.md) and [how it works inside](docs/how-it-works.md) |
 | `test.sh` | Every test that needs no board, about 15 seconds |
 
 ## What is not done
 
+- **A phone and a computer at the same time** work together: its author typed on the Mac with it, and answers came through the iPhone, without a cable. Nobody has tried it for days yet.
 - **A whole day on the battery** was not measured. Once it restarted after the cable was pulled out, and the cause is not known.
 - **Real light sleep** is not possible with the ready-made Arduino libraries; it needs a build with ESP-IDF.
 - **The sound of phone calls and music** cannot go through it: the ESP32-S3 has Bluetooth LE only. It leads the iPhone's music, but the iPhone plays it.
