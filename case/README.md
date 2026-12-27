@@ -2,13 +2,15 @@
 
 For the Waveshare ESP32-S3-Touch-AMOLED-1.75. Every shape is made by Python with numpy, with its checks for walls and collisions, so other sizes are a number away.
 
-Six designs: **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is the pebble (13, 14, 15) and the river stone (17, 18), **version 3** is the stone that locks on its chain (19 to 22), **version 4** is the smallest one, without a cap (23, 24), **version 5** the slimmest, without loudspeaker and magnets (26), **version 6** has the battery below the screen (27). What each taught: [How it came about](../docs/versions.md).
+Seven designs: **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is the pebble (13, 14, 15) and the river stone (17, 18), **version 3** is the stone that locks on its chain (19 to 22), **version 4** is the smallest one, without a cap (23, 24), **version 5** the slimmest, without loudspeaker and magnets (26), **version 6** has the battery below the screen (27), **version 7** is the drop (28), **version 8** the smooth drop for the neck or the arm (29, 30). What each taught: [How it came about](../docs/versions.md).
 
 ## Which one
 
 | You want | Print | Thick | Time, plastic |
 | --- | --- | --- | --- |
-| **The drop** (`drop.py`), 53 x 83 mm: round all over, USB port above, loudspeaker, an upright battery of 8 x 29 x 41 mm, no magnets | `print/28-drop.3mf` | 20 mm | 132 min, 23 g |
+| **The smooth drop** (`smooth.py`), 53 x 83 mm: the drop, stronger and smooth on both faces, keys that reach | `print/29-smooth-drop.3mf` | 20 mm | 4 h, 33 g with support |
+| **Its back for the upper arm** (`arm.py`), 67 mm wide, for straps of 10 mm; with the front of 29 | `print/30-arm-back.3mf` | 20 mm, its wings 26 | 2 h 56, 25 g |
+| The drop (`drop.py`), 53 x 83 mm. **Better print 29:** this one's hooks and key posts broke: round all over, USB port above, loudspeaker, an upright battery of 8 x 29 x 41 mm, no magnets | `print/28-drop.3mf` | 20 mm | 132 min, 23 g |
 | **Battery below the screen** (`chin.py`), 54 x 89 mm: with loudspeaker and the 1100 mAh battery, no magnets | `print/27-battery-below.3mf` | 20 mm | 163 min, 31 g |
 | **The slimmest** (`thin.py`), 54 x 61 mm: no loudspeaker, a thin battery, no magnets | `print/26-slimmest.3mf` | 19.5 mm | 99 min, 17 g |
 | **The smallest, with the loudspeaker** (`small.py`), 56 x 73 mm | `print/23-small-with-speaker.3mf` | 24.6 mm | 149 min, 26 g |
@@ -35,7 +37,7 @@ Six designs: **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is th
 
 The projects are for Bambu Studio (Bambu Lab A1, 0.4 nozzle, PLA, layers 0.16, no supports). Times are its own estimates. For other printers take the `.stl` files; each lies the way it is printed. For daily wear PETG is better.
 
-**Printed so far:** the first ring; the board fits. Both pin tests; the slot with two dots holds the connector. The test of magnets and loudspeaker: three dots hold the magnets, the loudspeaker was a little loose and has less room now. The pegs of the holder and the dock and the back's latches broke in use; the pebble has neither. All others are checked by the program only.
+**Printed so far:** the first ring; the board fits. Both pin tests; the slot with two dots holds the connector. The test of magnets and loudspeaker: three dots hold the magnets, the loudspeaker was a little loose and has less room now. The pegs of the holder and the dock and the back's latches broke in use; the pebble has neither. The drop (28): its back's two thin hooks and the posts of its keys broke while it was put together, no pair of its keys reached the board, and its front was as rough as the plate it lay on. All others are checked by the program only.
 
 ## Keys that stick
 
@@ -48,6 +50,40 @@ The smallest pendant (`blades.py`) has keys of one piece with a thin blade that 
 ## First: which board do you have?
 
 Waveshare gives two depths for the same board: from the front of the glass to the back of the circuit board **6.90 mm** on the [shop page](https://www.waveshare.com/esp32-s3-touch-amoled-1.75.htm), **7.65 mm** in the [drawing and 3D model of August 2026](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75/Resources-And-Documents). Measure from the front of the glass to the end of the three brass posts: **10.4 or 11.15 mm**. `chin` (27) takes both, `drop` (28) is made for 7.65: the author measured 11.15 on the board that is worn here. All other cases are made for 6.90; with the deeper board the slimmest one does not close (its tray stands 0.35 mm too high), and the keys' tips may meet the board's edge instead of the button.
+
+## The smooth drop (`smooth`)
+
+![From all sides, how it goes together, and how its back is printed](smooth.png)
+
+What failed in the drop (28), and what is here instead:
+
+| Failed | Now |
+| --- | --- |
+| Two hooks of 0.75 mm held the back | One stiff tongue, 24 mm wide, 1.35 mm thick. It is tilted in and never bends |
+| The keys hung on posts of 1.2 mm | They hang on a rib of the wall, 3 mm thick, like a door |
+| No pair of keys reached | They swing. The finger reaches 21.2 to 23.0 mm from the middle, with one dot 20.5 to 22.4; the board's button ends at about 21.5 to 22.4 |
+| The front lay on the rough plate, the words were hard to read | Both are printed **standing**: no visible face touches the plate. The words are larger and 0.65 mm deep |
+
+It is printed in matte PLA with layers of 0.12. Leave the parts standing as they are. Afterwards break off by hand: the support in the round window and in the key windows, and behind the back the two fins with their step.
+
+1. The memory card, then the board from behind, glass first, USB port to the hole above.
+2. The **keys** from behind: the cap into its window, the round hook onto its rib. First the pair without a dot; if it does not click, the pair with one dot.
+3. The **holder** (the old one from 28 fits) onto the brass posts, the loudspeaker into it, the battery below.
+4. The back: **its tongue below first, held at an angle**, then press it shut above. Then the chain through both: now it is locked.
+
+The program checked it. Nobody has printed it yet.
+
+## On the upper arm (`arm`)
+
+![On the arm, the lock, the slots for the straps](arm.png)
+
+Another back for the front of 29; everything inside stays as it is. The holder is the back itself, so nothing can come off a holder. It has **two locks**: the tongue below, and above, where the chain went, a solid bar through front, back and front. It goes in from the side and clicks. The straps sit in two rows, 55 mm apart, so the pendant cannot nod.
+
+**Straps:** four slots for strips of 10 mm. With strips of 150 mm: two in each row for an arm of up to about 25 cm around, three for up to about 36 cm. Out through a slot, folded back 30 mm, 40 mm over each other. The sliders join strips that do not stick to themselves.
+
+Worked out with the strength of matte PLA between its layers (25 MPa), without any reserve: 11 kg at each end of the bar, 15 kg for the tongue, 20 kg for each strap bar. A blow is more than a steady pull. **Try it over a bed first,** and look at the four strap bars for white lines now and then.
+
+Above the loudspeaker 15 x 12 x 4 mm are kept free for a sensor. Its window to the skin comes when the sensor is chosen. The program checked it. Nobody has printed or worn it yet.
 
 ## The drop (`drop`)
 
@@ -65,7 +101,7 @@ On the front is Cauta's eclipse, on the back "Cauta Labs", "Founder" and the nam
 4. The battery below, wires down; its upper edge lies on the holder. The wire goes up on the left, over the key, to BAT. Spare wire and a round motor of 10 x 3 mm have room under the battery. Nothing may press on it.
 5. The back: its hooks below first, then press above until it clicks. Then the chain through both. While it is on the chain, the back cannot come off. To open: chain out, a fingernail into the slot above the USB port.
 
-The program checked it. Nobody has printed it yet, and nobody has heard how the loudspeaker sounds through the side slots.
+It was printed once, and broke: see the smooth drop above.
 
 ## Battery below the screen (`chin`)
 

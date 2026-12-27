@@ -95,11 +95,21 @@ A pendant should be small and light. What could go: the cap, the connector, four
 
 Better, and its owner's idea: the loudspeaker lies on the board between its sockets, and the battery sits below the screen, where there is depth for a thick one. Three batteries, at one scale.
 
+## Version 8: the smooth drop, for the neck and the arm
+
+![From all sides, how it goes together, and how its back is printed](../case/smooth.png)
+
+53 x 83 x 20 mm, [29](../case/print/29-smooth-drop.3mf). Its author printed version 7: the two thin hooks and the posts of the keys broke, no key reached the board, the front was rough. Now one stiff tongue holds the back, the keys swing on ribs of the wall, the front curves back all round, and front and back are printed standing, so that no visible face touches the plate.
+
+![On the arm, the lock, the slots for the straps](../case/arm.png)
+
+[30](../case/print/30-arm-back.3mf) is a second back for the same front: four slots for straps, and a bar through front and back instead of the chain. Both are checked by the program, not printed yet.
+
 ## Version 7: the drop
 
 ![Beside the river stone, from the side, and what goes where](../case/drop.png)
 
-53 x 83 x 20 mm, [28](../case/print/28-drop.3mf), after a photo of its author: the USB port above, the loudspeaker behind the screen, the battery upright below it. 6 mm shorter than version 6 with 6 g less plastic, narrow below and round all over. The picture stands with the USB port up from the start. Checked by the program.
+53 x 83 x 20 mm, [28](../case/print/28-drop.3mf), after a photo of its author: the USB port above, the loudspeaker behind the screen, the battery upright below it. 6 mm shorter than version 6 with 6 g less plastic, narrow below and round all over. The picture stands with the USB port up from the start. Printed once; its hooks and key posts broke.
 
 **What it can show since then.** Ask for places, things or a way, and a card comes while it speaks: photo, rating with its source, distance, a map with the way. The page Maps took the place of Breathe. The restaurant and its rating in this picture are made up, and a small map stands where its photo would be. Maps: © OpenStreetMap contributors.
 
