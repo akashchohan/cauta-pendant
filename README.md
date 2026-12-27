@@ -149,6 +149,7 @@ Printable parts, ready projects for Bambu Studio, and the Python that makes ever
 | `tools/host.py` | The smallest thing it can talk to |
 | `case/` | Shapes, print files, and how to put it together |
 | `figure/` | How the eight figures are drawn in 3D and packed |
+| `library/` | Builds Espressif's libraries with sleep switched on, for a longer day on the battery (optional) |
 | `docs/` | [The versions](docs/versions.md), [the line](docs/protocol.md) and [how it works inside](docs/how-it-works.md) |
 | `test.sh` | Every test that needs no board, about 15 seconds |
 
@@ -156,7 +157,7 @@ Printable parts, ready projects for Bambu Studio, and the Python that makes ever
 
 - **A phone and a computer at the same time** work together: its author typed on the Mac with it, and answers came through the iPhone, without a cable. Nobody has tried it for days yet.
 - **A whole day on the battery** was not measured. Once it restarted after the cable was pulled out, and the cause is not known.
-- **Real light sleep** is not possible with the ready-made Arduino libraries; it needs a build with ESP-IDF.
+- **Real light sleep** needs libraries that you build once yourself, see [`library/`](library/). With them it sleeps 71 % of the time in the dark (measured); how many hours that gives was not measured yet.
 - **The sound of phone calls and music** cannot go through it: the ESP32-S3 has Bluetooth LE only. It leads the iPhone's music, but the iPhone plays it.
 - There is **no phone app** in this repository. The Bluetooth service is described, and any app may speak to it.
 - The page **Claude** and the voices of the characters need a host that serves them. The example does not.

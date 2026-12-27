@@ -91,6 +91,7 @@ On the cable, lines that begin with `!`.
 | `!mouse`, `!leave`, `!glide x y`, `!roll points ms`, `!clicks size count ms`, `!type words` | The mouse, without a finger |
 | `!run`, `!unplug`, `!plug` | The last run on the battery; rehearse one |
 | `!life` | What a day without the cable cost: a line for every quarter of an hour, with voltage, percent, and how long it was lit, talked and recorded. The last 24 hours |
+| `!nap SECONDS`, `!naps` | Goes dark and naps although the cable is in (30 to 600 seconds; the port is dead meanwhile). Then how long it slept and out of how long, how often, what woke it, and how often phone and computer meet it |
 | `!air` | The line to the phone: its speed, what waits, what was lost, how much of a voice came. Without holding anything up, which `!glass` does |
 | `!say WORDS` | Asks that, as if a finger had tapped a suggestion |
 | `!mic 1`, `!mic 0` | Sound on the cable between them is passed on as if it came from the microphone, which stays closed: to try talking with a computer's voice |

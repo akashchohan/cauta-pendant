@@ -98,7 +98,11 @@ It charges with at most 400 mA to 4.2 V, so 1100 mAh take about 3 to 3½ hours f
 
 The power chip's own gauge is not used: it said 61 % while the charger was already in its last phase. `gauge.h` goes by the voltage, slowly, and never up without a cable. How far that is off with this battery is not measured. `!life` tells what a day cost.
 
-The ready-made libraries for this board come without the chip's automatic light sleep and without sleep between two calls of the radio (`CONFIG_PM_ENABLE` and `CONFIG_BT_CTRL_MODEM_SLEEP` are off). So in the dark the processor and the radio stay awake at 80 MHz. Libraries built with both would be the largest step to a longer day.
+**It sleeps between two moments.** In the dark, without a cable and with nothing to record or say, the whole chip sleeps for some milliseconds at a time (`nap.h`). The radio wakes it for each meeting with the phone; finger and button wake it too. The ready-made libraries of the Arduino boards come without that, so [`library/`](../library/) builds Espressif's own ones with it switched on. Without them everything works as before, only the battery empties sooner.
+
+Measured with an iPhone and a Mac connected: it sleeps 71 % of the time in the dark. The board cannot measure its own current. Espressif gives 3.3 mA for this kind of sleep against 17.9 mA with the radio's sleep only; what that means for a day has to show in `!life`. While the picture is on, or it records, it does not nap; then only the radio rests between its meetings.
+
+**Traps.** This board has no second crystal for the radio's clock, so the main one stays on in sleep (`BT_CTRL_MAIN_XTAL_PU_DURING_LIGHT_SLEEP`), else the radio never lets the chip sleep. A line that wakes it and stays low would keep it awake for ever: such a line stops waking it and is only looked at 5 times a second. The cable's port is dead while it naps, so it does not nap with a cable (`!nap` does, for a test, and joins the port again afterwards). A Mac meets a mouse every 7.5 to 30 ms and refuses the usual wish for less (0x23); asked by L2CAP it agrees to 150 ms in the dark, 45 ms awake and 15 ms while the pointer is used. It sometimes agrees and does nothing, so the pendant looks and asks again. The iPhone is never asked for anything.
 
 ## When it answers
 

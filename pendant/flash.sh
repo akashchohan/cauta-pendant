@@ -8,8 +8,10 @@ A=${ARDUINO_CLI:-"/Applications/Arduino IDE.app/Contents/Resources/app/lib/backe
 T=${ESPTOOL:-$(ls "$HOME"/Library/Arduino15/packages/esp32/tools/esptool_py/*/esptool | tail -1)}
 BOARD=esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=16M,FlashMode=dio,PartitionScheme=app3M_fat9M_16MB,PSRAM=opi
 build=$HOME/Library/Caches/Cauta/pendant
+libs=${PENDANT_LIBS:-$HOME/esp/cauta-libs/sdk} # Espressif's libraries built with sleep, see ../library/. Without them it works too, but the battery is empty much sooner
+if [ -f "$libs/sdkconfig" ]; then own=(--build-property "compiler.sdk.path=$libs"); else own=(); echo "Without the libraries that can sleep (../library/build.sh makes them)"; fi
 echo "Building"
-"$A" compile --warnings default --fqbn $BOARD --build-property "compiler.cpp.extra_flags=-O3" --build-path "$build" . 2>&1 | grep -E "error|warning: |program storage|dynamic memory" | grep -v "/packages/" || true
+"$A" compile --warnings default --fqbn $BOARD --build-property "compiler.cpp.extra_flags=-O3" ${own[@]+"${own[@]}"} --build-path "$build" . 2>&1 | grep -E "error|warning: |program storage|dynamic memory" | grep -v "/packages/" || true
 [ -f "$build/pendant.ino.merged.bin" ] && [ "$build/pendant.ino.merged.bin" -nt pendant.ino ] || { echo "It did not build"; exit 1; }
 [ "${1:-}" = "build" ] && exit
 port=${1:-$(python3 try_board.py find)}

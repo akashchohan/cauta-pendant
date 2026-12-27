@@ -17,6 +17,7 @@
 #include "days.h"
 #include "mouse.h"
 #include "apple.h"
+#include "nap.h"
 
 SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 
@@ -56,11 +57,14 @@ volatile uint8_t echo = 0;                         // "Hear me": 1 it listens, 2
 int16_t *echoed = nullptr; constexpr int ECHO = RATE * 3, CHIME = RATE * 6 / 5;
 #include <esp_system.h>
 #include <freertos/idf_additions.h>
+#include <soc/usb_serial_jtag_struct.h>
 struct Run { uint32_t magic, seconds; int32_t millivolts, percent; uint8_t dark, power, records, why, on, off; } run = {}; // the last time on the battery, kept where no power is needed
 uint8_t startedBy = 0, powerOn = 0, powerOff = 0; uint32_t aloneUntil = 0; int aloneWas = 0; bool unplugged = false; // unplugged: only pretended, to try the battery's way on the cable
 Life life; // what a day without the cable costs, a line for every quarter of an hour
 std::string runWords();
+bool power_ = true; // a cable is in, whatever is pretended
 volatile bool inMoment = false, turnFile = false; // a moment its owner wants by itself; it is over, so its file may go to Cauta now
+uint32_t napUntil = 0; // !nap: it sleeps although the cable is in, to measure that. The cable is dead meanwhile
 volatile bool soundRests = false; volatile int volts = 0; volatile float hush = 0; // of the battery; how quiet the room is
 volatile int64_t clockIs = 0;                   // milliseconds of the day's clock (UTC) when millis() was 0. 0: not known yet
 int64_t nowUtc() { return clockIs + millis(); }
@@ -113,7 +117,7 @@ void sounding(void *) {
   int quiet = 0;
   float turn = 0;
   for (;;) {
-    if (soundRests && !open_ && !writes && !echo && !beep && !chime && !xStreamBufferBytesAvailable(playing)) { sounds.rest(true); level = 0; delay(40); continue; }
+    if (soundRests && !open_ && !writes && !echo && !beep && !chime && !xStreamBufferBytesAvailable(playing)) { sounds.rest(true); level = 0; delay(Nap::naps() ? 120 : 40); continue; }
     sounds.rest(false);
     size_t got = 0;
     if (i2s_channel_read(sounds.in, both, sizeof both, &got, 200) != ESP_OK) { delay(20); continue; }
@@ -302,6 +306,7 @@ void arrived(const std::string &line, bool air) { // from both lines: loop() rea
   auto *one = new std::string(line);
   const bool card = line == "files" || line.rfind("part ", 0) == 0 || line.rfind("kept ", 0) == 0 || line.rfind("drop ", 0) == 0;
   if (xQueueSend(card ? wishes : lines, &one, 0) != pdTRUE) delete one;
+  Nap::stir();
 }
 volatile bool asMic = false; // !mic: a voice made by a computer comes on the cable and is taken for the microphone's, which stays closed
 void heard(const int16_t *frame) { xStreamBufferSend(playing, frame, FRAME * 2, 0); }
@@ -319,6 +324,7 @@ struct { uint32_t at; char what; int why; } lineLog[12]; volatile int lineLogs =
 void lineSays(char what, int why) { lineLog[lineLogs % 12] = {uint32_t(millis()), what, why}; lineLogs = lineLogs + 1; }
 int lineEvent(ble_gap_event *is, void *) {
   if (is->type == BLE_GAP_EVENT_CONNECT) lineSays('C', is->connect.status); else if (is->type == BLE_GAP_EVENT_DISCONNECT) lineSays('D', is->disconnect.reason); else if (is->type == BLE_GAP_EVENT_ENC_CHANGE) lineSays('E', is->enc_change.status); else if (is->type == BLE_GAP_EVENT_REPEAT_PAIRING) lineSays('R', 0);
+  if (is->type == BLE_GAP_EVENT_CONN_UPDATE && is->conn_update.conn_handle == mac) lineSays('m', is->conn_update.status);
   if (is->type == BLE_GAP_EVENT_CONN_UPDATE && is->conn_update.conn_handle == phone) { ble_gap_conn_desc about = {}; const int status = is->conn_update.status; if (!ble_gap_conn_find(phone, &about)) lineStep = about.conn_itvl, lineSays(status ? 'X' : 'U', status ? status : about.conn_itvl * 100 + about.conn_latency); }
   return 0;
 }
@@ -372,9 +378,20 @@ void openMouse() {
   remote.send = [](int which, const uint8_t *what, size_t size) { return mac != 0xFFFF && reports[which].notify(mac, what, size); };
   isMouse = true;
 }
-void hurry(bool yes) { // the pointer wants to be quick; else the computer hears of it now and then, for the battery's sake
-  const BLEConnParams quick = {9, 12, 0, 300}, calm = {24, 40, 0, 600}; // calm, but it never skips a meeting: then the radio would send only once a second
-  if (mac != 0xFFFF) server.updateConnParams(mac, yes ? quick : calm);
+// The computer chooses 7.5 ms by itself, and each meeting wakes the radio. So it is told: quick while the pointer moves, calm else, seldom while the
+// pendant sleeps. The phone is never told anything, see above
+void rhythm(bool moves, bool sleeps, uint32_t now) {
+  static const BLEConnParams each[] = {{96, 120, 4, 600}, {24, 40, 0, 600}, {12, 12, 0, 300}}; static uint32_t asked = 0, looked = 0; static int was = -1; static uint16_t who = 0xFFFF;
+  if (mac == 0xFFFF) { who = mac; was = -1; return; }
+  if (who != mac) { who = mac; was = -1; asked = now; return; } // it has just come: first it finds its way about
+  const int wish = moves ? 2 : sleeps ? 0 : 1; if (wish != 2 && now - asked < 5000) return;
+  if (wish == was) { // sometimes it says yes and does nothing: then it is asked again, for the pointer soon
+    if (now - looked < 2000) return; looked = now; ble_gap_conn_desc is = {};
+    if (ble_gap_conn_find(mac, &is) || (is.conn_itvl >= each[wish].minInterval && is.conn_itvl <= each[wish].maxInterval) || now - asked < (moves ? 4000 : 30000)) return;
+  }
+  was = wish; asked = looked = now; lineSays('w', wish);
+  ble_l2cap_sig_update_params how = {each[wish].minInterval, each[wish].maxInterval, each[wish].latency, each[wish].timeout}; // the way for accessories. The other one a Mac always refuses (0x23)
+  if (const int no = ble_l2cap_sig_update(mac, &how, [](uint16_t, int status, void *) { lineSays('l', status); }, nullptr)) lineSays('l', no);
 }
 void signs();
 void openAir() {
@@ -439,18 +456,21 @@ void reading(void *) { // the cable, all the time, so that no piece of the voice
   static uint8_t in[1024];
   for (;;) {
     const int got = Serial.available() ? Serial.read(in, min<int>(Serial.available(), sizeof in)) : 0;
-    if (got > 0) cut.add(in, got); else delay(face.board.power ? 4 : 60);
+    if (got > 0) cut.add(in, got); else delay(face.board.power ? 4 : Nap::naps() ? 500 : 60);
   }
 }
 
 // ---- The fast lane: fingers, hand and mouse. The picture takes up to a tenth of a second, and nothing here waits for it ----
 volatile bool slowly = false; // it sleeps on the battery
 int edges = 0; uint32_t laneMost = 0; // for !lane: how often the touch chip called, and the longest wait in ms
+void cableAgain() { // the computer lost the cable's other end while it slept: it is taken away and joined again
+  USB_SERIAL_JTAG.conf0.dp_pullup = 0; USB_SERIAL_JTAG.conf0.pad_pull_override = 1; delay(60); USB_SERIAL_JTAG.conf0.dp_pullup = 1; USB_SERIAL_JTAG.conf0.pad_pull_override = 0;
+}
 void feeling(void *) {
   float x = 0, y = 0, x2 = 0, y2 = 0; uint32_t touched = 0, moved = 0, sent = 0, before = 0; bool turns = false, was = false; uint32_t at = 0;
   for (;;) {
     const bool rests = !padOn && !fingers.down;
-    const bool edge = ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(rests ? 20 : 4)); const uint32_t now = millis();
+    const bool edge = ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(Nap::naps() && rests ? 200 : rests ? 20 : 4)); const uint32_t now = millis();
     if (!rests && before) laneMost = std::max(laneMost, now - before);
     before = rests ? 0 : now; edges += edge;
     if (was != padOn) { was = padOn; xSemaphoreTake(remotes, portMAX_DELAY); pad.leave(); xSemaphoreGive(remotes); }
@@ -462,7 +482,7 @@ void feeling(void *) {
         Felt_ one = {now, int8_t(is == Fingers::TOUCHES ? said : 0), x, y, x2, y2};
         if (face.over) { one.x = SIDE - 1 - x; one.y = SIDE - 1 - y; one.x2 = SIDE - 1 - x2; one.y2 = SIDE - 1 - y2; }
         if (padOn) { xSemaphoreTake(remotes, portMAX_DELAY); const int held_ = pad.down; pad.touch(one.fingers, one.x, one.y, one.x2, one.y2, now); xSemaphoreGive(remotes); if (pad.down && !held_ && face.choice.buzz) shaker.go(Face::TICK); if (one.fingers) padMoves = true; }
-        else xQueueSend(touches, &one, 0);
+        else { xQueueSend(touches, &one, 0); Nap::stir(); }
       }
     }
     const bool knob = !padOn && knobOn && motionFine, wants = (padOn && pad.air && motionFine) || knob; // knob: the whole pendant is turned, for the timer
@@ -591,7 +611,7 @@ void setup() {
   xTaskCreatePinnedToCoreWithCaps(cardKeeping, "card", 6144, nullptr, 3, nullptr, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   xTaskCreatePinnedToCoreWithCaps(sending, "sending", 4096, nullptr, 9, nullptr, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   xTaskCreatePinnedToCore(feeling, "feeling", 6144, nullptr, 7, &feels_, 1); // on the core of loop(), but it goes first: a picture may wait, a finger may not
-  attachInterrupt(TOUCH_SAYS, [] IRAM_ATTR { BaseType_t woke = pdFALSE; vTaskNotifyGiveFromISR(feels_, &woke); if (woke) portYIELD_FROM_ISR(); }, FALLING);
+  Nap::begin(feels_, TOUCH_SAYS, KEY); Nap::speed(240, false);
   BLE.begin("Cauta Pendant");
   if (macFrom) for (auto &one : BLE.getSecurity().getBondedDevices()) knew_.push_back(one.toString()); // nobody is forgotten before another one is really there
   if (macIs.length() && !macFrom) { bool has = false; for (auto &one : BLE.getSecurity().getBondedDevices()) has |= one.toString() == macIs; if (!has) { macIs = ""; kept.remove("mac"); } } // without its key it would be called for ever
@@ -680,6 +700,11 @@ void own(const std::string &order) { // from try_board.py: to try the board
     while (millis() - from < uint32_t(ms)) { xSemaphoreTake(remotes, portMAX_DELAY); pad.touch(1, x, y, 0, 0, millis()); if (const int one = pad.zone) held_ = one; xSemaphoreGive(remotes); delay(16); }
     xSemaphoreTake(remotes, portMAX_DELAY); moves = pad.wave(20, 0, .008f, millis()); pad.touch(0, 0, 0, 0, 0, millis()); const int after = pad.wave(20, 0, .008f, millis()); xSemaphoreGive(remotes);
     char words[80]; snprintf(words, sizeof words, "press zone=%d moves=%d after=%d open=%d over=%d wish=%d\n", held_, moves, after, int(padOn), int(face.over), int(pad.wish)); write((const uint8_t *)words, strlen(words)); }
+  else if (order.rfind("!nap ", 0) == 0) { napUntil = (millis() + 1000 * constrain(atoi(order.c_str() + 5), 30, 600)) | 1; unplugged = true; if (!face.asleep(millis())) face.sleepNow(millis()); Nap::slept = Nap::many = Nap::byPin = Nap::longs = Nap::missed = Nap::during = Nap::refused = Nap::byTouch = Nap::byKey = 0; for (auto &one : Nap::why) one = 0; }
+  else if (order == "!naps") { // how much of the last time it slept, why it woke, and how often phone and computer meet it (in ms; how many meetings it may miss)
+    ble_gap_conn_desc a = {}, b = {}; ble_gap_conn_find(phone, &a); ble_gap_conn_find(mac, &b); char words[320]; int n = snprintf(words, sizeof words, "naps can=%d now=%d slept=%lums of %lums many=%lu missed=%lu refused=%lu/%lu/%lu long=%lu pin=%lu cpu=%lu phone=%.1f/%d mac=%.1f/%d why", Nap::can(), Nap::naps(), (unsigned long)(Nap::slept / 1000), (unsigned long)Nap::during, (unsigned long)Nap::many, (unsigned long)Nap::missed, (unsigned long)Nap::refused, (unsigned long)Nap::byTouch, (unsigned long)Nap::byKey, (unsigned long)Nap::longs, (unsigned long)Nap::byPin, (unsigned long)getCpuFrequencyMhz(), a.conn_itvl * 1.25f, a.conn_latency, b.conn_itvl * 1.25f, b.conn_latency);
+    for (int i = 0; i < 16; i++) if (Nap::why[i]) n += snprintf(words + n, sizeof words - n, " %d:%lu", i, (unsigned long)Nap::why[i]);
+    snprintf(words + n, sizeof words - n, "\n"); write((const uint8_t *)words, strlen(words)); }
   else if (order == "!hand") for (int i = std::max(0, handAt - HANDS); i < handAt; i++) { const Hand &one = hands[i % HANDS]; char words[96]; snprintf(words, sizeof words, "hand %lu %d,%d,%d %d,%d,%d\n", (unsigned long)one.at, one.sky[0], one.sky[1], one.sky[2], one.turn[0], one.turn[1], one.turn[2]); write((const uint8_t *)words, strlen(words)); if (i % 40 == 0) delay(20); }
   else if (order == "!touches") for (int i = std::max(0, feltAt - FELTS); i < feltAt; i++) {
     const Felt &one = felts[i % FELTS]; char words[96];
@@ -742,10 +767,10 @@ void loop() {
   if ((motionFine || pretend) && now - felt >= (slow ? 200 : 40)) { felt = now; face.tilt(held[0], held[1], held[2], now); }
 
   { // the mouse. Its fingers and its hand are felt in the fast lane; here it opens and closes, and gets its looks
-    static bool was = false; static uint32_t kept_ = 0;
+    static uint32_t kept_ = 0;
     pad.air = face.choice.air; pad.pace = face.choice.pace;
     padOn = face.mousing && !face.typing && !face.talking && !face.asleep(now) && !face.covered() && face.plain(now);
-    if (face.mousing != was) { was = face.mousing; hurry(was); }
+    rhythm(face.mousing && !face.asleep(now), Nap::naps(), now);
     face.pressed_ = padOn ? pad.looks() : 0;
     if (padMoves) { padMoves = false; face.wake(now); }
     if (const int wish = pad.wish) { pad.wish = 0; if (wish == Pad::KEYBOARD) face.keysForMac(); else if (wish == Pad::AWAY) face.backFromMouse(now); else { face.choice.air = !face.choice.air; face.chosen(); } face.fresh = true; }
@@ -756,7 +781,7 @@ void loop() {
       if (again) { again = false; auto sign = BLE.getAdvertising(); if (sign.isAdvertising()) sign.stop(); static bool looked = macFrom; if (looked != (macFrom != 0)) { looked = macFrom != 0; signs(); } sign.setInterval(rare ? 1000 : callsFrom && now - callsFrom < 30000 ? 40 : 200, rare ? 1200 : callsFrom && now - callsFrom < 30000 ? 60 : 400); if (server.getConnectedCount() < (isMouse ? 2u : 1u)) BLE.startAdvertising(); } }
     if (phoneNew) { phoneNew = false; if (phoneIs != phoneSaid) { phoneIs = phoneSaid; kept.putString("phone", phoneIs); } if (macIs.length() && macIs == phoneIs) { macIs = macWas = ""; kept.remove("mac"); mac = 0xFFFF; macNew = false; macFrom = millis() | 1; again = true; } } // the phone was quicker than the computer: the search goes on
     { static int had = -1; static uint32_t counted = 0; if (now - counted > 2000) { counted = now; const int many = BLE.getSecurity().getBondedDevices().size(); if (many != had) { had = many; lineSays('B', many); } } } // how many it knows, for !air
-    if (macNew) { macNew = false; kept.putString("mac", macIs); if (macWas.length() && macWas != macIs && macWas != phoneIs) for (auto &one : BLE.getSecurity().getBondedDevices()) if (one.toString() == macWas) BLE.getSecurity().deleteBond(one); face.wake(now); hurry(face.mousing); }
+    if (macNew) { macNew = false; kept.putString("mac", macIs); if (macWas.length() && macWas != macIs && macWas != phoneIs) for (auto &one : BLE.getSecurity().getBondedDevices()) if (one.toString() == macWas) BLE.getSecurity().deleteBond(one); face.wake(now); }
     if (macFrom && now - macFrom > 180000) { macFrom = 0; again = true; }
     face.mac = macFrom ? 1 : !macIs.length() ? 0 : mac == 0xFFFF ? 2 : 3;
   }
@@ -764,10 +789,10 @@ void loop() {
   if (now - looked > 250) {
     looked = now;
     if (power.pressed()) face.sleepNow(now);
-    static int turn = 0;
-    if (const bool in = power.cable() && !unplugged; in == pulled) { pulled = !in; face.board.power = in; if (pulled) tellNow = true; } // the phone hears at once that it is needed now
+    static int turn = 0; power_ = power.cable();
+    if (const bool in = power_ && !unplugged; in == pulled) { pulled = !in; face.board.power = in; if (pulled) tellNow = true; } // the phone hears at once that it is needed now
     if (turn++ % 8 == 0) {
-      face.board.battery = power.percent(); face.board.charging = power.charging(); face.board.power = power.cable() && !unplugged; face.board.card = cardFree; face.board.unsent = unsent; volts = power.millivolts();
+      face.board.battery = power.percent(); face.board.charging = power.charging(); face.board.power = power_ && !unplugged; face.board.card = cardFree; face.board.unsent = unsent; volts = power.millivolts();
       if (face.moment && !cardWanted) { inMoment = face.moment = false; face.fresh = true; }
       if (face.recording && !cardWanted) { kept.putBool("day", false); face.recording = false; face.fresh = true; } // the card was full or pulled out
     }
@@ -830,6 +855,8 @@ void loop() {
   static uint32_t darkFrom = 0; if (!rests || face.brightness(now)) darkFrom = now;
   if (now - darkFrom > 20000 && !screen.deep) screen.deeper();
   soundRests = rests && now - darkFrom > 3000;
-  if (rests != slow) { slow = rests; slowly = rests; setCpuFrequencyMhz(rests ? 80 : 240); }
-  delay(rests ? 40 : 1);
+  const bool naps = rests && screen.deep && soundRests && sounds.rested && !writes && !face.recording && !macFrom && (!power_ || napUntil);
+  if (static bool napped = false; rests != slow || naps != napped) { slow = rests; slowly = rests; napped = naps; Nap::speed(rests ? 80 : 240, naps); }
+  if (napUntil && int32_t(now - napUntil) >= 0) { napUntil = 0; unplugged = false; Nap::speed(240, false); slow = false; cableAgain(); }
+  Nap::wait(naps ? 200 : rests ? 40 : 1);
 }
