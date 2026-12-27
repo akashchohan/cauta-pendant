@@ -89,7 +89,7 @@ def front(x, y, z):
         for w in (-7, 0, 7):
             a, e = m.turned(x, y, v + w); f = cut(f, np.maximum(hyp(e, z - 7.6) - .75, 23 - a))
     way, mid = eye(x, y, z); f = cut(f, way, both(14 - X, np.abs(y - EYE_Y) - EYE[0] / 2, between(z, mid, 13.9)), np.where(y > 0, click(r, x, z, .1), 9.),
-            both(11 - X, np.abs(y - EYE_Y) - 2.35, between(z, 11.12, 13.9)))                                       # for the bar of arm.py: one front for both backs
+            both(11 - X, np.abs(y - EYE_Y) - 2.35, between(z, 11.12, 13.9)))                                       # a little more room beside the chain
     return cut(f, both(d.logo(x, y), z + LIP - .6))
 def back(x, y, z):
     r, l, X = hyp(x, y), outline(x, y), np.abs(x); b = body(x, y, z, l); s2 = 2 ** .5

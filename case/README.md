@@ -2,14 +2,14 @@
 
 For the Waveshare ESP32-S3-Touch-AMOLED-1.75. Every shape is made by Python with numpy, with its checks for walls and collisions, so other sizes are a number away.
 
-Seven designs: **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is the pebble (13, 14, 15) and the river stone (17, 18), **version 3** is the stone that locks on its chain (19 to 22), **version 4** is the smallest one, without a cap (23, 24), **version 5** the slimmest, without loudspeaker and magnets (26), **version 6** has the battery below the screen (27), **version 7** is the drop (28), **version 8** the smooth drop for the neck or the arm (29, 30). What each taught: [How it came about](../docs/versions.md).
+Seven designs: **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is the pebble (13, 14, 15) and the river stone (17, 18), **version 3** is the stone that locks on its chain (19 to 22), **version 4** is the smallest one, without a cap (23, 24), **version 5** the slimmest, without loudspeaker and magnets (26), **version 6** has the battery below the screen (27), **version 7** is the drop (28), **version 8** the smooth drop (29), and the same for neck, desk and arm (31). What each taught: [How it came about](../docs/versions.md).
 
 ## Which one
 
 | You want | Print | Thick | Time, plastic |
 | --- | --- | --- | --- |
 | **The smooth drop** (`smooth.py`), 53 x 83 mm: the drop, stronger and smooth on both faces, keys that reach | `print/29-smooth-drop.3mf` | 20 mm | 4 h, 33 g with support |
-| **Its back for the upper arm** (`arm.py`), 67 mm wide, for straps of 10 mm; with the front of 29 | `print/30-arm-back.3mf` | 20 mm, its wings 26 | 2 h 56, 25 g |
+| **One case for neck, desk and arm** (`arm.py`): the smooth drop with hidden tunnels for straps of 10 mm and a place for a pulse sensor. Complete, instead of 29 | `print/31-neck-and-arm.3mf` | 24 mm | 4 h 55, 45 g with support |
 | The drop (`drop.py`), 53 x 83 mm. **Better print 29:** this one's hooks and key posts broke: round all over, USB port above, loudspeaker, an upright battery of 8 x 29 x 41 mm, no magnets | `print/28-drop.3mf` | 20 mm | 132 min, 23 g |
 | **Battery below the screen** (`chin.py`), 54 x 89 mm: with loudspeaker and the 1100 mAh battery, no magnets | `print/27-battery-below.3mf` | 20 mm | 163 min, 31 g |
 | **The slimmest** (`thin.py`), 54 x 61 mm: no loudspeaker, a thin battery, no magnets | `print/26-slimmest.3mf` | 19.5 mm | 99 min, 17 g |
@@ -73,17 +73,21 @@ It is printed in matte PLA with layers of 0.12. Leave the parts standing as they
 
 The program checked it. Nobody has printed it yet.
 
-## On the upper arm (`arm`)
+## Neck, desk and upper arm in one (`arm`)
 
-![On the arm, the lock, the slots for the straps](arm.png)
+![From the front, the side and behind; on the arm; the two pins; the sensor's place](arm.png)
 
-Another back for the front of 29; everything inside stays as it is. The holder is the back itself, so nothing can come off a holder. It has **two locks**: the tongue below, and above, where the chain went, a solid bar through front, back and front. It goes in from the side and clicks. The straps sit in two rows, 55 mm apart, so the pendant cannot nod.
+The smooth drop with a back that is 3.9 mm deeper, 24 mm in all. Two tunnels for straps run through it, 56 mm apart, so that it cannot nod. **From the front nothing of them is seen.** It is a complete case with a front of its own; the holder, the keys and everything inside are those of 29.
 
-**Straps:** four slots for strips of 10 mm. With strips of 150 mm: two in each row for an arm of up to about 25 cm around, three for up to about 36 cm. Out through a slot, folded back 30 mm, 40 mm over each other. The sliders join strips that do not stick to themselves.
+- **On the neck or the desk:** as before, the chain goes through and locks it.
+- **On the arm:** take the chain out and push the two pins into its holes until they click. A fingernail below the head pulls them out again. Their heads follow the round case and stand out 0.9 mm; a left one does not fit on the right. Two pairs are in the print.
+- **Straps:** strips of 10 mm, up to 2.5 mm thick, one through each tunnel. With 40 mm over each other, three strips of 150 mm make a loop of 33 cm, two 22 cm, four 44 cm. The sliders join strips that do not stick to each other.
 
-Worked out with the strength of matte PLA between its layers (25 MPa), without any reserve: 11 kg at each end of the bar, 15 kg for the tongue, 20 kg for each strap bar. A blow is more than a steady pull. **Try it over a bed first,** and look at the four strap bars for white lines now and then.
+Worked out with the strength of matte PLA between its layers (25 MPa), without any reserve: 7 kg at each side of the lock, 15 kg for the tongue. The straps pull on the back alone; the lock only carries the front with what is in it. An earlier version had wings beside the case and a bar for a lock; the 11 kg given for it were wrong, because the front above the bar would have broken at about 2 kg. Here the front reaches 2.3 mm further back at that place. **Try it over a bed first.**
 
-Above the loudspeaker 15 x 12 x 4 mm are kept free for a sensor. Its window to the skin comes when the sensor is chosen. The program checked it. Nobody has printed or worn it yet.
+**A pulse sensor** (MAX30102, 18 x 13 mm, up to 18.4 x 14.4) fits between the tunnels: from inside, its pins cut off flush, held with thin double-sided tape. It looks through the window and lies 0.5 mm below the skin side. Its wires leave between loudspeaker and battery. Without a sensor `arm_blank` closes the window. On its board a solder pad chooses 1V8 or 3V3 for the two data lines: this board needs **3V3**. Its address, 0x57, is free here. The pendant's program does not read it yet.
+
+The program checked the case. Nobody has printed or worn it yet.
 
 ## The drop (`drop`)
 

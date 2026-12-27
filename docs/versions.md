@@ -101,9 +101,9 @@ Better, and its owner's idea: the loudspeaker lies on the board between its sock
 
 53 x 83 x 20 mm, [29](../case/print/29-smooth-drop.3mf). Its author printed version 7: the two thin hooks and the posts of the keys broke, no key reached the board, the front was rough. Now one stiff tongue holds the back, the keys swing on ribs of the wall, the front curves back all round, and front and back are printed standing, so that no visible face touches the plate.
 
-![On the arm, the lock, the slots for the straps](../case/arm.png)
+![From the front, the side and behind; on the arm; the two pins; the sensor's place](../case/arm.png)
 
-[30](../case/print/30-arm-back.3mf) is a second back for the same front: four slots for straps, and a bar through front and back instead of the chain. Both are checked by the program, not printed yet.
+[31](../case/print/31-neck-and-arm.3mf) is the same for neck, desk and upper arm, 24 mm thick: straps run through two tunnels in the back, hidden from the front, with a place for a pulse sensor between them. Both are checked by the program, not printed yet.
 
 ## Version 7: the drop
 
