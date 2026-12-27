@@ -25,7 +25,7 @@ public:
   int mac = 0;
   std::function<void(const std::string &)> types = [](const std::string &) {};
   std::function<void()> callMac = [] {}, findMac = [] {}; // kept by the board. loud: 0 to 100; stay: seconds until the glass sleeps on the battery
-  Slumber slumber; bool records() const { return moment || (recording && !slumber.sleeps); } // the microphones are open for the card, and the red point says so
+  Slumber slumber; bool records() const { return moment || (recording && !slumber.sleeps); } // the microphones are open for the card, and the white point says so
   bool recording = false, moment = false; uint32_t recordedFrom = 0, momentFrom = 0; 
   std::function<void(const std::string &)> say = [](const std::string &) {}; // to Cauta
   std::function<bool(bool)> record = [](bool) { return false; };              // the whole day, on the card. Tells whether it runs now
@@ -353,7 +353,7 @@ private:
     if (talking && now - talkFrom > 60000) forgotten(now); // a finger that forgot itself
     else if (talking && keyAt && int32_t(now - std::max(talkFrom, voiceCame)) > 12000) forgotten(now); // the key is down and nobody speaks: it is stuck, or something leans on it
     const bool dark = asleep(now), pages = plain(now), moves = !dark && (busy() || finger.down || speed != 0 || spark.much > 0 || rolling);
-    if (dark && !board.power) { // black costs nothing on this glass. While it records, a red point says so
+    if (dark && !board.power) { // black costs nothing on this glass. While it records, a white point says so
       const bool points = records(), stays = wasDark && pointed == points; wasDark = true; pointed = points;
       if (stays || !points) return false;
       for (auto &one : sheets) one.stale = ALL_ROWS;
@@ -369,11 +369,11 @@ private:
     if (board.echo != echoed) { echoed = board.echo; renew(1 << SETTINGS); if (echoed) wake(now); }
     if (board.power != powered) { powered = board.power; openUntil = std::max(openUntil, now + OPEN); wake(now); } // taken off the cable, it stays awake for as long as its owner chose
     if (facts.card != known.card || facts.recorded != known.recorded || facts.unsent != known.unsent || facts.kept != known.kept) renew(1 << RECORD);
-    if ((facts.recorded < 0) != (known.recorded < 0) || (facts.kept < 0) != (known.kept < 0)) dirty = ALL_ROWS; // the red point
+    if ((facts.recorded < 0) != (known.recorded < 0) || (facts.kept < 0) != (known.kept < 0)) dirty = ALL_ROWS; // the white point
     known = facts;
     if (dark != wasDark) { wasDark = dark; again(); }
     const uint32_t passed = std::min<uint32_t>(now - drawnAt, 100);
-    if (!fresh && !dirty && !(mousing && pressed_ != looked) && now - drawnAt < uint32_t(moves ? faced && plush() ? 16 : 8 : board.power && !dark && int32_t(now - dimUntil) < 0 ? (board.busy ? 45 : lively ? 16 : 33) : 66)) return false;
+    if (!fresh && !dirty && !(mousing && pressed_ != looked) && now - drawnAt < uint32_t(moves ? faced && plush() ? 16 : 8 : board.power && !dark && int32_t(now - dimUntil) < 0 ? (board.busy ? 45 : lively ? 16 : 33) : lively && !dark ? 33 : 66)) return false;
     drawnAt = now;
     if (!finger.down && speed != 0) { scroll += speed * passed; speed *= expf(-float(passed) / 380); if (fabsf(speed) < .015f) speed = 0; scrolled(); }
     loud += (std::clamp(board.loud * 9, 0.f, 1.f) - loud) * (1 - expf(-float(passed) / 75));
@@ -488,6 +488,7 @@ private:
   }
 
 public:
+  bool calm() const { return live && (first == black() || eclipsed()); } // it is drawn anew each time and in one piece: a figure, the eclipse
   void paint(const Ring &ring, uint16_t *out, int y, int rows, int x0 = 0, int x1 = SIDE) const { // this part of the picture
     const uint16_t *one = first + y * SIDE;
     const int wide = x1 - x0;
@@ -505,7 +506,7 @@ public:
     if ((dots && y < 428 && y + rows > 396) || (records() && y < 50)) {
       Canvas over{out - y * wide - x0, y, y + rows}; over.left = x0; over.right = x1; over.wide = wide;
       if (dots) for (int n = 0; n < PAGES; n++) { const auto at = seat(n, 10.5f); over.disc(MIDDLE + at[0], 412 + at[1], n == page ? 3.2f : 2, n == page ? tone() : SOFT, n == page ? 1 : .6f); } // the same circle, small: a tap opens it
-      if (records() && !taped) over.disc(MIDDLE, 25, moment ? 8 : 6, moment ? AMBER : RED);
+      if (records() && !taped) over.disc(MIDDLE, 25, moment ? 8 : 6, moment ? AMBER : INK); // white and small: it is always there while something is recorded
     }
   }
 
@@ -582,7 +583,7 @@ private:
   bool hidden = false, askSent = false, wasDark = false;
   uint32_t keyAt = 0, pressedOnce = 0; // the key: down since then; pressed shortly then
   int echoed = 0; bool powered = true;
-  bool pointed = false; // the red point is on the sleeping screen
+  bool pointed = false; // the white point is on the sleeping screen
   uint32_t moodAt = 0, noteAt = 0, awakeUntil = 90000, dimUntil = 25000, drawnAt = 0, talkFrom = 0, clockAt = 0, turned = 0;
   int offset = 0;
   int64_t epoch = 0;
@@ -998,7 +999,7 @@ private:
     for (int by = -2; by <= 2; by++) { const float p = by + roll, far = fabsf(p); if (far > 1.6f || (!by && body)) continue; if (far > .5f && n == 0) continue; const int who = (choice.soul + by + SOULS) % SOULS;
       const float t = eased((far - .2f) / .8f), out = far > .5f ? (p < 0 ? -1 : 1) * (1 - n) * 90 : 0; if (who == ECLIPSE) { Eclipse::paint(c, by ? STILL : sun.pose(), MIDDLE + p * BESIDE + out, SUN_Y + (233 - SUN_Y) * t, SUN + (34 - SUN) * t); continue; }
       album.head(c, who, MIDDLE + Album::aside(who) * (1 - t) + p * BESIDE + out, Album::HEAD_Y + 37 * t, Album::FULL + (1 - Album::FULL) * t, 150 - 116 * t); } }
-  bool taped = false; // the red point stands beside how long it records, and not alone
+  bool taped = false; // the white point stands beside how long it records, and not alone
   std::string taping(uint32_t now) const { return recording && !moment && records() ? lasts((now - recordedFrom) / 60000) : ""; }
   static std::string lasts(int m) { char out[16]; if (m < 60) snprintf(out, sizeof out, "%d min", m); else snprintf(out, sizeof out, "%d h %02d", m / 60, m % 60); return out; }
   void standing(Canvas &c) const {
@@ -1007,7 +1008,7 @@ private:
     if (!stood.board.empty() && c.sees(BOARD - 46, BOARD + 46)) { // a small board that stands before its feet
       c.block(MIDDLE, BOARD, 306, 88, 28, mix(DISC, wool(), .5f)); c.block(MIDDLE, BOARD, 302, 84, 26, DISC); const size_t gap = stood.board.find('\n');
       if (gap == std::string::npos) c.centred(SMALL, BOARD + 8, stood.board, INK); else c.centred(SMALL, BOARD - 8, stood.board.substr(0, gap), INK), c.centred(SMALL, BOARD + 24, stood.board.substr(gap + 1), INK); }
-    if (!stood.tape.empty() && c.sees(10, 42)) { c.disc(MIDDLE - width_of(SMALL, stood.tape.c_str()) / 2 - 5, 25, 6, RED); c.centred(SMALL, 32, stood.tape, INK, .8f, MIDDLE + 9); }
+    if (!stood.tape.empty() && c.sees(10, 42)) { c.disc(MIDDLE - width_of(SMALL, stood.tape.c_str()) / 2 - 5, 25, 6, INK); c.centred(SMALL, 32, stood.tape, INK, .8f, MIDDLE + 9); }
     if (const float TOP = stood.tape.empty() ? Face::TOP : Face::TOP + 4; c.sees(TOP - 24, TOP + 8)) { const float by = stood.cell < 0 ? 0 : 22; c.centred(SMALL, TOP, stood.top, INK, stood.waves ? 1 : .8f, MIDDLE - by); if (by) battery(c, MIDDLE - by + width_of(SMALL, stood.top.c_str()) / 2 + 26, TOP - 8, stood.cell / 2, stood.cell & 1); }
     if (!stood.low.empty() && c.sees(BENEATH - 22, BENEATH + 8)) c.centred(SMALL, BENEATH, stood.low, stood.amber ? AMBER : SOFT);
     if (stood.waves && c.sees(SWING - 23, SWING + 23)) waves(c, wool(), moss(), moss()); }

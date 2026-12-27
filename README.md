@@ -140,7 +140,7 @@ The dock brings power only. Words still come by Bluetooth or cable.
 
 ## Recording and other people
 
-It never records by itself. Recording begins with a tap on its page, and a red point shows it for as long as it lasts, also when the screen is dark. On the battery it pauses while you sleep, and goes on when you get up; the point goes out for that time. The files stay on the card until your own program fetches them. Tell people when you record them: in many places the law asks for that, and everywhere it is fair.
+It never records by itself. Recording begins with a tap on its page, and a white point shows it for as long as it lasts, also when the screen is dark. On the battery it pauses while you sleep, and goes on when you get up; the point goes out for that time. The files stay on the card until your own program fetches them. Tell people when you record them: in many places the law asks for that, and everywhere it is fair.
 
 ## The case
 

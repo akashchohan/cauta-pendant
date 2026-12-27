@@ -6,7 +6,7 @@ Written on 27 December 2026, from tests of every page, from research, and from w
 
 | Found | So |
 | --- | --- |
-| In [ten days with an always-on memory helper](https://arxiv.org/abs/2611.41402), recall and reminders were used most and rated best (ten people of 60 to 86, so take it with care). They wished for a quiet physical control, a clear state, and less talk | One key, a red point while it records, and reminders you can finish or put off with a finger |
+| In [ten days with an always-on memory helper](https://arxiv.org/abs/2611.41402), recall and reminders were used most and rated best (ten people of 60 to 86, so take it with care). They wished for a quiet physical control, a clear state, and less talk | One key, a white point while it records, and reminders you can finish or put off with a finger |
 | The same study: promises that were picked out of talks by themselves were right only about half the time | Nothing from a recorded day becomes a reminder without a yes |
 | Help that [chooses its moment](https://arxiv.org/html/2507.21378v1), or is [silent most of the time](https://arxiv.org/pdf/2505.04066), disturbs less | A reminder rings once, again after one minute and after five, and then waits on the glass |
 | People [put off messages](https://www.interruptions.net/literature/Weber-MobileHCI18.pdf) when they can choose until when | "In 10 min" |

@@ -578,7 +578,7 @@ inline size_t choose(const std::vector<Piece> &whole, const std::vector<Piece> &
   if (across.all()) { for (auto &p : whole) if (rows_of(p) & changed) { out.push_back(p); std::fill(there + p.y, there + p.y + p.rows, true); } }
   else {
     const int most = SIDE * SLICE / (across.x1 - across.x0) & ~1;
-    for (int a = 0; a < SLICES; a++) if (changed >> a & 1) { int b = a; while (b + 1 < SLICES && changed >> (b + 1) & 1) b++; const int end = std::min((b + 1) * SLICE, SIDE); for (int y = a * SLICE; y < end; y += most) out.push_back({int16_t(y), int16_t(std::min(most, end - y)), across.x0, across.x1}); a = b; }
+    for (int a = 0; a < SLICES; a++) if (changed >> a & 1) { int b = a; while (b + 1 < SLICES && changed >> (b + 1) & 1) b++; const int end = std::min((b + 1) * SLICE, SIDE); for (int y = a * SLICE, to; y < end; y = to) { to = std::min(most < 8 ? y + most : (y + most) & ~3, end); out.push_back({int16_t(y), int16_t(to - y), across.x0, across.x1}); } a = b; } // cut where the eclipse has its corners
   }
   const size_t first = out.size();
   if (ring) for (auto &p : edge) if (std::find(there + p.y, there + p.y + p.rows, false) != there + p.y + p.rows) out.push_back(p);

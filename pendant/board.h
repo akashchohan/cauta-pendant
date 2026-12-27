@@ -77,7 +77,8 @@ class Screen {
   void inStep(Race safe) { // begins when writing and reading cannot cross, see race()
     const uint32_t from = micros();
     if (from - beatAt > 100000) return; // no beat: do not wait for it
-    if (const float room = safe.to - safe.from; room > .12f) safe.from += .04f, safe.to -= .04f; else safe.from += room / 2 - .02f, safe.to = safe.from + .04f;
+    if (const float room = safe.to - safe.from; room > .12f) { const float apart = std::clamp(room * .2f, .04f, .1f); safe.from += apart; safe.to -= apart; } // never quite as fast as last time
+     else safe.from += room / 2 - .02f, safe.to = safe.from + .04f;
     for (float at; !safe.holds(at = place());) {
       const float rest = fmodf(safe.from - at + 2, 1) * ROUND;
       if (rest > 1500) delay(1); else delayMicroseconds(std::max(1, int(rest)));
@@ -90,6 +91,19 @@ class Screen {
     what(one ? one->points : nullptr);
     if (one) xQueueSend(free_, &one, 0);
   }
+  // Pictures that take longer to draw than the glass takes to read are finished in the big memory first (calm()). Then they go out in one piece,
+  // in step with the glass, while the next one is being drawn. So nothing is seen half done
+  static constexpr int ROOM = SIDE * 320; // points: what a figure or the eclipse needs, also while they roll
+  struct Load { std::vector<Piece> all; uint16_t *points = nullptr; bool over = false; } loads[2]; int turn_ = 0; TaskHandle_t feeder = nullptr; SemaphoreHandle_t fed = nullptr; Load *volatile next_ = nullptr; float each_ = .1f;
+  static void feeding(void *me) { Screen &s = *(Screen *)me; for (;;) { ulTaskNotifyTake(pdTRUE, portMAX_DELAY); s.feed(*s.next_); xSemaphoreGive(s.fed); } }
+  void feed(const Load &l) {
+    const float many = points(l.all); inStep(race(l.all, many * each_ / ROUND)); const uint32_t from = micros(); const float at = place(); const uint16_t *points = l.points;
+    for (const Piece &p : l.all) { Buffer *one; xQueueReceive(free_, &one, portMAX_DELAY); const int n = p.rows * (p.x1 - p.x0); memcpy(one->points, points, n * 2); points += n; send(*one, p); }
+    const float took = micros() - from; crossed = !race(l.all, took / ROUND).holds(at); spent = took; each_ += (std::clamp(took / many, .05f, .3f) - each_) * .5f; }
+  Buffer *ours[2] = {}; // two of the four, to draw in while the other two carry the last picture. Whoever sends would take all of them
+public:
+  void settle() { if (feeder) { xSemaphoreTake(fed, portMAX_DELAY); xSemaphoreGive(fed); for (auto &one : ours) if (one) xQueueSend(free_, &one, 0), one = nullptr; } } // the last picture is out
+private:
   static void helping(void *me) {
     Screen &s = *(Screen *)me;
     for (;;) { ulTaskNotifyTake(pdTRUE, portMAX_DELAY); s.does(*s.work, s.lends); xTaskNotifyGive(s.asks); }
@@ -115,6 +129,7 @@ public:
     if (spi_bus_add_device(SPI2_HOST, &how, &line) != ESP_OK) return false;
     asks = xTaskGetCurrentTaskHandle();
     if (xTaskCreatePinnedToCore(helping, "painting", 8192, this, 4, &helper, 0) != pdPASS) return false;
+    if (loads[0].points = (uint16_t *)heap_caps_malloc(ROOM * 2, MALLOC_CAP_SPIRAM), loads[1].points = (uint16_t *)heap_caps_malloc(ROOM * 2, MALLOC_CAP_SPIRAM); loads[0].points && loads[1].points && (fed = xSemaphoreCreateBinary())) { xSemaphoreGive(fed); if (xTaskCreatePinnedToCore(feeding, "feeding", 2560, this, 5, &feeder, 0) != pdPASS) feeder = nullptr; } // without it they go out as they are drawn
     order(0x11); delay(120);
     order(0xFE, {0x00}); order(0xC4, {0x80}); order(0x3A, {0x55}); order(0x35, {0x00}); order(0x53, {0x20}); order(0x63, {0xFF});
     order(0x51, {0x00}); order(0x58, {0x00}); order(0x20); order(0x36, {0x00}); order(0x29); delay(10);
@@ -127,13 +142,25 @@ public:
     work = &what; lends = lend; xTaskNotifyGive(helper); does(what, lend); ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
   }
   void show(Paint paint, Rows changed = ALL_ROWS, bool ring = true, bool over = false, Across across = {}, bool side = false) { // paint(out, piece) makes a piece, on either core. over: upside down. side: a quarter turned, see turned()
-    if (!helper) return;
+    if (!helper) return; settle();
     if (changed == ALL_ROWS && !side) return part(paint, whole, true, over);
     const size_t first = side ? tiles(edge, changed, ring && changed != ALL_ROWS, over, some, across, MOST) : choose(whole, edge, changed, ring, some, across); rest.assign(some.begin() + first, some.end()); some.resize(first);
     if (first) part(paint, some, true, over, side);
     if (rest.size()) part(paint, rest, false, over, side); // the ring alone moves too little to be seen torn, so it waits for nobody and nobody for it
     else if (!first) crossed = false;
   }
+  void calm(Paint paint, Rows changed, bool over, Across across, bool side) { // as show(), for a picture without the ring
+    if (!helper) return; if (!feeder) return show(paint, changed, false, over, across, side);
+    Load &l = loads[turn_]; turn_ ^= 1; const bool back = over && !side; // the other one may still be on its way, this one is not
+    if (side) tiles(edge, changed, false, over, some, across, MOST); else choose(whole, edge, changed, false, some, across); if (some.empty()) return;
+    starts.resize(some.size()); int sum = 0; for (size_t n = 0; n < some.size(); n++) { const size_t is = back ? some.size() - 1 - n : n; starts[is] = sum; sum += some[is].rows * (some[is].x1 - some[is].x0); } if (sum > ROOM) return show(paint, changed, false, over, across, side);
+    if (!ours[0]) { xSemaphoreTake(fed, portMAX_DELAY); xSemaphoreGive(fed); for (auto &one : ours) xQueueReceive(free_, &one, portMAX_DELAY); }
+    std::atomic<size_t> next{0}; const uint32_t began = micros();
+    share([&](uint16_t *) { uint16_t *mine = ours[xPortGetCoreID()]->points; for (size_t n; (n = next++) < some.size();) { const Piece &p = some[n]; uint16_t *to = l.points + starts[n]; const int many = p.rows * (p.x1 - p.x0);
+      if (side) paint(mine, turned(p, over)), turn(mine, to, p, over); else { paint(mine, p); if (back) std::reverse(mine, mine + many); memcpy(to, mine, many * 2); } } }, false);
+    draws = micros() - began; l.all.assign(some.begin(), some.end()); if (back) { std::reverse(l.all.begin(), l.all.end()); for (auto &p : l.all) p = {int16_t(SIDE - p.y - p.rows), p.rows, int16_t(SIDE - p.x1), int16_t(SIDE - p.x0)}; }
+    xSemaphoreTake(fed, portMAX_DELAY); next_ = &l; xTaskNotifyGive(feeder); }
+  std::vector<int> starts;
   void part(Paint paint, const std::vector<Piece> &all, bool timed, bool over, bool side = false) {
     const bool back = over && !side; const float many = points(all); float &each = eachs[many > 25000]; if (timed) inStep(race(all, many * each / ROUND, back));
     const uint32_t from = micros(); const float at = place();
@@ -151,6 +178,8 @@ public:
   }
   unsigned spare() const { return uxTaskGetStackHighWaterMark(helper); } // of the helper's stack, in bytes
   bool sun = false; int refused = 0, why = 0; // orders that did not go out
+  unsigned spareFeeding() const { return feeder ? uxTaskGetStackHighWaterMark(feeder) : 0; }
+  uint32_t draws = 0;       // how long both cores drew the last calm picture
   uint32_t waited = 0;      // for the glass, last time
   uint32_t spent = 0;       // for the part that must not be seen half done
   bool crossed = false;     // the last picture was seen half done
@@ -160,6 +189,7 @@ public:
     return n;
   }
   void sleeps(bool yes) { // to try beats()
+    settle();
     Buffer *all[BUFFERS];
     for (auto &one : all) xQueueReceive(free_, &one, portMAX_DELAY);
     order(yes ? 0x10 : 0x11); delay(120);
@@ -167,13 +197,13 @@ public:
   }
   bool deep = false; // its driver sleeps too, not only the glass
   void deeper() { // after a while in the dark. It keeps its settings; the picture is sent anew after that
-    if (deep || lit || !line) return;
+    if (deep || lit || !line) return; settle();
     Buffer *all[BUFFERS]; for (auto &one : all) xQueueReceive(free_, &one, portMAX_DELAY);
     order(0x10); deep = true; sleptAt = millis(); for (auto &one : all) xQueueSend(free_, &one, 0); }
   uint32_t sleptAt = 0;
   void counts(bool yes) { if (yes) gpio_intr_enable(gpio_num_t(SCREEN_BEAT)); else gpio_intr_disable(gpio_num_t(SCREEN_BEAT)); } // its 60 beats a second: each one wakes the processor, and only a picture that moves needs them
   void light(int much, bool vivid = false) { // 0 to 255. Vivid: the chip's bright mode, more current, and its strong colours
-    if ((much == shines && vivid == sun) || !line) return;
+    if ((much == shines && vivid == sun) || !line) return; settle();
     Buffer *all[BUFFERS];
     for (auto &one : all) xQueueReceive(free_, &one, portMAX_DELAY); // everything is out
     shines = much;

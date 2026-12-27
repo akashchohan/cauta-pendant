@@ -4,7 +4,7 @@
 //   outside:   pendant --Bluetooth LE--> an app on a phone. Both speak the same lines: docs/protocol.md
 //
 // The microphones are open only while a finger is on the screen or the BOOT key is down, or while it records the day. That
-// begins only with the button on its page, and a red point shows it as long as it lasts, also when the screen is asleep.
+// begins only with the button on its page, and a white point shows it as long as it lasts, also when the screen is asleep.
 // Only a phone that was paired with the six digits on its screen can talk to it.
 #include <BLE.h>
 #include <Preferences.h>
@@ -28,7 +28,8 @@ static const BLEUUID STATE("c4a7b002-6561-7220-8000-436175746121");   // to the 
 static const BLEUUID ORDERS("c4a7b003-6561-7220-8000-436175746121");  // from the phone: lines of text, in any pieces
 static const BLEUUID VOICE("c4a7b004-6561-7220-8000-436175746121");   // from the phone: packets of 20 ms
 
-Screen screen; Glass glass; Motion motion; Battery power; Sound sounds; Face face; Ring ring; Shaker shaker; Preferences kept;
+Screen screen; Glass glass; Motion motion; Battery power; Sound sounds; Face face; Shaker shaker; Preferences kept;
+Ring &ring = *new (ps_malloc(sizeof(Ring))) Ring; // 37 KB: only the old face still has it around it, and the quick memory is needed for the card, the radio and the eclipse
 Fingers fingers;
 struct Felt { uint32_t at; int8_t said; uint8_t is; int16_t x, y; uint8_t raw[7]; };
 constexpr int FELTS = 400; Felt *felts = nullptr; int feltAt = 0; // !touches: what the touch chip said lately
@@ -687,7 +688,7 @@ void own(const std::string &order) { // from try_board.py: to try the board
     const unsigned long lay = time([] { ring.lay(.1, .3f, .7f, 0); }), whole = time([&] { all([&](int y, int rows) { face.paint(ring, strip, y, rows); }); }), threads = time([&] { all([&](int y, int rows) { ring.add(strip, y, rows); }); }),
       together = time([] { screen.show([](uint16_t *out, const Piece &p) { face.paint(ring, out, p.y, p.rows, p.x0, p.x1); }); }), send = time([] { screen.show([](uint16_t *, const Piece &) {}); }),
       edge = time([] { screen.show([](uint16_t *out, const Piece &p) { face.paint(ring, out, p.y, p.rows, p.x0, p.x1); }, 0); }), edges = time([] { screen.show([](uint16_t *, const Piece &) {}, 0); });
-    snprintf(words_, sizeof words_, "speed stack=%u least memory=%u\n", screen.spare(), unsigned(ESP.getMinFreeHeap())); write((const uint8_t *)words_, strlen(words_));
+    snprintf(words_, sizeof words_, "speed stack=%u,%u least memory=%u\n", screen.spare(), screen.spareFeeding(), unsigned(ESP.getMinFreeHeap())); write((const uint8_t *)words_, strlen(words_));
     ring.none(); const unsigned long sheet = time([&] { all([&](int y, int rows) { face.paint(ring, strip, y, rows); }); });
     char words[160]; snprintf(words, sizeof words, "speed whole=%lu sheet=%lu ring=%lu send=%lu together=%lu edge=%lu edges=%lu lay=%lu cpu=%lu\n", whole, sheet, threads, send, together, edge, edges, lay, (unsigned long)getCpuFrequencyMhz()); write((const uint8_t *)words, strlen(words)); free(strip);
     for (const char *name : {"home", "timer", "moods", "today", "light", "music", "record", "claude", "settings", "breathe", "apps"}) { face.show(name); const unsigned long page = time([] { face.draw(ring, millis()); }); snprintf(words, sizeof words, "speed %s=%lu lit=%d\n", name, page, face.lit()); write((const uint8_t *)words, strlen(words)); }
@@ -860,9 +861,11 @@ void loop() {
   static uint32_t before = 0; const uint32_t began = micros();
   if (face.draw(ring, now)) {
     const uint32_t from = micros();
-    screen.show([](uint16_t *out, const Piece &p) { face.paint(ring, out, p.y, p.rows, p.x0, p.x1); }, face.changed, face.ringMoved, face.flips(), face.across, face.side());
+    auto paint = [](uint16_t *out, const Piece &p) { face.paint(ring, out, p.y, p.rows, p.x0, p.x1); };
+    if (face.changed && !face.ringMoved && face.calm()) screen.calm(paint, face.changed, face.flips(), face.across, face.side());
+    else screen.show(paint, face.changed, face.ringMoved, face.flips(), face.across, face.side());
     spent = micros() - from; drew = max<uint32_t>(drew, millis() - now); frames++;
-    if (watched) { char words[150]; snprintf(words, sizeof words, "picture rows=%d ring=%d compose=%lu show=%lu since=%lu waited=%lu torn=%d part=%lu\n", __builtin_popcountll(face.changed), face.ringMoved, (unsigned long)(from - began), (unsigned long)spent, (unsigned long)(began - before), (unsigned long)(face.changed ? screen.waited : 0), face.changed && screen.crossed, (unsigned long)(face.changed ? screen.spent : 0)); write((const uint8_t *)words, strlen(words)); }
+    if (watched) { char words[260]; snprintf(words, sizeof words, "picture rows=%d ring=%d compose=%lu show=%lu since=%lu waited=%lu torn=%d part=%lu draws=%lu\n", __builtin_popcountll(face.changed), face.ringMoved, (unsigned long)(from - began), (unsigned long)spent, (unsigned long)(began - before), (unsigned long)(face.changed ? screen.waited : 0), face.changed && screen.crossed, (unsigned long)(face.changed ? screen.spent : 0), (unsigned long)screen.draws); write((const uint8_t *)words, strlen(words)); }
     before = began;
   }
   if (screen.deep && face.brightness(now)) face.anew(), face.fresh = true;
@@ -885,7 +888,7 @@ void loop() {
       state.notify(phone, (const uint8_t *)words, strlen(words)); }
   }
   const bool rests = face.asleep(now) && !face.board.power && !open_ && !inMoment; // it can record like this too
-  static uint32_t darkFrom = 0; static uint32_t restsFrom = 0; if (!rests) restsFrom = now; if (!rests || face.brightness(now)) darkFrom = now; // while it records, the red point stays on the glass
+  static uint32_t darkFrom = 0; static uint32_t restsFrom = 0; if (!rests) restsFrom = now; if (!rests || face.brightness(now)) darkFrom = now; // while it records, the white point stays on the glass
   if (now - darkFrom > 20000 && !screen.deep) screen.deeper();
   soundRests = rests && now - restsFrom > 3000;
   const bool naps = rests && soundRests && (face.records() ? writes : screen.deep && sounds.rested && !writes) && !macFrom && (!power_ || napUntil);

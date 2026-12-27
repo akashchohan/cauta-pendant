@@ -81,6 +81,14 @@ int main(int, char **argv) {
       if (!down && !roll(12)) { static const int B[][2] = {{145,340},{321,340},{233,212},{233,270},{233,328},{233,233},{60,233},{410,233},{233,412},{233,342}}; const auto &b = B[roll(10)]; for (int k = roll(3) ? 1 : 2; k; k--) { f.touch(b[0], b[1], true, now += 90); f.touch(b[0], b[1], false, now += 60); } }
       if (f.draw(mine, now)) { const int before = wrong; sent(mine, f, !begun); begun = true; if (wrong != before) { bad++; if (first < 0) { first = i; printf("step %d: %d points, %s\n", i, wrong - before, f.over_().c_str()); } } } }
     printf("by chance %s: %d steps, %ld wishes, %ld too long, %d pictures wrong\n", part.c_str() + 6, MOST, said, longest, bad); for (auto need : {"later", "done", "seen", "light", "text"}) if (!kinds[need]) { printf("it never came to: %s\n", need); bad++; } return bad || longest; }
+  if (part.empty() || part == "sways") { // in a hand that moves, while it wakes, listens, thinks and speaks, and while the next one rolls in: only what changed is sent, and nothing old stays on the glass
+    static Ring mine; mine.begin(malloc); int bad = 0, drew = 0; memset(glass, 0, sizeof glass); bool begun = false;
+    for (int who : {ECLIPSE, 1, 2}) { Face f = face({}); f.choice.soul = who; f.show("home"); float x = 0;
+      for (int i = 0; i < 700; i++) { now += 12 + i % 23; f.board.loud = .05f + .05f * sinf(i * .21f); if (i % 3 == 0) f.tilt(-.9f + .1f * sinf(i * .05f), .5f * sinf(i * .11f), .4f * cosf(i * .07f), now);
+        if (i % 130 == 60) f.take(i < 130 ? "mood listening" : i < 260 ? "mood thinking" : i < 390 ? "mood speaking" : "mood rest", now);
+        if (i > 420) { const int at = (i - 420) % 56; if (i == 421 || i == 424) f.touch(233, 233, true, now); else if (i == 423 || i == 426) f.touch(233, 233, false, now); else if (i > 440) { if (at < 14) x = 330 - at * 14, f.touch(x, 233, true, now); else if (at == 14) f.touch(x, 233, false, now); } }
+        if (f.draw(mine, now)) { drew++; const int before = wrong; sent(mine, f, !begun); begun = true; if (wrong != before && !bad++) printf("%s, step %d: %d points wrong\n", ALL_SOULS[who].key, i, wrong - before); } } }
+    printf("in a moving hand: %d pictures, %d wrong\n", drew, bad); if (part == "sways") return bad > 0; }
   if (wants("screens")) {
     { // writing never crosses the line that the glass reads: whatever part goes out, whenever it may begin
       const std::vector<Piece> whole = pieces(false, SIDE * SLICE), edge = pieces(true, SIDE * SLICE); std::vector<Piece> some; int seen = 0, none = 0;

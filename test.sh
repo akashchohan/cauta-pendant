@@ -7,12 +7,12 @@ look() { # four parts side by side; a picture that was only changed must be the 
   local all=() bad=0 p; rm -f build/screens/*.sums
   mkdir -p build/old; rm -f build/old/*.sums # once with the figure, if its pictures are there (python3 figure/pack.py), and once without: then the old face is on the glass
   [ -f build/figures.all ] && export FIGURE=build/figures.all || echo "without the figure: its pictures are not there"
-  for p in monkey42 monkey43; do PART=$p build/look build/screens > build/look-$p.txt 2>&1 & all+=($!); done
+  for p in monkey42 monkey43 sways; do PART=$p build/look build/screens > build/look-$p.txt 2>&1 & all+=($!); done
   for p in screens asis anew; do PART=$p build/look build/screens > build/look-$p.txt 2>&1 & all+=($!); FIGURE= PART=$p build/look build/old > build/old-$p.txt 2>&1 & all+=($!); done
   for p in "${all[@]}"; do wait $p || bad=1; done
   for p in screens old; do cmp build/$p/asis.sums build/$p/anew.sums || { echo "pictures that were only changed differ from those drawn anew ($p, 8 bytes each)"; bad=1; }; done
   PART=bench build/look build/screens > build/look-bench.txt 2>&1 || bad=1 # alone, so that its times mean something
-  tail -qn 1 build/look-screens.txt build/old-screens.txt build/look-asis.txt build/old-asis.txt build/look-monkey42.txt build/look-monkey43.txt build/look-bench.txt; return $bad
+  tail -qn 1 build/look-screens.txt build/old-screens.txt build/look-asis.txt build/old-asis.txt build/look-monkey42.txt build/look-monkey43.txt build/look-sways.txt build/look-bench.txt; return $bad
 }
 mouse() { $C -o build/mouse pendant/test/mouse.cpp && build/mouse pendant/test/touches.txt; }
 sound() { # packed and unpacked again it must sound the same; the day's recorder opens for a humming voice, not for a hiss

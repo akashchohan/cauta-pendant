@@ -1,5 +1,5 @@
 // While its owner sleeps, the recorded day pauses: nobody spoke and nothing moved it for half an hour, on the battery. Then the microphones
-// are closed and the red point is gone. A finger, the key, the cable, walking about with it or wearing it upright goes on with the day; turning
+// are closed and the white point is gone. A finger, the key, the cable, walking about with it or wearing it upright goes on with the day; turning
 // over in bed does not. Nothing here begins a recording that its owner did not begin. test/slumber.cpp tries whole nights.
 #pragma once
 #include <cstdint>
