@@ -86,8 +86,8 @@ public:
     else if (name == "text") { const bool low = scroll >= mostText() - 30 || !texts.came; if (texts.chat(words)) { if (low && page == TEXTS && !finger.down) scroll = mostText(), speed = 0; renew(1 << TEXTS); } return; }
     else if (name == "unread") { const int n = atoi(words.c_str()); if (n != unread) { unread = n; mark(sheets[4], iconRows(TEXTS)); renew(1 << HOME); } return; }
     else if (name == "quick") { texts.quick = words.empty() ? std::vector<std::string>{} : Texts::cut(words, '\n'); if (quicks) renew(1 << TEXTS); return; }
-    else if (name == "finds") { halt(); const bool fresh_ = maps.found(words); if (fresh_) finds(now); renew(1 << MAPS); if (page == MAPS) wake(now); return; }
-    else if (name == "pic") { halt(); if (maps.piece(words) >= 0) renew(1 << MAPS); return; }
+    else if (name == "finds") { halt(); const bool fresh_ = maps.found(words); if (fresh_) maps.cameAt = now | 1, finds(now); renew(1 << MAPS); if (page == MAPS) wake(now); return; }
+    else if (name == "pic") { if (unpacking_ && Maps::slotOf(unpacking_) == Maps::slotIn(number(words, 1, ' '))) halt(); /* only what is read right now may not be written */ if (const int n = maps.piece(words); n >= 0) maps.took[n] = std::max(0, int(now - maps.cameAt)), renew(1 << MAPS); return; }
     else if (name == "elsewhere") { const bool is = words == "1"; if (is != elsewhere) elsewhere = is, elsewhereAt = now; return; } // its voice comes out of the earphones that are joined to the iPhone
     else if (name == "arrived") { if (const std::string n = part(words, 2); n.empty() || n != toldNews) toldNews = n, wrote("whatsapp", part(words, 0), part(words, 1), "", now); return; } // id, name, number: both lines may tell it
     else return; // a fact this version does not show
@@ -284,7 +284,7 @@ public:
   // ---- All pages at once: icons of glass around Cauta's eyes. A tap opens one; a finger that glides round the circle reads their names
   int seconds(uint32_t now) const { return left(now); } bool ringing() const { return rang; } const std::string &note_() const { return note; } const std::string &day_() const { return today; } // for tests
   size_t heardSoFar() const { return heard.size(); } // for tests: how many letters, not which
-  auto peek() const { struct { const Maps &maps; bool pictured; int wanted, done, going, sheet; const Texts &texts; const Mail &mail; const Call &call; float scroll; const std::string &typed; int unread; } is{maps, pictured(), maps.id(maps.wants()), unpacked_, unpacking_, sheets[0].key, texts, mail, call, scroll, typed, unread}; return is; }
+  auto peek() const { struct { const Maps &maps; bool pictured; int wanted, done, going, sheet; const Texts &texts; const Mail &mail; const Call &call; float scroll; const std::string &typed; int unread; } is{maps, pictured(), maps.wants() < 0 ? 0 : maps.id(maps.wants()), unpacked_, unpacking_, sheets[0].key, texts, mail, call, scroll, typed, unread}; return is; }
   int where() const { return page; } int points() const { return picked; } bool touched() const { return finger.down; }
   bool deaf = false; // the finger comes from a test, not from a hand: it never opens the microphone
   int lit() const { if (first == black()) return SIDE; int n = 0; for (int i = 0; first && i < SIDE * SIDE; i++) n += first[i] != 0; return n; } // for !speed: a page that is empty is quick, too
@@ -345,7 +345,7 @@ private:
   bool compose(Ring &ring, uint32_t now) {
     arrives(now); moments(now); tellsWhere(now);
     if (calls_in() || mail.at) callsOut(now);
-    if (finger.down && (onIt(finger.x0, finger.y0) || (inChat(now) && finger.y0 < 436)) && !finger.woke && !finger.moved && !finger.strayed && !talking && int32_t(now - finger.since) > HOLD && ask.empty() && note.empty() && !board.code) begin(now);
+    if (finger.down && (onIt(finger.x0, finger.y0) || (inChat(now) && finger.y0 < 436) || (shown_() && plain(now))) && !finger.woke && !finger.moved && !finger.strayed && !talking && int32_t(now - finger.since) > HOLD && ask.empty() && note.empty() && !board.code) begin(now);
     if (finger.keys && !talking) held(now);
     ticks(now); if (rang) rings(now); spoken(now);
     if (lightCame && !(finger.down && (finger.onArc || finger.picks)) && !(turned && now - turned <= 2500)) { lightCame = false; shine(lightNews, lampsNews); } // what the lamps say, once the finger has done
@@ -449,7 +449,8 @@ private:
       return true;
     }
     if (pages) {
-      if (page == TEXTS) settleTexts(now);
+      if (laidOut) laidOut = false, strip.clear(), mark(sheets[MAPS % 3], ALL_ROWS);
+      if (page == TEXTS || listing()) settleTexts(now);
       if (page == MAPS) unpacksOne(now);
       const bool pulls = (finger.down && (finger.onArc || finger.bar || finger.winds)) || (slides(now) && ((finger.down && finger.moved) || speed != 0)); still = pulls;
       first = sub ? subSheet(sub) : pageSheet(page, now, SLICES, pulls ? LIVE : NOW);
@@ -463,6 +464,10 @@ private:
       return true;
     }
     const bool hears = talking || mood == "listening";
+    { const bool is = laid(now); const std::string says = !is ? "" : hears ? heard : mood == "thinking" ? (doing.empty() ? "One moment" : doing) : board_(now); const int bars = is && hears ? 1 + int(loud * 6) : 0;
+      if (is != laidOut || says != strip) mark(sheets[MAPS % 3], rows_between(STRIP - 70, SIDE - 1)); else if (bars != stripBars) mark(sheets[MAPS % 3], rows_between(STRIP + 10, STRIP + 50));
+      laidOut = is; strip = says; stripBars = bars; stripHears = hears;
+      if (is) { unpacksOne(now); first = pageSheet(MAPS, now); glide_(1.1f, .25f, .6f, 0, soul().below, soul().second); return true; } }
     if (!board.code && ask.empty() && note.empty() && !calls_in() && !mail.at && (linked(now) || memo) && (hears || mood == "thinking" || voiced())) { // it listens, thinks and speaks with its face
       offers = voiced(); head(now, hears ? (heard.empty() ? "Listening" : heard) : mood == "thinking" ? doing : offers ? board_(now) : "", hears || (offers && !plush() && mood == "speaking")); offers = false;
       if (hears) glide_(1.1f, .25f + loud * .9f, .8f + loud * .3f, 0, soul().below, soul().second); else if (voiced()) glide_(.6f, .2f + loud * .7f, .8f, 0, soul().below, soul().second); else glide_(2.1f, .55f, 1, 1, soul().below, soul().second);
@@ -518,7 +523,7 @@ public:
   void setClock(int64_t utc, int away, uint32_t now) { if (!epoch) { epoch = utc; offset = away; clockAt = now; fresh = true; } } // from the board's own clock
   int away() const { return offset; }
   bool showsOldAnswer() const { return hidden; }
-  void wake(uint32_t now) { if (asleep(now)) { if (awakeUntil && ago(awakeUntil, now) > 4 * 3600000) longAt = now | 1; callAt = 0; if (!mousing && !typing && !timer.runs && !recording && !moment && !(page == MAPS && maps.view == Maps::WAY)) page = HOME, sub = 0, apps = false; again(); if (quiet()) greetAt = now | 1; } awakeUntil = now + (board.power ? 900000 : choice.stay * 1000); dimUntil = now + (board.power ? 600000 : std::max(choice.stay - 6, 8) * 1000); }
+  void wake(uint32_t now) { if (asleep(now)) { if (awakeUntil && ago(awakeUntil, now) > 4 * 3600000) longAt = now | 1; callAt = 0; if (!mousing && !typing && !timer.runs && !recording && !moment && !(page == MAPS && (maps.view == Maps::WAY || (maps.view != Maps::AROUND && awakeUntil && ago(awakeUntil, now) < 600000)))) page = HOME, sub = 0, apps = false; again(); if (quiet()) greetAt = now | 1; } awakeUntil = now + (board.power ? 900000 : choice.stay * 1000); dimUntil = now + (board.power ? 600000 : std::max(choice.stay - 6, 8) * 1000); }
   bool remake = false, fresh = true; // everything is drawn anew
   void again() { sheets[3].stale = dirty = ALL_ROWS; } // everything is sent anew, but the pages that are ready are kept
 
@@ -537,7 +542,7 @@ private:
   // finger, so paint() draws the rows that changed straight for the screen; the big memory is too slow for that
   enum Way { NOW, LIVE };
   template <class Draw> const uint16_t *sheet(int which, int key, Draw draw, int most = SLICES, Way way = NOW) {
-    Sheet &s = sheets[which]; if (!which && key != PHOTO) halt(); // a picture may be on its way into this one
+    Sheet &s = sheets[which]; if (!which && key != PHOTO && unpacking_ && Maps::slotOf(unpacking_) <= Maps::MAP) halt(); // a picture may be on its way into this one
     if (s.key != key) { s.key = key; s.stale = ALL_ROWS; s.whole = false; }
     if (s.whole && way == LIVE) { live = draw; liveRows = s.stale; }
     if (!s.stale || (s.whole && way != NOW)) return s.canvas.points;
@@ -570,7 +575,7 @@ private:
     if (pages >> page & 1) dirty = ALL_ROWS;
   }
   void mark(Sheet &one, Rows rows) { one.stale |= rows; dirty |= rows; }
-  void scrolled() { page == TEXTS && !apps && plain(0) ? mark(sheets[TEXTS % 3], rows_between(TEXT_A, bottomText())) : mark(sheets[3], rows_between(84, 381)); }
+  void scrolled() { if (listing() && plain(0)) { maps.slid = scroll; return mark(sheets[MAPS % 3], rows_between(Maps::TOP, SIDE - 1)); } page == TEXTS && !apps && plain(0) ? mark(sheets[TEXTS % 3], rows_between(TEXT_A, bottomText())) : mark(sheets[3], rows_between(84, 381)); }
 
   enum { HOME, MACMOUSE, CLAUDE, TODAY, MUSIC, LIGHT, TIMER, MAPS, RECORD, SETTINGS, MOODS, TEXTS, PAGES }; // what is used most lies nearest: the last one stands beside the first
   static constexpr float SPARK = 50; struct { float x = 0, y = 0, much = 0, drawn = 0; } spark;
@@ -601,7 +606,7 @@ private:
     while (which-- > 0) { at = words.find(gap, at); if (at == std::string::npos) return ""; at++; }
     return words.substr(at, words.find(gap, at) - at);
   }
-  static int number(const std::string &words, int which) { return atoi(part(words, which).c_str()); }
+  static int number(const std::string &words, int which, char gap = '\t') { return atoi(part(words, which, gap).c_str()); }
 
   void begin(uint32_t now) {
     if (deaf) return;
@@ -613,7 +618,8 @@ private:
       leave(); hush(); buzz(TALK); choosing = false; tapAt = 0; talking = memo = moment = true; talkFrom = momentFrom = now; heard = "I'll keep it for later"; note.clear(); hidden = aside = false; mood = "listening"; moodAt = now; again(); return; }
     if (mousing && !linked(now)) { note = "Speaking needs Cauta: the cable, or your iPhone"; noteAt = now; keyAt = 0; again(); return; }
     if ((typing || mousing) && plain(now)) { hush(); talking = dictates = true; buzz(TALK); talkFrom = now; press = -1; mark(sheets[3], ALL_ROWS); say("talk type"); return; }
-    typing = false; leave(); hush(); buzz(TALK); choosing = false; tapAt = 0; talking = true; talkFrom = now; heard.clear(); note.clear(); hidden = aside = false; mood = "listening"; moodAt = now; again(); say("talk 1"); }
+    typing = false; leave(); hush(); buzz(TALK); choosing = false; tapAt = 0; talking = true; talkFrom = now; heard.clear(); note.clear(); doing.clear(); hidden = aside = false; mood = "listening"; moodAt = now; lays = shown_(); again();
+    say(!lays ? "talk 1" : maps.view == Maps::LIST ? "talk 1 list" : maps.view == Maps::CARDS ? "talk 1 card " + std::to_string(maps.at + 1) : maps.view == Maps::WAY ? "talk 1 way" : "talk 1 map"); }
   // The microphones close, and stay closed until finger or key have been lifted. Before, a stuck key opened them again at once
   void forgotten(uint32_t now) {
     const bool key_ = keyAt; end(now); keyAt = 0; finger.strayed = true;
@@ -623,6 +629,9 @@ private:
     if (memo) { memo = talking = false; moment = keep(false); mood = "rest"; moodAt = now; hidden = true; heard.clear(); buzz(FINE); tells("Kept for later", now); again(); return; }
     if (dictates) { talking = dictates = false; mark(sheets[3], ALL_ROWS); say("talk 0"); return; }
     talking = false; mood = "thinking"; moodAt = now; doing.clear(); again(); say("talk 0"); }
+  bool shown_() const { return page == MAPS && !apps && !typing && !mousing; } // what was found is on the glass
+  bool lays = false; // asked from there: it listens and answers at the lower edge, and what was found stays in view
+  bool laid(uint32_t now) const { return lays && shown_() && linked(now) && !board.code && ask.empty() && note.empty() && !calls_in() && !mail.at && !rang && (talking || mood == "listening" || mood == "thinking" || voiced()); }
   bool aside = false; // its owner left this talk for something else: it does not come back over that
   void dismiss() { hidden = aside = true; scroll = speed = 0; if (mood == "speaking" || mood == "answering") { hush(); say("stop"); } again(); }
 
@@ -1064,57 +1073,106 @@ public:
   std::function<void()> unpacks; // the board calls unpack() on its other core then. Without it, it is done at once
   std::function<bool(const uint8_t *, size_t, const Put &)> jpeg = [](const uint8_t *, size_t, const Put &) { return false; }; std::function<void *(size_t)> gives;
   void unpack() { // may run beside everything else: it touches only the first sheet, and says when it has finished
-    if (!unpacking_) return; const int slot = (unpacking_ - 1) % 8; uint16_t *to = sheets[0].canvas.points;
-    const bool good = jpeg(maps.data(slot), maps.slots[slot].size, [this, to](int x, int y, int w, int h, const uint8_t *in) {
+    if (!unpacking_) return; const int slot = Maps::slotOf(unpacking_), side = slot > Maps::MAP ? Maps::TILE : SIDE; uint16_t *to = side == SIDE ? sheets[0].canvas.points : maps.tile(slot - Maps::SMALL_);
+    const bool good = jpeg(maps.data(slot), maps.slots[slot].size, [this, to, side](int x, int y, int w, int h, const uint8_t *in) {
       if (stop_) return false; if (x < 0 || y < 0 || x + w > 480 || y + h > 480) return false;
       static constexpr uint8_t GRAIN[4][4] = {{0, 4, 1, 5}, {6, 2, 7, 3}, {1, 5, 0, 4}, {7, 3, 6, 2}}; // so that a sky has no steps
-      for (int b = y; b < std::min(y + h, SIDE); b++) for (int a = x; a < std::min(x + w, SIDE); a++) { const uint8_t *p = in + ((b - y) * w + a - x) * 3; const int g = GRAIN[b & 3][a & 3];
-        to[b * SIDE + a] = __builtin_bswap16(uint16_t(std::min(p[0] + g, 255) >> 3 << 11 | std::min(p[1] + g / 2, 255) >> 2 << 5 | std::min(p[2] + g, 255) >> 3)); }
+      for (int b = y; b < std::min(y + h, side); b++) for (int a = x; a < std::min(x + w, side); a++) { const uint8_t *p = in + ((b - y) * w + a - x) * 3; const int g = side == SIDE ? GRAIN[b & 3][a & 3] : 0;
+        to[b * side + a] = __builtin_bswap16(uint16_t(std::min(p[0] + g, 255) >> 3 << 11 | std::min(p[1] + g / 2, 255) >> 2 << 5 | std::min(p[2] + g, 255) >> 3)); }
       return true; });
-    if (!stop_) unpacked_ = good ? int(unpacking_) : -int(unpacking_); unpacking_ = 0; }
+    if (!stop_) { if (side == SIDE) unpacked_ = good ? int(unpacking_) : -int(unpacking_); else tiled_ = good ? slot : -slot; } unpacking_ = 0; }
 private:
-  static constexpr int PHOTO = -20; struct Flag : std::atomic<int> { Flag() : std::atomic<int>(0) {} Flag(const Flag &o) : std::atomic<int>(o.load()) {} using std::atomic<int>::operator=; } unpacking_, unpacked_, stop_; int seenPicture = 0; // which picture is on its way, and which one is in the sheet (below 0: it is broken)
+  static constexpr int PHOTO = -20; struct Flag : std::atomic<int> { Flag() : std::atomic<int>(0) {} Flag(const Flag &o) : std::atomic<int>(o.load()) {} using std::atomic<int>::operator=; } unpacking_, unpacked_, stop_, tiled_; int seenPicture = 0; // which picture is on its way, and which one is in the sheet (below 0: it is broken)
   void halt() { if (!unpacking_) return; stop_ = 1; while (unpacking_) std::this_thread::yield(); stop_ = 0; }
-  bool pictured() const { const int id = maps.id(maps.wants()); return id && sheets[0].key == PHOTO && unpacked_ == id && !unpacking_ && !(maps.wants() == Maps::MAP && maps.around != (maps.view == Maps::AROUND)); }
+  bool pictured() const { if (maps.wants() < 0) return false; const int id = maps.id(maps.wants()); return id && sheets[0].key == PHOTO && unpacked_ == id && !unpacking_ && !(maps.wants() == Maps::MAP && maps.around != (maps.view == Maps::AROUND)); }
   void unpacksOne(uint32_t now) {
     if (maps.view == Maps::AROUND && !maps.around && !maps.asked && maps.problem.empty()) asks("map", now);
     if (maps.asked && ago(maps.asked, now) > 25000) maps.asked = 0, maps.problem = "No answer came", renew(1 << MAPS);
+    if (!unpacking_) if (const int is = tiled_) { tiled_ = 0; const int n = std::abs(is) - Maps::SMALL_; maps.tiles[n] = is > 0 ? Maps::HERE : Maps::NEVER; maps.slots[std::abs(is)] = {}; renew(1 << MAPS); }
     const int id = maps.id(maps.wants()); if (!unpacking_ && id && (sheets[0].key != PHOTO || std::abs(int(unpacked_)) != id)) { sheets[0].key = PHOTO; sheets[0].whole = false; sheets[0].stale = ALL_ROWS; sheets[0].black = 0; unpacked_ = 0; unpacking_ = id; if (unpacks) unpacks(); else unpack(); }
+    if (!unpacking_ && !tiled_) for (int n = 0; n < Maps::MOST; n++) if (const auto &one = maps.slots[Maps::SMALL_ + n]; one.here() && maps.tiles[n] == Maps::WAITS) { unpacking_ = (one.of * 8 + n) * 16 + Maps::SMALL_ + n + 1; if (unpacks) unpacks(); else unpack(); break; }
     if (const int is = pictured() ? int(unpacked_) : 0; is != seenPicture) seenPicture = is, renew(1 << MAPS); }
   void room_() { if (!maps.store && gives) maps.store = (uint8_t *)gives(Maps::room()); }
-  void asks(const char *what, uint32_t now) { if (!linked(now)) { maps.problem = maps.view == Maps::AROUND ? "That needs Cauta:\nthe cable, or your iPhone" : "Cauta is away"; renew(1 << MAPS); return; } room_(); maps.problem.clear(); maps.asked = now | 1; say(std::string("find ") + what); renew(1 << MAPS); }
+  void asks(const char *what, uint32_t now) { if (!linked(now)) { maps.problem = "Cauta is not connected"; renew(1 << MAPS); return; } room_(); maps.problem.clear(); maps.asked = now | 1; say(std::string("find ") + what); renew(1 << MAPS); }
   void finds(uint32_t now) { // it is shown at once, over what was there. The voice goes on behind it
     room_(); if (typing || mousing || talking) return; if (page != MAPS || apps) buzz(FINE);
     if (finger.down) { if (finger.picks) unpick(); if (finger.winds || finger.twisted) wound(now); finger.picks = finger.onArc = finger.winds = finger.twisted = false; finger.bar = 0; finger.woke = true; } // what the finger was doing was meant for the page before
-    page = MAPS; sub = 0; apps = choosing = faces = company = false; tapAt = 0; wake(now); if (speaks() && !quiet() && mood != "listening") hidden = aside = true; again(); }
-  void backMaps() {
+    page = MAPS; sub = 0; apps = choosing = faces = company = false; tapAt = 0; scroll = maps.slid; speed = 0; wake(now); if (speaks() && !quiet() && mood != "listening") hidden = aside = true; again(); }
+  void toCard(int one) { maps.view = Maps::CARDS; maps.at = one; say("find see " + std::to_string(one) + (maps.has(one) ? "" : " 1")); buzz(TICK); renew(1 << MAPS); again(); } // 1: its photo is not here (any more)
+  void toList() { maps.view = Maps::LIST; scroll = maps.slid; speed = 0; maps.problem.clear(); buzz(TICK); renew(1 << MAPS); again(); }
+  void backMaps() { // way, card, list, map: one step at a time. To the side, from one card to the next
     const float x = finger.x - finger.x0; const int many = int(maps.cards.size());
-    if (maps.view == Maps::CARDS && fabsf(x) > fabsf(finger.y - finger.y0)) { const int to = maps.at + (x < 0 ? 1 : -1); if (to >= many) { buzz(TICK); return; } if (to >= 0) { maps.at = to; say("find see " + std::to_string(to)); buzz(TICK); renew(1 << MAPS); return again(); } }
-    if (maps.view == Maps::WAY && many) maps.view = Maps::CARDS; else if (maps.view == Maps::CARDS && maps.kind != "places" && maps.kind != "way") return goHome(); else maps.view = Maps::AROUND, maps.problem.clear();
-    buzz(TICK); renew(1 << MAPS); again(); }
-  static constexpr float KEY_X[4] = {MIDDLE - 111, MIDDLE - 37, MIDDLE + 37, MIDDLE + 111}, KEY_Y = 346, GO_Y = 408; // food, coffee, further, nearer; the way
+    if (maps.view == Maps::CARDS && fabsf(x) > fabsf(finger.y - finger.y0)) { const int to = maps.at + (x < 0 ? 1 : -1); if (to >= many) { buzz(TICK); return; } if (to >= 0) return toCard(to); }
+    if (maps.view == Maps::WAY && many) return toCard(maps.at);
+    if (maps.view == Maps::CARDS && many > 1) return toList();
+    if (maps.view != Maps::WAY && maps.kind != "places" && maps.kind != "way") return goHome();
+    maps.view = Maps::AROUND; maps.problem.clear(); buzz(TICK); renew(1 << MAPS); again(); }
+  static constexpr float KEY_X[4] = {MIDDLE - 111, MIDDLE - 37, MIDDLE + 37, MIDDLE + 111}, KEY_Y = 346, GO_Y = 404; // food, coffee, further, nearer; the way
   void tapMaps(float x, float y, uint32_t now) {
     if (maps.view == Maps::WAY) return asks("again", now);
+    if (maps.view == Maps::LIST) { const int n = int(floorf((y - Maps::TOP + maps.slid) / Maps::ROW)); if (y > Maps::TOP && n >= 0 && n < int(maps.cards.size())) toCard(n); return; }
+    if (maps.view == Maps::CARDS && maps.cards.empty()) return;
+    if (maps.view == Maps::CARDS && y > GO_Y - 34 && (fabsf(x - MIDDLE) > 66 || (maps.cards.size() < 2 && maps.cards[0].far.empty()))) { if (x > MIDDLE - 66) hintAt = now | 1, renew(1 << MAPS); else if (maps.cards.size() > 1) toList(); return; }
     if (maps.view == Maps::CARDS) { if (y > GO_Y - 34 && fabsf(x - MIDDLE) < 84 && !maps.cards.empty() && !maps.cards[maps.at].far.empty()) asks(("way " + std::to_string(maps.at)).c_str(), now); return; }
     if (fabsf(y - KEY_Y) < 40) { static constexpr const char *DOES[4] = {"near food", "near coffee", "map out", "map in"}; for (int n = 0; n < 4; n++) if (fabsf(x - KEY_X[n]) < 37) return asks(DOES[n], now); }
     else if (y > 90 && y < 300) asks("map", now); }
   static void pin(Canvas &c, float x, float y, float k, float w, Colour colour) { c.arc(x, y - 4 * k, 12 * k, w, -122, 122, colour); for (int side : {-1, 1}) c.line(x + side * 10.2f * k, y + 2.4f * k, x, y + 17 * k, w, colour); }
   static void star(Canvas &c, float x, float y, float r_, Colour one) { c.shape(x - r_, y - r_, x + r_, y + r_, one, 1, [=](float a, float b) { float t = atan2f(a - x, y - b); const float fifth = 2 * float(M_PI) / 5; t = fabsf(t - fifth * roundf(t / fifth)); const float d = far_off(a - x, b - y); return (d * cosf(t) - r_ * .8f) * .55f + d * sinf(t) * .84f - r_ * .10f; }); }
+  static void fork(Canvas &c, float x, float y, float k, Colour colour) { for (int one : {-1, 0, 1}) c.line(x + (one * 4 - 8) * k, y - 13 * k, x + (one * 4 - 8) * k, y - 5 * k, 1.5f * k, colour); c.arc(x - 8 * k, y - 5 * k, 4 * k, 1.5f * k, 90, 270, colour); c.line(x - 8 * k, y - k, x - 8 * k, y + 13 * k, 1.7f * k, colour); c.arc(x + 9 * k, y - 3 * k, 10 * k, 1.5f * k, 270, 360, colour); c.line(x + 9 * k, y - 13 * k, x + 9 * k, y + 13 * k, 1.7f * k, colour); c.line(x - k, y - 2 * k, x + 9 * k, y - 2 * k, 1.5f * k, colour); }
+  static void cup(Canvas &c, float x, float y, float k, Colour colour) { c.line(x - 11 * k, y - 4 * k, x + 7 * k, y - 4 * k, 1.6f * k, colour); c.arc(x - 2 * k, y - 4 * k, 9 * k, 1.6f * k, 90, 270, colour); c.arc(x + 9 * k, y - k, 4.5f * k, 1.5f * k, 0, 180, colour); c.line(x - 11 * k, y + 11 * k, x + 7 * k, y + 11 * k, 1.6f * k, colour); for (int one : {-1, 1}) c.line(x + (one * 3.5f - 2) * k, y - 13 * k, x + (one * 3.5f - 2) * k, y - 9 * k, 1.5f * k, colour); }
+  static void microphone(Canvas &c, float x, float y, Colour colour) { c.block(x, y - 5, 12, 22, 6, colour); c.arc(x, y - 4, 11, 1.5f, 95, 265, colour); c.line(x, y + 8, x, y + 13, 1.5f, colour); }
+  void sign(Canvas &c, const Maps::Card &one, float x, float y, float k, Colour colour) const { // what it is, where there is no photo
+    if (one.sign == "food") fork(c, x, y, k, colour); else if (one.sign == "cup") cup(c, x, y, k, colour);
+    else if (maps.kind == "song") { c.ring(x - 8 * k, y + 9 * k, 4 * k, k, colour); c.ring(x + 10 * k, y + 6 * k, 4 * k, k, colour); c.line(x - 4 * k, y + 9 * k, x - 4 * k, y - 12 * k, k, colour); c.line(x + 14 * k, y + 6 * k, x + 14 * k, y - 15 * k, k, colour); c.line(x - 4 * k, y - 12 * k, x + 14 * k, y - 15 * k, k, colour); }
+    else if (maps.kind == "places") pin(c, x, y - k, .95f * k, 1.3f * k, colour); else { c.arc(x, y, 12 * k, 1.6f * k, 25, 335, colour); c.disc(x, y, 3 * k, colour); } }
+  static Colour far1(uint16_t raw) { const uint16_t v = __builtin_bswap16(raw); return Colour(v >> 11 << 19 | (v >> 5 & 63) << 10 | (v & 31) << 3); }
+  void tiled(Canvas &c, int card, float x, float y, float veil) const { // the small photo with round corners. veil: how much darker
+    const int side = Maps::TILE, x0 = int(x) - side / 2, y0 = int(y) - side / 2; const uint16_t *in = maps.tile(card);
+    for (int b = std::max(y0, c.from); b < std::min(y0 + side, c.to); b++) { const uint32_t much = c.dim(b);
+      for (int a = std::max(x0, c.left); a < std::min(x0 + side, c.right); a++) { const float edge = .5f - Canvas::box(a + .5f, b + .5f, x0 + side / 2.f, y0 + side / 2.f, side, side, 15); if (edge <= 0) continue;
+        uint16_t &p = c.points[b * c.wide + a]; const uint16_t raw = in[(b - y0) * side + a - x0]; if (edge >= 1 && much >= 256 && veil <= 0) p = raw; else Ink(veil > 0 ? mix(far1(raw), 0, veil) : far1(raw)).on(p, uint32_t(std::min(edge, 1.f) * much)); } } }
+  void blown(Canvas &c, int card) const { // the same as large as a photo, until the photo itself is here: soft, and in its colours
+    const int side = Maps::TILE; const uint16_t *in = maps.tile(card); const float k = float(side - 1) / SIDE, down = (side - 1 - 289 * k) / 2;
+    for (int y = c.from; y < std::min(c.to, 290); y++) { const float v = down + y * k; const int b = int(v), g = int((v - b) * 256); const float much = y < 200 ? 1 : powf((290 - y) / 90.f, 1.4f);
+      for (int x = c.left; x < c.right; x++) { const float u = x * k; const int a = int(u), f = int((u - a) * 256); const Colour one = mix(mix(far1(in[b * side + a]), far1(in[b * side + a + 1]), f / 256.f), mix(far1(in[(b + 1) * side + a]), far1(in[(b + 1) * side + a + 1]), f / 256.f), g / 256.f); c.points[y * c.wide + x] = packed(mix(0, one, much * .8f)); } } }
+  std::string strip; int stripBars = 0; bool laidOut = false, stripHears = false; static constexpr float STRIP = 360; // what is heard, thought or said, below what was found
+  void strips(Canvas &c) const {
+    for (int y = std::max(c.from, int(STRIP) - 47); y < c.to; y++) { const float dark = std::min(1.f, (y - STRIP + 47) / 6); uint16_t *row = c.points + y * c.wide; for (int x = c.left; x < c.right; x++) if (row[x]) row[x] = packed(mix(far1(row[x]), 0, dark)); }
+    if (stripHears) for (int n = -2; n <= 2; n++) { const float tall = 7 + std::max(0, stripBars - 1) * (5 - std::abs(n) * 1.3f); c.block(MIDDLE + n * 11, STRIP + 30, 5, std::min(tall, 36.f), 2.5f, soul().below); }
+    if (strip.empty()) return c.centred(SMALL, STRIP + 2, stripHears ? "Listening" : "", INK);
+    auto all = lines_of(SMALL, strip, 330); if (stripHears && !all.empty()) c.centredBrief(SMALL, STRIP + 2, all.back(), 330, INK);
+    else for (size_t n = 0; n < std::min<size_t>(all.size(), 3); n++) c.centredBrief(SMALL, STRIP + 6 + n * 28, all[n], n < 2 ? 330 : 250, INK); }
+  void rated(Canvas &c, float x, float y, const Maps::Card &one) const { star(c, x + 8, y - 8, 9, AMBER); c.words(SMALL, x + 22, y, one.rating, INK, .95f); }
+  void listed(Canvas &c) const { // everything that was found, one below the other. A tap opens one, a finger that rests asks about them
+    if (c.sees(40, 80)) c.centredBrief(SMALL, 66, maps.problem.empty() ? maps.name.empty() ? "Found" : maps.name : maps.problem, 296, maps.problem.empty() ? SOFT : AMBER);
+    const float most = std::max(0.f, maps.cards.size() * Maps::ROW + Maps::REST - (SIDE - Maps::TOP));
+    within(c, Maps::TOP, SIDE, most, [&] { const int many = int(maps.cards.size());
+      for (int n = 0; n < many; n++) { const auto &one = maps.cards[n]; const float y = Maps::TOP + (n + .5f) * Maps::ROW - maps.slid; if (!c.sees(y - 40, y + 40)) continue; const float dy = std::max(fabsf(y - 14 - MIDDLE), fabsf(y + 22 - MIDDLE)), end = std::min(420.f, MIDDLE + sqrtf(std::max(0.f, 222 * 222 - dy * dy)) - 6), x = 80, w = std::max(190.f, end - 124);
+        if (maps.tiles[n] == Maps::HERE) { tiled(c, n, x, y, one.example.empty() ? 0 : .5f); if (!one.example.empty()) sign(c, one, x, y, 1.05f, INK); }
+        else { c.block(x, y, 60, 60, 15, DISC); sign(c, one, x, y, 1.05f, mix(tone(), 0, maps.tiles[n] == Maps::WAITS ? .5f : .2f)); }
+        c.brief(SMALL, 124, y - 5, one.title, w, INK); std::string rest = one.hours == "closed now" ? one.far + ", closed" : one.far; if (!one.about.empty()) rest += (rest.empty() ? "" : ", ") + one.about; float from = 124;
+        if (!one.rating.empty()) { rated(c, 124, y + 22, one); from += 30 + width_of(SMALL, one.rating.c_str()) + 4; }
+        c.brief(SMALL, from, y + 22, rest, w - (from - 124), one.hours == "closed now" ? AMBER : SOFT, .9f); }
+      const float y = Maps::TOP + many * Maps::ROW + 30 - maps.slid; if (c.sees(y - 24, y + 8)) c.centred(SMALL, y, "Hold to ask more", SOFT, .75f); }, maps.slid, 56); }
   void findings(Canvas &c, uint32_t now) const {
+    if (maps.view == Maps::LIST && !maps.cards.empty()) return listed(c);
     if (pictured()) for (int y = c.from; y < std::min(c.to, maps.view == Maps::CARDS ? 290 : SIDE); y++) memcpy(c.points + y * c.wide + c.left, sheets[0].canvas.points + y * SIDE + c.left, (c.right - c.left) * 2);
     if (maps.view == Maps::CARDS && !maps.cards.empty()) {
-      const auto &one = maps.cards[maps.at]; const bool place = !one.far.empty(), none = maps.slots[maps.at].none || unpacked_ < 0; const float up = none && !pictured() ? -62 : 0;
-      if (none && !pictured() && c.sees(60, 210)) { const Colour k = mix(tone(), 0, .25f); if (maps.kind == "song") { c.ring(MIDDLE - 26, 176, 13, 3, k); c.ring(MIDDLE + 30, 166, 13, 3, k); c.line(MIDDLE - 13, 176, MIDDLE - 13, 104, 3, k); c.line(MIDDLE + 43, 166, MIDDLE + 43, 94, 3, k); c.line(MIDDLE - 13, 104, MIDDLE + 43, 94, 3, k); } else { pin(c, MIDDLE, 136, 3.1f, 3, k); c.ring(MIDDLE, 124, 12, 3, k); } }
+      const auto &one = maps.cards[maps.at]; const int many = int(maps.cards.size()); const bool place = !one.far.empty(), soft = !pictured() && maps.tiles[maps.at] == Maps::HERE, bare = !pictured() && !soft; const float up = bare && maps.none[maps.at] ? -62 : 0;
+      if (soft) blown(c, maps.at); else if (bare && c.sees(50, 230)) sign(c, one, MIDDLE, 136, 3, mix(tone(), 0, .25f));
+      if (!one.example.empty() && !bare && c.sees(30, 66)) { c.block(MIDDLE, 48, width_of(SMALL, "Example photo") + 28, 32, 16, 0x101211, .72f); c.centred(SMALL, 56, "Example photo", INK, .9f); }
       c.centredBrief(TEXT, 306 + up, one.title, 350, INK);
-      if (!place) { centredLines(c, SMALL, one.about, 352 + up, 330, 2, SOFT, 29); if (!one.source.empty() && maps.kind == "thing") c.centredBrief(SMALL, 414 + up, one.source, 200, SOFT, .6f); }
+      if (!place) { centredLines(c, SMALL, one.about, 346 + up, 330, 2, SOFT, 28); if (!one.source.empty() && maps.kind == "thing") c.centredBrief(SMALL, many > 1 ? GO_Y + 8 : 446, one.source, 130, SOFT, .6f); }
       else {
-        std::string rest = one.rating.empty() ? one.about : one.many.empty() ? one.source : "(" + one.many + ") " + one.source; const float y = 342 + up;
+        std::string rest = one.rating.empty() ? one.about : one.many.empty() ? one.source : "(" + one.many + ") " + one.source; const float y = 340 + up;
         if (one.rating.empty()) c.centredBrief(SMALL, y, rest.empty() ? one.far : rest + ", " + one.far, 320, SOFT);
         else { rest = shortened(SMALL, rest, 230); const float a = width_of(SMALL, one.rating.c_str()), wide = 24 + a + 10 + width_of(SMALL, rest.c_str()), x = MIDDLE - wide / 2; if (c.sees(y - 26, y + 10)) { star(c, x + 8, y - 8, 10, AMBER); c.words(SMALL, x + 24, y, one.rating, INK); c.words(SMALL, x + 24 + a + 10, y, rest, SOFT); } }
-        if (const std::string more = one.rating.empty() ? one.hours : one.far + (one.hours.empty() ? one.about.empty() ? "" : ", " + one.about : ", " + one.hours); !more.empty()) c.centredBrief(SMALL, 370 + up, more, 290, one.hours == "closed now" ? AMBER : SOFT);
-        c.glass(MIDDLE, GO_Y, 132, 48, 24, tone(), 1.6f); c.centred(SMALL, GO_Y + 8, maps.asked ? "Looking" : "Way", tone()); }
+        if (const std::string more = one.rating.empty() ? one.hours : one.far + (one.hours.empty() ? one.about.empty() ? "" : ", " + one.about : ", " + one.hours); !more.empty()) c.centredBrief(SMALL, 366 + up, more, 290, one.hours == "closed now" ? AMBER : SOFT);
+        c.glass(MIDDLE, GO_Y, 120, 46, 23, tone(), 1.6f); c.centred(SMALL, GO_Y + 8, maps.asked ? "Looking" : "Way", tone()); }
+      if (c.sees(GO_Y - 26, GO_Y + 26)) for (int side : {-1, 1}) { if (side < 0 && many < 2) continue; const float x = MIDDLE + (place || many > 1 ? side * 96 : 0), y = GO_Y; c.glass(x, y, 46, 46, 23, GLASS, 1.2f); if (side > 0) microphone(c, x, y, INK); else for (int k : {-1, 0, 1}) { c.disc(x - 9, y + k * 7, 1.7f, INK); c.line(x - 4, y + k * 7, x + 10, y + k * 7, 1.4f, INK); } }
+      if (hintAt) { c.block(MIDDLE, 350, 230, 44, 22, DISC); c.centred(SMALL, 358, "Hold, and speak", tone()); }
       if (!maps.problem.empty()) c.centredBrief(SMALL, 80, maps.problem, 300, AMBER);
-      if (const int many = int(maps.cards.size()); many > 1) for (int n = 0; n < many; n++) c.disc(MIDDLE + (n - (many - 1) / 2.f) * 13, 446, n == maps.at ? 3.4f : 2.2f, n == maps.at ? tone() : SOFT, n == maps.at ? 1 : .6f);
+      if (many > 1) for (int n = 0; n < many; n++) c.disc(MIDDLE + (n - (many - 1) / 2.f) * 12, 446, n == maps.at ? 3.4f : 2.2f, n == maps.at ? tone() : SOFT, n == maps.at ? 1 : .6f);
       return; }
     if (maps.view == Maps::WAY) {
       centredLines(c, SMALL, maps.above, 74, 270, 2, INK, 28); c.centred(TEXT, 402, maps.below, INK); c.centredBrief(SMALL, 430, maps.asked ? "Looking" : !maps.problem.empty() ? maps.problem : "Tap: from here", 236, maps.problem.empty() ? SOFT : AMBER, .8f); return; }
@@ -1122,8 +1180,7 @@ private:
     if (!maps.problem.empty()) { if (here) c.block(MIDDLE, 226, 340, 110, 30, 0x101211, .88f); centredLines(c, SMALL, maps.problem, 226, 310, 3, INK, 30); }
     else if (maps.asked || !here) { if (here) c.centred(SMALL, 296, "Looking", tone()); else c.centred(SMALL, 226, maps.around || maps.asked ? "Looking around you" : "Maps", SOFT); }
     for (int n = 0; n < 4; n++) { const float x = KEY_X[n], y = KEY_Y; if (!c.sees(y - 34, y + 34)) break; c.glass(x, y, 62, 62, 31, tone(), 1.4f);
-      if (n == 0) { for (int k : {-1, 0, 1}) c.line(x - 8 + k * 4, y - 13, x - 8 + k * 4, y - 5, 1.5f, INK); c.arc(x - 8, y - 5, 4, 1.5f, 90, 270, INK); c.line(x - 8, y - 1, x - 8, y + 13, 1.7f, INK); c.arc(x + 9, y - 3, 10, 1.5f, 270, 360, INK); c.line(x + 9, y - 13, x + 9, y + 13, 1.7f, INK); c.line(x - 1, y - 2, x + 9, y - 2, 1.5f, INK); }
-      else if (n == 1) { c.line(x - 11, y - 4, x + 7, y - 4, 1.6f, INK); c.arc(x - 2, y - 4, 9, 1.6f, 90, 270, INK); c.arc(x + 9, y - 1, 4.5f, 1.5f, 0, 180, INK); c.line(x - 11, y + 11, x + 7, y + 11, 1.6f, INK); for (int k : {-1, 1}) c.line(x - 2 + k * 3.5f, y - 13, x - 2 + k * 3.5f, y - 9, 1.5f, INK); }
+      if (n == 0) fork(c, x, y, 1, INK); else if (n == 1) cup(c, x, y, 1, INK);
       else { c.line(x - 9, y, x + 9, y, 2, INK); if (n == 3) c.line(x, y - 9, x, y + 9, 2, INK); } } }
 
   // ---- The screens ----
@@ -1239,11 +1296,12 @@ public:
   Texts texts; int unread = 0; bool quicks = false; std::string wanted; // quicks: the answers that are ready. wanted: whose chat opens when the list is here
   static constexpr float TEXT_A = 92, TEXT_B = 338, QUICK = 58;
   float bottomText() const { return texts.open.empty() || quicks ? 392 : TEXT_B; }
-  float mostText() const { return std::max(0.f, (texts.open.empty() ? texts.people.size() * Texts::ROW + 14 : quicks ? texts.quick.size() * QUICK + 10 : texts.tall) - (bottomText() - TEXT_A)); }
-  bool slides(uint32_t now) const { return page == TEXTS && !apps && !typing && !mousing && plain(now) && mostText() > 0; }
+  bool listing() const { return shown_() && maps.view == Maps::LIST; }
+  float mostText() const { if (listing()) return std::max(0.f, maps.cards.size() * Maps::ROW + Maps::REST - (SIDE - Maps::TOP)); return std::max(0.f, (texts.open.empty() ? texts.people.size() * Texts::ROW + 14 : quicks ? texts.quick.size() * QUICK + 10 : texts.tall) - (bottomText() - TEXT_A)); }
+  bool slides(uint32_t now) const { return (page == TEXTS || listing()) && !apps && !typing && !mousing && plain(now) && mostText() > 0; }
   bool inChat(uint32_t now) const { return page == TEXTS && !apps && !typing && !mousing && !texts.open.empty() && plain(now); }
-  void settleTexts(uint32_t now) { if (hintAt && ago(hintAt, now) > 2200) hintAt = 0, renew(1 << TEXTS); if (linked(now) != wasThere) wasThere = !wasThere, renew(1 << TEXTS); if (finger.down) return; const float most = mostText(); if (scroll < 0 || scroll > most) { const float to = scroll < 0 ? 0 : most, off = scroll - to; scroll = fabsf(off) > .5f ? to + off * .7f : to; speed = 0; scrolled(); } }
-  void cameTo() { if (page == MAPS) maps.view = Maps::AROUND, maps.problem.clear(), renew(1 << MAPS); if (page != TEXTS) return; texts.open.clear(); quicks = false; scroll = speed = 0; renew(1 << TEXTS); }
+  void settleTexts(uint32_t now) { if (listing() && scroll != maps.slid && !finger.down && !speed) scroll = maps.slid; /* an answer was read meanwhile */ if (hintAt && ago(hintAt, now) > 2200) hintAt = 0, renew(1 << TEXTS | 1 << MAPS); if (linked(now) != wasThere) wasThere = !wasThere, renew(1 << TEXTS); if (finger.down) return; const float most = mostText(); if (scroll < 0 || scroll > most) { const float to = scroll < 0 ? 0 : most, off = scroll - to; scroll = fabsf(off) > .5f ? to + off * .7f : to; speed = 0; scrolled(); } }
+  void cameTo() { if (page == MAPS) { maps.view = maps.cards.size() > 1 && maps.cameAt && ago(maps.cameAt, finger.at) < 1800000 ? Maps::LIST : Maps::AROUND; scroll = maps.slid; maps.problem.clear(); renew(1 << MAPS); } if (page != TEXTS) return; texts.open.clear(); quicks = false; scroll = speed = 0; renew(1 << TEXTS); }
   std::string looksAt = "close"; // what Cauta was told last. Only what is really looked at counts as read: not behind another page, and not in the dark
   std::string toldNews; void tellsWhere(uint32_t now) { const std::string is = page != TEXTS || apps || asleep(now) ? "close" : texts.open.empty() ? "list" : "open " + texts.open; if (is != looksAt) looksAt = is, say("text " + is); }
   void opens(const std::string &id, const std::string &who, bool crowd) { if (const auto *one = texts.find_(who); one && one->unread && !crowd && unread) unread--; texts.enter(id, who, crowd); quicks = false; scroll = speed = 0; mark(sheets[4], iconRows(TEXTS)); renew(1 << TEXTS); again(); }
@@ -1260,8 +1318,8 @@ public:
     int hit = -1; for (int i = 0; i < 4; i++) if (far_off(x - DO_X[i], y - DO_Y[i]) < 38) hit = i;
     if (hit == 0) backText(); else if (hit == 1) { hintAt = now | 1; renew(1 << TEXTS); } else if (hit == 2) { if (!texts.quick.empty()) quicks = true, scroll = 0, renew(1 << TEXTS); } else if (hit == 3 && reaches(now)) answers(""); }
   bool wasThere = false; uint32_t hintAt = 0; // the microphone was only tapped
-  template <class Draw> void within(Canvas &c, float a, float b, float most, Draw draw) const { // what is moved by the finger, between two soft edges
-    const int from = c.from, to = c.to; c.top = a; c.bottom = b; c.from = std::max(from, c.top); c.to = std::min(to, c.bottom); c.fadeTop = scroll > 2 ? 30 : 0; c.fadeBottom = scroll < most - 2 ? 34 : 0; if (c.from < c.to) draw(); c.from = from; c.to = to; c.fadeTop = c.fadeBottom = 0;
+  template <class Draw> void within(Canvas &c, float a, float b, float most, Draw draw, float scroll, int fadeAt = 34) const { // what is moved by the finger, between two soft edges
+    const int from = c.from, to = c.to; c.top = a; c.bottom = b; c.from = std::max(from, c.top); c.to = std::min(to, c.bottom); c.fadeTop = scroll > 2 ? 30 : 0; c.fadeBottom = scroll < most - 2 ? fadeAt : 0; if (c.from < c.to) draw(); c.from = from; c.to = to; c.fadeTop = c.fadeBottom = 0;
     if (most > 0) { const float at = 78 + 24 * std::clamp(scroll / most, 0.f, 1.f); c.arc(MIDDLE, MIDDLE, 221, 2, at - 5, at + 5, SOFT, .8f); } }
   void face_(Canvas &c, float x, float y, float r, const std::string &name) const { const Colour k = cloth(Texts::shade(name)); c.disc(x, y, r, mix(k, 0, .62f)); const std::string is = Texts::letter(name); if (r > 40) c.centred(BIG, y + 15, is, k, 1, x); else c.centred(SMALL, y + 8, is, k, 1, x); }
   void people(Canvas &c, uint32_t now) const {
@@ -1272,21 +1330,21 @@ public:
       const auto &one = texts.people[n]; const float y = TEXT_A + 7 + n * Texts::ROW + Texts::ROW / 2 - scroll; if (!c.sees(y - 34, y + 34)) continue; const bool fresh_ = one.unread > 0; const float t = width_of(SMALL, one.time.c_str());
       face_(c, 80, y, 24, one.name); c.brief(SMALL, 116, y - 5, one.name, 288 - t, INK); c.words(SMALL, 412 - t, y - 5, one.time, fresh_ ? tone() : SOFT, fresh_ ? 1 : .75f);
       c.brief(SMALL, 116, y + 20, one.last, fresh_ ? 250 : 290, fresh_ ? INK : SOFT, fresh_ ? .9f : .8f);
-      if (fresh_) { const std::string much = one.unread > 99 ? "99" : std::to_string(one.unread); c.block(400, y + 13, std::max(24.f, width_of(SMALL, much.c_str()) + 12), 24, 12, tone()); c.centred(SMALL, y + 21, much, 0x131512, 1, 400); } } }); }
+      if (fresh_) { const std::string much = one.unread > 99 ? "99" : std::to_string(one.unread); c.block(400, y + 13, std::max(24.f, width_of(SMALL, much.c_str()) + 12), 24, 12, tone()); c.centred(SMALL, y + 21, much, 0x131512, 1, 400); } } }, scroll); }
   void chatting(Canvas &c, uint32_t now) const {
     { const std::string name = shortened(SMALL, texts.name, 190); const float w = width_of(SMALL, name.c_str()) / 2; face_(c, MIDDLE - w - 6, 58, 17, texts.name); c.centred(SMALL, 66, name, INK, 1, MIDDLE + 18); }
     if (!texts.came && texts.said.empty()) centredLines(c, SMALL, linked(now) ? "One moment" : "Connecting", 220, 330, 1, SOFT, 32);
     else within(c, TEXT_A, TEXT_B, mostText(), [&] { const float room = std::max(0.f, TEXT_B - TEXT_A - texts.tall); for (auto &one : texts.said) { // a short chat stands at the bottom, as everywhere
       const float y = TEXT_A + room + one.y - scroll; if (!c.sees(y - 34, y + one.tall)) continue; if (!one.time.empty()) c.centred(SMALL, y - 12, one.time, SOFT, .6f);
       const float x = one.mine ? 418 - one.wide / 2 : 48 + one.wide / 2; c.block(x, y + one.tall / 2, one.wide, one.tall, std::min(20.f, one.tall / 2), one.mine ? mix(tone(), 0, .66f) : 0x242322, one.waits ? .55f : 1); float base = y + Texts::PAD + 17;
-      if (!one.who.empty()) { c.brief(SMALL, x - one.wide / 2 + Texts::PAD + 3, base, one.who, Texts::WIDE, cloth(Texts::shade(one.who))); base += Texts::STEP; } for (auto &line : one.lines) { c.words(SMALL, x - one.wide / 2 + Texts::PAD + 3, base, line, INK, one.waits ? .6f : 1); base += Texts::STEP; } } });
+      if (!one.who.empty()) { c.brief(SMALL, x - one.wide / 2 + Texts::PAD + 3, base, one.who, Texts::WIDE, cloth(Texts::shade(one.who))); base += Texts::STEP; } for (auto &line : one.lines) { c.words(SMALL, x - one.wide / 2 + Texts::PAD + 3, base, line, INK, one.waits ? .6f : 1); base += Texts::STEP; } } }, scroll);
     if (hintAt) { c.block(MIDDLE, 312, 210, 44, 22, DISC); c.centred(SMALL, 320, "Hold, and speak", tone()); }
     for (int i = 0; i < 4; i++) { const float x = DO_X[i], y = DO_Y[i]; if (!c.sees(y - 31, y + 31)) continue; c.glass(x, y, 58, 58, 29, i == 1 ? tone() : GLASS, i == 1 ? 2.4f : 1.2f);
       if (i == 0) { c.line(x + 4, y - 9, x - 5, y, 2.4f, INK); c.line(x - 5, y, x + 4, y + 9, 2.4f, INK); }
       else if (i == 1) { c.block(x, y - 5, 12, 22, 6, INK); c.arc(x, y - 4, 11, 1.5f, 95, 265, INK); c.line(x, y + 8, x, y + 13, 1.5f, INK); }
       else if (i == 2) { c.line(x + 3, y - 13, x - 7, y + 2, 2, INK); c.line(x - 7, y + 2, x + 6, y - 1, 2, INK); c.line(x + 6, y - 1, x - 3, y + 13, 2, INK); }
       else { c.block(x, y, 34, 24, 6, INK); c.block(x, y, 30, 20, 4, 0x07100C); for (int k = 0; k < 6; k++) c.disc(x - 9 + k % 3 * 9, y - 5 + k / 3 * 5, 1.6f, INK); c.line(x - 6, y + 6, x + 6, y + 6, 1.3f, INK); } } }
-  void quickly(Canvas &c) const { c.centredBrief(SMALL, 72, "To " + texts.name, 260, SOFT); within(c, TEXT_A, 392, mostText(), [&] { for (int n = 0; n < int(texts.quick.size()); n++) { const float y = TEXT_A + 5 + n * QUICK + QUICK / 2 - scroll; if (!c.sees(y - 28, y + 28)) continue; c.glass(MIDDLE, y, 310, 50, 25); c.centredBrief(SMALL, y + 8, texts.quick[n], 280, INK); } }); }
+  void quickly(Canvas &c) const { c.centredBrief(SMALL, 72, "To " + texts.name, 260, SOFT); within(c, TEXT_A, 392, mostText(), [&] { for (int n = 0; n < int(texts.quick.size()); n++) { const float y = TEXT_A + 5 + n * QUICK + QUICK / 2 - scroll; if (!c.sees(y - 28, y + 28)) continue; c.glass(MIDDLE, y, 310, 50, 25); c.centredBrief(SMALL, y + 8, texts.quick[n], 280, INK); } }, scroll); }
 
   // Somebody has written. It says who, never what: others see the glass too. Over a page in use it only buzzes
   struct Mail { std::string app, id, name, words; uint32_t at = 0; } mail; bool byPhone = false; // the iPhone tells itself who writes
@@ -1578,7 +1636,7 @@ private:
         break;
       }
       case TIMER: clockwork(c, now); break;
-      case MAPS: findings(c, now); break;
+      case MAPS: findings(c, now); if (laidOut) strips(c); break;
       case MOODS: moods(c); break;
       case RECORD: {
         char out[40];

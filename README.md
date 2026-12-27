@@ -104,7 +104,7 @@ Next time **Call my Mac** is enough. If the computer does not answer within twen
 | **Mood** | Pick who it is: Cauta, Romantic, Funny, Strict, Coach, Chill, Attitude or Wise |
 | **Timer** | Turn a finger round the circle, a turn is an hour. Or hold the middle and turn the whole pendant. It starts by itself; a tap pauses it, the X ends it. One tap at 0:00: 25 minutes, and after them it offers five of rest |
 | **Today** | Weather and what comes. Tap a line: done, or an hour later. The coloured line is an idea: tap it, and Cauta does it |
-| **Maps** | The streets around you. Two buttons find food and coffee nearby, two more go nearer and further away |
+| **Maps** | The streets around you. Two buttons find food and coffee nearby, two more go nearer and further away. What was found is a list with small photos: tap one for its card, pull down for the list again, hold anywhere to ask more about it |
 | Ask for something: "ramen near me", "show me a red panda" | It answers aloud, and a card comes: photo, rating and who gave it, how far. Swipe to the side for the next one, *Way* draws the way there, any other swipe goes back |
 | A reminder rings | *Done*, or *In 10 min*. It waits until you have seen it, and rings also when Cauta is away |
 | **Light** | Turn the circle for how bright, tap for on and off; below: which lamp, and its colour |
@@ -168,7 +168,7 @@ Printable parts, ready projects for Bambu Studio, and the Python that makes ever
 - **The sound of phone calls and music** cannot go through it: the ESP32-S3 has Bluetooth LE only. It leads the iPhone's music and can answer or decline its calls, but the iPhone plays them.
 - There is **no phone app** in this repository. The Bluetooth service is described, and any app may speak to it.
 - The pages **Claude** and **Messages** and the voices of the characters need a host that serves them. The example does not. The author's host is one more linked device of his WhatsApp, through an unofficial library: WhatsApp does not allow that, and can close an account for it.
-- **Maps and cards** need a host that finds them, too: the pendant only shows what it gets. Asked through an iPhone, a card comes after about 5 seconds and its photo after 6 to 12 (measured on a desk, never in the street). Ratings are only as good as their source, which stands beside them.
+- **Maps and cards** need a host that finds them, too: the pendant only shows what it gets. Once the list is there, all eight small photos follow within 1.1 seconds over the cable and 4.2 seconds through an iPhone; the first large ones take 10 to 14 seconds through an iPhone while it also speaks (measured once each on a desk, never in the street). A place without a photo of its own shows an example, and says so. Ratings are only as good as their source, which stands beside them.
 - **Messages and calls** are tested on the Mac only. Nobody has answered a real call on the pendant yet.
 - The scripts are for macOS. The sketch, the tests and the line are not tied to it, but nobody tried them elsewhere.
 - The magnets, the ear wire and the parts behind the ear are drawn, not proven.
