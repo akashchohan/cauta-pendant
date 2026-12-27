@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""The smooth drop for neck, desk and upper arm in one: the straps go through two tunnels in its back, so from the front nothing of them is seen.
+"""The smooth drop for neck, desk and upper arm in one: a strap of 20 mm goes through a tunnel in its back, so from the front nothing of it is seen.
 
     python3 arm.py          build the parts and check that everything fits (with words: only parts with one of them in their name)
 
-Instead of smooth.py's front and back; board, keys, holder, loudspeaker and battery stay. The back is 3.9 mm deeper. In it are the tunnels and, between them,
+Instead of smooth.py's front and back; board, keys, holder, loudspeaker and battery stay. The back is 3.9 mm deeper. In it are the tunnel and, above it,
 a place for a pulse sensor (MAX30102 on a board of 18 x 13 mm, its pins cut off). On the neck the chain locks the case. On the arm two pins stand in the
 chain's holes. Same axes as in smooth.py: x and y seen from behind, z to the skin. Nobody has printed it yet."""
 import sys
@@ -18,16 +18,19 @@ from smooth import FOOT, LIP, WALL, SEAM, TONGUE, LEDGE
 from make import both, cut, join, hyp, between, rect
 
 IN, END = 18.2, 23.4                     # design: where the back begins above the battery, and where it ends
-ROWS, STRAP = (12.1, -44.4), (11.0, 18.9, 21.5)      # design: the middle of the two tunnels; how wide, from where to where. For strips of 10 x 2.5 mm
-SENSOR, SENSOR_AT = (18.8, 14.8), (0.0, -28.7)       # its board is 18 x 13 (the shop); others of its kind have up to 18.4 x 14.4
+ROWS, STRAP = ((-10.1, 21.2, 19.8), (-44.4, 11.0, 10.0)), (18.9, 21.6)      # design: the tunnels, middle and width; the strap for each, as its owner measured. The small one is for running: the battery makes the lower end heavy. From where to where they go in depth
+SENSOR, SENSOR_AT = (18.8, 14.8), (0.0, 9.5)         # its board is 18 x 13 (the shop); others of its kind have up to 18.4 x 14.4
 FACE, LOOK = .8, (7.6, 5.4)              # design: the wall before the sensor, the hole it looks through
 TAB, EAR = 17.3, (47.5, 7.0)             # design: beside the chain's holes the front reaches further back: the pins press against this
 PIN_IN, HEAD = 11.0, .9                  # design: so far in the pins reach; so far they stand out
+LINES = (('Cauta Labs', 36.0, -3.6, 1, .15, 10), ('Founder', 21.0, -12.8, 2, .13, 12), ('Akash Chohan', 33.0, -20.9, 3, .13, 10))
 FLOOR = 1.4                              # design: what the pins press on in the back
 
 def body(x, y, z, l):
     low, foot = S((-y - 22) / 32), S((-y - 40) / 15)
     return np.maximum(s.edge(l, -LIP - z, 3.4 + 3.6 * low, 7.0 + 1.5 * low, 3.5 - 1.2 * low, foot), s.edge(l, z - END, 6.5, 7.9, 2.2, foot))
+def words(x, y, n):
+    text, wide, at, f, bold, apart = LINES[n]; return p.written(x, y, at, text, wide, apart=apart, kept=p.LETTERS.with_name(f'letters_arm_{f}.npz')) - bold
 def tab(x, y, z, l, more=0.0): a, e = m.turned(np.abs(x), y, EAR[0]); return both(np.abs(e) - EAR[1] - more, 9 - a, z - TAB - more, -l - WALL - more)
 def front(x, y, z):
     l = s.outline(x, y); ears = both(tab(x, y, z, l), body(x, y, z, l), SEAM - .6 - z)
@@ -43,13 +46,13 @@ def pin(x, y, z):                        # its lower side follows the hole's flo
     return cut(join(f, bump), grip)
 def tunnels(x, y, z, l):
     out = []
-    for at in ROWS:
-        high = rect(y - at, z - (STRAP[1] + STRAP[2]) / 2, STRAP[0] / 2, (STRAP[2] - STRAP[1]) / 2, .8)
-        out += [high, both(np.abs(y - at) - STRAP[0] / 2, STRAP[1] + .8 - z, -1.3 - body(x, y, np.full_like(z, STRAP[2]), l))]      # no thin edge where the strap comes out
+    for at, wide, _ in ROWS:
+        high = rect(y - at, z - (STRAP[0] + STRAP[1]) / 2, wide / 2, (STRAP[1] - STRAP[0]) / 2, .8)
+        out += [high, both(np.abs(y - at) - wide / 2, STRAP[0] + .8 - z, -1.3 - body(x, y, np.full_like(z, STRAP[1]), l))]      # no thin edge where the strap comes out
     return join(*out)
-def bay(x, y, z):                        # the sensor comes from inside and looks out; its wires leave between loudspeaker and battery
+def bay(x, y, z):                        # the sensor comes from inside and looks out; its wires go straight to the header beside it
     X, Y = np.abs(x - SENSOR_AT[0]), y - SENSOR_AT[1]; out = z - END + FACE; look = END - FACE - z
-    return join(both(rect(X, Y, SENSOR[0] / 2, SENSOR[1] / 2, .8), out), both(rect(X, Y, LOOK[0] / 2 - .5 * look, LOOK[1] / 2 - .5 * look, .8) / 1.2, look - .1), both(np.abs(x) - 3, between(y, SENSOR_AT[1], -8.6), z - 20.1))
+    return join(both(rect(X, Y, SENSOR[0] / 2, SENSOR[1] / 2, .8), out), both(rect(X, Y, LOOK[0] / 2 - .5 * look, LOOK[1] / 2 - .5 * look, .8) / 1.2, look - .1))
 def back(x, y, z, sensor=True):
     x, y, z = np.broadcast_arrays(x, y, z); r, l, X = hyp(x, y), s.outline(x, y), np.abs(x); b = body(x, y, z, l); s2 = 2 ** .5
     f = cut(both(b, SEAM + .02 - z), both(l + 1.35, z - IN), tab(x, y, z, l, .2))
@@ -61,13 +64,13 @@ def back(x, y, z, sensor=True):
     for v in (120, 54): a, e = m.turned(x, y, v); block = cut(block, both(np.abs(e) - 2.3, 18 - a, z - 9.4))    # the microphones hear past it
     peg = both(between(x, -23.0, -19.3), y - 1.9, (-1.9 - y - (z - 13.4)) / s2, z - flat, 13.4 - z); peg = join(peg, both(hyp(x - 14.7, y - 13.75) - 2.0, 17.1 - z, z - flat))
     hold = both(between(X, 20.0, 22.0), y + 16.2, (-18.6 - y - (z - 13.25)) / s2, between(z, 13.25, flat), l + 2.0)
-    v = np.abs(y - SP_AT[1]); ribs = both(between(v, 8.9, 9.9), np.abs(np.abs(x - SP_AT[0]) - 9.5) - 4.0, between(z, SP_AT[2] + SP[2] + .1, flat))
+    v = np.abs(y - SP_AT[1]); ribs = both(between(v, 8.9, 9.9), np.abs(np.abs(x - SP_AT[0]) - 11.8) - 1.8, between(z, SP_AT[2] + SP[2] + .1, flat))
     wide = X - TONGUE; tongue = join(both(wide, between(y, -54.1, -52.75), between(z, 11.35, flat)), both(wide, between(y, -55.25, -52.75), between(z, 11.35, 13.0)), both(wide, y + 52.75 - .3 * np.maximum(z - 17.75, 0), -54.1 - y, between(z, 14, flat)))
     tongue = both(tongue, l + WALL + .32)
     f = join(f, both(join(lip, fill, block, peg, hold, ribs), b + .05), tongue)
     f = cut(f, both(np.abs((y - SP_AT[1] + 1.7) % 3.4 - 1.7) - .7, v - 7.6, 17 - X, between(z, 15.7, 17.6)))
     f = join(f, np.where(y > 0, click(r, x, z), 9.))
-    f = cut(f, tunnels(x, y, z, l), both(np.min([s.words(x, y + 2.6, n) for n in range(3)], 0), -s.DEEP - b, 19.5 - z))
+    f = cut(f, tunnels(x, y, z, l), both(np.min([words(x, y, n) for n in range(3)], 0), -s.DEEP - b, 19.5 - z))
     f = cut(f, way, nook(x, y, z), both(X - 4, z - SEAM - .8, y - 40, 24.9 - y))
     return cut(f, bay(x, y, z)) if sensor else f
 def crutch(x, y, z):                     # only for the printer, as in smooth.py
@@ -83,16 +86,16 @@ def pins(x, y, z):                       # two pairs, side by side
     for n in (0, 1):
         for i in (-1, 1): X = x + i * 0 - 0; out = np.minimum(out, np.where((X * i > 5) & (np.abs(y - n * 12 - EYE_Y) < 6), pin(X, y - n * 12, z), 99.))
     return out
-def slider(x, y, z):                     # joins two strips that do not stick to each other: up through one slot, down through the other
-    f = m.round_both(rect(x, y, 7.9, 8.3, 2.0), between(z, 0, 3.2), .6); return cut(f, *(both(rect(x - i * 3.1, y, 1.3, 5.5, .8), -z - 9) for i in (-1, 1)))
-def sliders(x, y, z): return slider((x + 9) % 18 - 9, (y + 9.5) % 19 - 9.5, z) + np.where((np.abs(x - 27) < 36) & (np.abs(y) < 9.5), 0, 99)
+def slider(x, y, z):                     # for a strap that does not stick to itself: up through one slot, down through the other
+    f = m.round_both(rect(x, y, 8.6, 13.9, 2.0), between(z, 0, 3.6), .6); return cut(f, *(both(rect(x - i * 3.3, y, 1.5, 10.6, .8), -z - 9) for i in (-1, 1)))
+def sliders(x, y, z): return np.minimum(slider(x, y, z), slider(x - 22, y, z))
 DOWN = [[1, 0, 0], [0, -1, 0], [0, 0, -1]]
 PARTS = {
     'arm_front': (front, (-d.A, FOOT, -LIP), (d.A, d.TOP, TAB), .3, s.UP),
     'arm_back': (back_printed, (-d.A, FOOT, -16), (d.A, d.TOP, END), .27, s.UP),
     'arm_pins': (pins, (-23, 15.5, 9), (23, 35, 13.3), .12, DOWN),
-    'arm_blank': (blank, (-9.5, -37, 19.4), (9.5, -21, END), .16, m.KEEP),
-    'arm_sliders': (sliders, (-9, -9.5, 0), (63, 9.5, 3.2), .2, m.KEEP),
+    'arm_blank': (blank, (-9.5, 2, 19.4), (9.5, 17, END), .16, m.KEEP),
+    'arm_sliders': (sliders, (-9, -14.3, 0), (31, 14.3, 3.6), .2, m.KEEP),
 }
 def fits():
     disc, box, T = m.disc, m.points, d.turn; parts = {'front': front, 'back': back, 'pins': pin, 'holder': d.holder, 'keys': s.key, 'blank': blank}
@@ -101,10 +104,10 @@ def fits():
     chip = np.concatenate([box(a - 9.2, a + 9.2, b - 7.2, b + 7.2, top - 1.6, top), box(a - 7, a + 7, b - 6, b + 6, top, top + 1.15), box(a - 2.8, a + 2.8, b - 1.7, b + 1.7, top, top + 1.55), box(a - 6, a + 6, b - 7, b + 7, top - 2.6, top - 1.6)], 1)
     for name, pts in {'glass': disc(0, 0, m.GLASS_R, .05, 1.1), 'circuit board': disc(0, 0, 23, 1.2, d.PCB), 'USB port': T(box(16.27, 23.8, -4.8, 4.8, d.PCB, d.USB)), 'USB plug': np.array([(1, 0, 0), (0, 0, 1), (0, 1, 0)]) @ box(-6, 6, 6.075, 12.475, 24, 40), '8-pin socket': T(box(-10.45, 10.45, -19.9, -17.45, d.PCB, d.SOCKET)),
         'sockets and plugs': np.concatenate([T(box(-10.35, -2.65, 15.9, 20.15, d.PCB, d.SOCKET)), T(box(2.95, 10.65, 15.9, 20.15, d.PCB, d.SOCKET))], 1), 'brass posts': np.concatenate([disc(q, w, 1.8, d.PCB, d.POST) for q, w in POSTS], 1), 'microphones': np.concatenate([disc(20.5 * np.cos(np.radians(q)), 20.5 * np.sin(np.radians(q)), 1.8, d.PCB, 8.75) for q in (120, 54)], 1), 'battery': bat, 'loudspeaker': sp, 'sensor': chip,
-        'straps': np.concatenate([box(-26, 26, q - 5, q + 5, STRAP[1] + .05, STRAP[2] - .05) for q in ROWS], 1)}.items():
+        'straps': np.concatenate([box(-26, 26, q - w / 2, q + w / 2, STRAP[0] + .05, STRAP[1] - .05) for q, _, w in ROWS], 1)}.items():
         print(f'  {name:18s}', '  '.join(f'{n} {f(*pts).min():6.2f}' for n, f in parts.items() if (n, name) != ('blank', 'sensor')))
-    print(f'  the sensor lies {END - top - 1.55:.2f} below the back; behind it {top - 2.6 - bat[2].max():.2f} to the battery')
-    boxes = {'back': ((-d.A, FOOT, 8), (d.A, d.TOP, END), .32), 'front': ((-d.A, FOOT, -LIP), (d.A, d.TOP, TAB), .4), 'pins': ((10.5, 15.5, 9), (23, 24, 13.6), .14), 'blank': ((-9.5, -37, 19.3), (9.5, -21, END + .1), .25)}; sk = {n: o.skin(parts[n], *w) for n, w in boxes.items()}
+    print(f'  the sensor lies {END - top - 1.55:.2f} below the back; behind it {top - 2.6 - sp[2].max():.2f} to the loudspeaker')
+    boxes = {'back': ((-d.A, FOOT, 8), (d.A, d.TOP, END), .32), 'front': ((-d.A, FOOT, -LIP), (d.A, d.TOP, TAB), .4), 'pins': ((10.5, 15.5, 9), (23, 24, 13.6), .14), 'blank': ((-9.5, 2, 19.3), (9.5, 17, END + .1), .25)}; sk = {n: o.skin(parts[n], *w) for n, w in boxes.items()}
     print('  part to part:', ', '.join(f'{a}-{b} {parts[b](*sk[a]).min():.2f}' for a, b in (('back', 'front'), ('back', 'keys'), ('back', 'holder'), ('pins', 'front'), ('pins', 'back'), ('pins', 'holder'), ('blank', 'back'))))
     print(f'  hidden: seen from the front the back stands out by {s.outline(sk["back"][0], sk["back"][1]).max():.2f}')
     k = sk['pins']; print('  a pin on its way in:', ' '.join(f'{v} mm out {min(front(k[0] + v, k[1], k[2]).min(), back(k[0] + v, k[1], k[2]).min()):.2f}' for v in (0, .5, 1, 1.5, 2, 2.5, 3, 5, 8)), '(a little below 0: the click)')
@@ -116,11 +119,13 @@ def fits():
     ring = np.arange(60) / 9.55; n = 60; x = np.repeat(np.linspace(-24, 24, n), 60); y = EYE_Y + 1.9 * np.cos(np.tile(ring, n)); mid = 13.95 - 2.6 * S((np.abs(x) - 8.5) / 8); z = mid + 1.9 * np.sin(np.tile(ring, n)); print(f'  chain with a 3.8 mm ring: front {front(x, y, z).min():.2f}, back {back(x, y, z).min():.2f}')
     K, L = 25., 4.7 / np.sin(np.arccos(EYE_Y / 26)); old, new = (K * 12 / L * WALL * (q - 13.55) ** 2 / 6 / 9.81 for q in (SEAM, TAB))
     print(f'  strength at each side, worked out with {K:.0f} MPa: the front above the pin {new:.1f} kg (without its ears {old:.1f}), the back below it {K * 12 / 4.7 * 3.5 * FLOOR ** 2 / 6 / 9.81:.1f} kg, the pin {45 * 2.8 * 3.7 ** 2 / 6 / 1.5 / 9.81:.0f} kg; the tongue {K * 24 * 1.35 ** 2 / 6 / 1.2 / 9.81:.0f} kg')
-    print('  strips of 150 mm in each row:', ', '.join(f'{n} for a loop of {n * 15 - n * 4} cm' for n in (2, 3, 4)), '(40 mm over each other)')
+    G, deep, T = .08 * 5 * 9.81, 13.0, 5.0      # guesses: 80 g, shaken with 5 g while running, its middle 13 mm above the skin; the strap pulls with 5 N (half a kilogram)
+    press = 2 * T * np.sin(np.radians(45)); print(f'  running, guessed: tips with {G * deep:.0f} Nmm; one strap holds against {press * (ROWS[0][0] + 50):.0f} (downwards) and {press * (20 - ROWS[0][0]):.0f} (upwards)')
+    print('  a strap of 650 mm:', ', '.join(f'arm of {q} cm: {65 - q - 1} cm lie over each other' for q in (25, 30, 35, 40)))
 
 if __name__ == '__main__':
     from multiprocessing import get_context
-    for n in range(3): s.words(np.zeros(1), np.zeros(1), n)
+    for n in range(3): words(np.zeros(1), np.zeros(1), n)
     m.PARTS.update(PARTS); wanted = sys.argv[1:]
     with get_context('fork').Pool(4) as pool:
         after = pool.apply_async(fits) if not wanted or 'fits' in wanted else None
