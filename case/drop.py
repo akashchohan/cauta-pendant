@@ -27,7 +27,7 @@ TIP, TIPS = 22.8, (23.15, 22.95, 22.75, 22.55)            # Waveshare's 3D model
 KEY_Z, CAP = (7.95, 13.0), (-28.2, -21.8)
 EYE_Y, EYE = 19.4, (4.7, 4.2)                             # design: the chain's way behind the board
 HOOK_X = (3.0, 11.0)
-LINES = (('Cauta Labs', 30.0, 2.4, 1, -.08, 12), ('Founder', 15.6, -4.6, 2, -.08, 14), ('Akash Chohan', 28.0, -10.2, 3, -.08, 14))      # on the back, in its middle
+LINES = (('Cauta Labs', 35.0, 4.0, 1, -.04, 12), ('Founder', 20.0, -4.4, 2, -.04, 14), ('Akash Chohan', 34.0, -11.4, 3, -.04, 14))      # on the back, in its middle
 LOGO = (0, -34.2, 8.2, .63, .285)                         # design: Cauta's eclipse on the front: where, how large, and in shares of that the moon and how far it stands aside. A little less than in the logo: its thin side has to be as wide as a line of the printer
 
 def S(t): t = np.clip(t, 0, 1); return t * t * (3 - 2 * t)
@@ -45,7 +45,7 @@ def body(x, y, z, d=None):               # soft all round: a little at the glass
     f, b = 2.2 + 7.8 * S((-y - 27) / 31), 6.5 - 2.2 * S((4 - y) / 40); s = np.radians(35)
     return np.maximum(np.maximum(m.round_both(d, fore, f), m.round_both(d, aft, b)), np.maximum((d + f) * np.sin(s) + (fore + f) * np.cos(s) - f, (d + b * k + aft) / 2 ** .5))      # never flatter than 35 and 45 degrees: both print without support
 def words(x, y, n):
-    text, wide, at, f, bold, apart = LINES[n]; return p.written(x, y, at, text, wide, apart=apart, kept=p.LETTERS.with_name(f'letters_chin_{f}.npz')) - bold
+    text, wide, at, f, bold, apart = LINES[n]; return p.written(x, y, at, text, wide, apart=apart, kept=p.LETTERS.with_name(f'letters_drop_{f}.npz')) - bold
 def logo(x, y):                          # seen from the front the moon stands up and to the right
     u, v = -(x - LOGO[0]), y - LOGO[1]; R_ = LOGO[2]; k = LOGO[4] * R_; return cut(hyp(u, v) - R_, hyp(u - k * np.cos(.82), v - k * np.sin(.82)) - LOGO[3] * R_)
 def eye(x, y, z):
