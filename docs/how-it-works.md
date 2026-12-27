@@ -62,11 +62,13 @@ The glass runs in the chip's bright mode (`0x66` = 2) with its “sunlight reada
 
 ## What rests on the battery
 
-In the dark for three seconds: the two sound chips and their beat. After twenty: the driver of the glass (`0x10`), not only its light. The processor runs at 80 MHz, touch is asked five times a second (a finger calls by itself), and Bluetooth calls out once a second instead of five times. A finger brings all of it back with the first picture. While it records, the microphones stay on. How much longer the battery lasts was not measured: the board cannot measure its current.
+In the dark for three seconds: the two sound chips and their beat. After twenty: the driver of the glass (`0x10`), not only its light. The processor runs at 80 MHz, touch is asked five times a second (a finger calls by itself), Bluetooth calls out once a second instead of five times. A finger brings all of it back with the first picture. While it records, the microphones stay on. How much longer the battery lasts was not measured: the board cannot measure its current.
 
 ## The app sleeps, the line stays
 
 A host on a phone cannot run all day. So it may say `pocket 1`: it sleeps now, but holds the Bluetooth line. The pendant then counts as connected and tells how it is only every ten minutes. When a finger comes it says `> wake`, and while it listens, waits or speaks, `> here` every four seconds, so that iOS lets the app run on. `pocket 0` ends that.
+
+**The pendant leaves the speed of the line to the phone.** A slower line would save a little battery. But an iPhone takes up to 10 seconds for each change, two changes collide, and meanwhile the line stands still; if the pendant skips meetings (latency), this radio sends and hears only once or twice a second. First words and whole answers were lost that way. Words and sound wait in one row of six seconds, so that none is lost or overtakes the other.
 
 A computer that was paired is never forgotten before another one is really there. If it does not come within twenty seconds after it was called, its owner may pair it anew, and has to remove the pendant from the computer's list first: only one side had lost the key.
 

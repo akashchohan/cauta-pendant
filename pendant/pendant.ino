@@ -68,7 +68,11 @@ SemaphoreHandle_t cable;        // one writer at a time
 String parts;                   // which chips answered
 float lies[3] = {0, 0, -1}; bool touchFine = false, motionFine = false; float held[3] = {}; bool pretend = false;
 
-bool byCable() { return cableAt && millis() - cableAt < 25000; }
+volatile bool pulled = false; // no power comes in: nobody can be on the cable, however short ago a word came there
+bool byCable() { return !pulled && cableAt && millis() - cableAt < 25000; }
+volatile uint32_t spokenAir = 0; // pieces of a voice that came by Bluetooth
+volatile uint32_t went = 0; // parcels the radio took
+volatile int lineStep = 0; // how often they meet, in 1.25 ms
 volatile bool pocket = false; // the app on the phone is closed. It sleeps, holds the line, and wakes for a wish
 bool byAir() { return phone != 0xFFFF && pocket ? true : phone != 0xFFFF && airAt && millis() - airAt < 40000; }
 
@@ -79,9 +83,15 @@ void write(const uint8_t *what, size_t size) { // the whole of it or nothing: a 
   if (Serial.availableForWrite() >= int(size)) Serial.write(what, size);
   xSemaphoreGive(cable);
 }
+// Words and sound for the phone wait in one row, so that none overtakes the other. A line that slept needs a second or two until it is quick
+struct Parcel { uint8_t size; bool words; uint8_t what[244]; };
+void goes(bool words, const uint8_t *what, size_t size) {
+  Parcel one; one.size = min(size, sizeof one.what); one.words = words; memcpy(one.what, what, one.size);
+  if (xQueueSend(packets, &one, 0) != pdTRUE) lost = lost + 1;
+}
 void tell(const std::string &words) { // to Cauta, on the line it answers on
   const std::string line = "> " + words + "\n";
-  if (toPhone()) state.notify(phone, (const uint8_t *)line.data(), line.size());
+  if (toPhone()) goes(true, (const uint8_t *)line.data(), line.size());
   else write((const uint8_t *)line.data(), line.size());
 }
 
@@ -115,7 +125,7 @@ void sounding(void *) {
       if (heard >= ECHO) { heard = 0; echo = 2; }
     }
     if (open_) {
-      if (toPhone()) { uint8_t packet[PACKET]; packer.pack(frame, packet); if (xQueueSend(packets, packet, 0) != pdTRUE) lost = lost + 1; }
+      if (toPhone()) { uint8_t packet[PACKET]; packer.pack(frame, packet); goes(false, packet, PACKET); }
       else { static uint8_t piece[PIECE]; framed(frame, piece); write(piece, sizeof piece); }
     }
     if (writes) {
@@ -286,26 +296,32 @@ void cardKeeping(void *) {
 // ---- Bluetooth ----
 void arrived(const std::string &line, bool air) { // from both lines: loop() reads it
   if (air) airAt = millis() | 1; else cableAt = millis() | 1;
-  if (air && line.rfind("pocket ", 0) == 0) { pocket = line[7] == '1'; return; }
+  if (air && line.rfind("pocket ", 0) == 0) { pocket = line[7] == '1'; tellNow = true; return; } // it listens from now on: what it was told before may be lost, and without that it would send no voice
   auto *one = new std::string(line);
   const bool card = line == "files" || line.rfind("part ", 0) == 0 || line.rfind("kept ", 0) == 0 || line.rfind("drop ", 0) == 0;
   if (xQueueSend(card ? wishes : lines, &one, 0) != pdTRUE) delete one;
 }
+volatile bool asMic = false; // !mic: a voice made by a computer comes on the cable and is taken for the microphone's, which stays closed
 void heard(const int16_t *frame) { xStreamBufferSend(playing, frame, FRAME * 2, 0); }
 
 void sending(void *) {
-  uint8_t packet[PACKET];
+  static Parcel one;
   for (;;) {
-    if (xQueueReceive(packets, packet, portMAX_DELAY) != pdTRUE || phone == 0xFFFF) continue;
-    int tries = 0;
-    while (!hears.notify(phone, packet, PACKET) && ++tries < 10) delay(4); // the radio is full for a moment
-    if (tries >= 10) lost = lost + 1;
+    if (xQueueReceive(packets, &one, portMAX_DELAY) != pdTRUE) continue;
+    const uint32_t from = millis(); bool gone = false;
+    while (phone != 0xFFFF && !(gone = bool((one.words ? state : hears).notify(phone, one.what, one.size))) && millis() - from < 4000) delay(4); // the radio is full for a moment, or still slow
+    if (!gone) lost = lost + 1; else went = went + 1;
   }
 }
-void quicker(bool yes) {
-  const BLEConnParams quick = {12, 24, 0, 600}, calm = {80, 160, 2, 600}, still = {120, 160, 4, 600}; // still: once a second is enough
-  if (phone != 0xFFFF) server.updateConnParams(phone, yes ? quick : pocket ? still : calm);
+struct { uint32_t at; char what; int why; } lineLog[12]; volatile int lineLogs = 0; // what was asked of the line, and what came of it, for !glass
+void lineSays(char what, int why) { lineLog[lineLogs % 12] = {uint32_t(millis()), what, why}; lineLogs = lineLogs + 1; }
+int lineEvent(ble_gap_event *is, void *) {
+  if (is->type == BLE_GAP_EVENT_CONN_UPDATE && is->conn_update.conn_handle == phone) { ble_gap_conn_desc about = {}; const int status = is->conn_update.status; if (!ble_gap_conn_find(phone, &about)) lineStep = about.conn_itvl, lineSays(status ? 'X' : 'U', status ? status : about.conn_itvl * 100 + about.conn_latency); }
+  return 0;
 }
+// The phone alone decides how often it meets the pendant (an iPhone: every 30 ms). A slower line saves a little battery, but each
+// wish for another speed takes an iPhone up to 10 seconds, two of them collide, and meanwhile the line stands still: questions,
+// first words and whole answers were lost. So nothing is asked
 // Only the computer that its owner added on the pendant itself is told that this is a mouse and a keyboard. A phone that took it
 // for a keyboard would hide its own one
 bool isMac(const BLEConnInfo &who) {
@@ -332,9 +348,10 @@ void openMouse() {
   isMouse = true;
 }
 void hurry(bool yes) { // the pointer wants to be quick; else the computer hears of it now and then, for the battery's sake
-  const BLEConnParams quick = {9, 12, 0, 300}, calm = {24, 40, 20, 600};
+  const BLEConnParams quick = {9, 12, 0, 300}, calm = {24, 40, 0, 600}; // calm, but it never skips a meeting: then the radio would send only once a second
   if (mac != 0xFFFF) server.updateConnParams(mac, yes ? quick : calm);
 }
+void signs();
 void openAir() {
   BLE.setPower(9);
   BLE.setMTU(247);
@@ -370,25 +387,28 @@ void openAir() {
     size_t size = 0;
     const uint8_t *in = me.getValue(&size);
     int16_t frame[FRAME];
-    if (size == PACKET && Unpacker::unpack(in, frame)) heard(frame);
+    if (size == PACKET && Unpacker::unpack(in, frame)) { heard(frame); spokenAir = spokenAir + 1; }
   });
   if (macFrom || macIs.length()) openMouse(); // after the others, so that their places stay the ones the phone knows
   server.start();
-  songs.begin();
+  songs.begin(); { static ble_gap_event_listener ear = {}; ble_gap_event_listener_register(&ear, lineEvent, nullptr); }
   // It says that it would like the phone's music. iOS then offers it in its own Bluetooth settings, and comes back to it by itself, also without Cauta's app
+  signs(); BLE.getAdvertising().start();
+}
+void signs() { // what it calls out
   BLEAdvertising sign = BLE.getAdvertising(); BLEAdvertisementData says, more;
   static const uint8_t wantsMusic[18] = {17, 0x15, 0xDC, 0xF8, 0x55, 0xAD, 0x02, 0xC5, 0xF4, 0x8E, 0x3A, 0x43, 0x36, 0x0F, 0x2B, 0x50, 0xD3, 0x89};
   says.setFlags(BLEAdvFlag::GeneralDisc | BLEAdvFlag::BrEdrNotSupported); says.addServiceUUID(SERVICE); if (isMouse) { says.addServiceUUID(BLEUUID::from16(0x1812)); says.setAppearance(0x03C2); }
-  more.addRaw(wantsMusic, sizeof wantsMusic); more.setName("Cauta", false);
+  if (macFrom) more.setName("Cauta Pendant"); // a computer is looked for: its whole name, there is no room for both
+  else { more.addRaw(wantsMusic, sizeof wantsMusic); more.setName("Cauta", false); }
   sign.setAdvertisementData(says); sign.setScanResponseData(more);
   sign.setInterval(200, 400);
-  sign.start();
 }
 
 void reading(void *) { // the cable, all the time, so that no piece of the voice is lost
   Cutter cut;
   cut.words = [](const std::string &line) { arrived(line, false); };
-  cut.sound = heard;
+  cut.sound = [](const int16_t *frame) { if (!asMic) return heard(frame); static Packer packer; uint8_t packet[PACKET]; packer.pack(frame, packet); goes(false, packet, PACKET); };
   static uint8_t in[1024];
   for (;;) {
     const int got = Serial.available() ? Serial.read(in, min<int>(Serial.available(), sizeof in)) : 0;
@@ -468,7 +488,7 @@ void setup() {
   Serial.begin(115200);
   Serial.setTxTimeoutMs(0);
   cable = xSemaphoreCreateMutex(); remotes = xSemaphoreCreateMutex(); touches = xQueueCreate(64, sizeof(Felt_));
-  lines = xQueueCreate(64, sizeof(std::string *)); packets = xQueueCreate(40, PACKET); wishes = xQueueCreate(16, sizeof(std::string *));
+  lines = xQueueCreate(64, sizeof(std::string *)); packets = xQueueCreateWithCaps(300, sizeof(Parcel), MALLOC_CAP_SPIRAM); /* six seconds */ wishes = xQueueCreate(16, sizeof(std::string *));
   playing = stream(RATE * 2 * 6); taping = stream(RATE * 2 * 4); // 6 and 4 seconds
   figures(); face.keepIn(roomy);
   if (!face.ready() || !playing || !taping) for (;;) { Serial.println("v=1 pendant parts=no-memory"); delay(2000); } // PSRAM is off or missing
@@ -573,6 +593,8 @@ void own(const std::string &order) { // from try_board.py: to try the board
   else if (order == "!files") { auto *one = new std::string("files"); cableAt = millis() | 1; if (xQueueSend(wishes, &one, 0) != pdTRUE) delete one; }
   else if (order == "!wipe the card") cardWipe = cardFree < 0; // only one it cannot read. The owner has to say so first
   else if (order == "!mac") face.findMac();
+  else if (order == "!mic 1" || order == "!mic 0") { asMic = order[5] == '1'; face.take(asMic ? "mood listening" : "mood thinking", millis()); tell(asMic ? "talk 1" : "talk 0"); }
+  else if (order.rfind("!say ", 0) == 0) { face.take("mood thinking", millis()); tell(order.substr(1)); } // as if a finger had asked it
   else if (order == "!no mac") { macIs = ""; kept.remove("mac"); delay(200); ESP.restart(); }
   else if (order.rfind("!type ", 0) == 0) face.types(order.substr(6));
   else if (order.rfind("!glide ", 0) == 0) { float x_ = 0, y_ = 0; sscanf(order.c_str() + 7, "%f %f", &x_, &y_); xSemaphoreTake(remotes, portMAX_DELAY); remote.move(x_, y_); xSemaphoreGive(remotes); }
@@ -592,15 +614,19 @@ void own(const std::string &order) { // from try_board.py: to try the board
     char words[160]; snprintf(words, sizeof words, "speed whole=%lu sheet=%lu ring=%lu send=%lu together=%lu edge=%lu edges=%lu lay=%lu cpu=%lu\n", whole, sheet, threads, send, together, edge, edges, lay, (unsigned long)getCpuFrequencyMhz()); write((const uint8_t *)words, strlen(words)); free(strip);
     for (const char *name : {"home", "timer", "moods", "today", "light", "music", "record", "claude", "settings", "apps"}) { face.show(name); const unsigned long page = time([] { face.draw(ring, millis()); }); snprintf(words, sizeof words, "speed %s=%lu lit=%d\n", name, page, face.lit()); write((const uint8_t *)words, strlen(words)); }
   }
+  else if (order == "!air") { // the line to the phone, without holding anything up as !glass does
+    char words[220]; snprintf(words, sizeof words, "air shows %s | pocket=%d hears=%u link=%s spoken=%lu step=%d waits=%u lost=%lu went=%lu free=%d heard=%u |", face.over_().substr(0, 40).c_str(), pocket, unsigned(state.getSubscribedCount()), byCable() ? "cable" : byAir() ? "air" : "none", (unsigned long)spokenAir, lineStep, unsigned(uxQueueMessagesWaiting(packets)), (unsigned long)lost, (unsigned long)went, os_msys_num_free(), unsigned(face.heardSoFar()));
+    std::string all = words; for (int i = max(0, lineLogs - 6); i < lineLogs; i++) { const auto &one = lineLog[i % 12]; snprintf(words, sizeof words, " %.1f%c%d", one.at / 1000.f, one.what, one.why); all += words; } snprintf(words, sizeof words, " now %.1f\n", millis() / 1000.f); all += words; write((const uint8_t *)all.data(), all.size()); }
   else if (order == "!glass") {
     { const std::string is = "glass shows " + face.over_() + "\n"; write((const uint8_t *)is.data(), is.size()); } // what the chips of the screen and of the power say
     auto line = [](const std::string &words) { const std::string all = "glass " + words + "\n"; write((const uint8_t *)all.c_str(), all.size()); };
-    char words[120];
+    char words[220];
     snprintf(words, sizeof words, "refused=%d why=%d bright=%d vivid=%d deep=%d sound=%d,%d,%d pocket=%d hears=%u air=%ld waited %lu us", screen.refused, screen.why, face.brightness(millis()), screen.sun, screen.deep, !sounds.rested, sounds.ears, sounds.mouth, pocket, unsigned(state.getSubscribedCount()), airAt ? long(millis() - airAt) : -1L, (unsigned long)screen.waited); line(words);
     snprintf(words, sizeof words, "held up=%.2f right=%.2f front=%.2f %s", held[0], held[1], held[2], face.held().c_str()); line(words);
     snprintf(words, sizeof words, "iphone paired=%d music=%d song=%u loud=%d", phone != 0xFFFF, songs.where(), unsigned(face.phoneSong.size()), face.phoneLoud); line(words);
     snprintf(words, sizeof words, "radio mouse=%d mac=%d known=%d looks=%d connected=%u bonds=%u calls=%d", isMouse, mac != 0xFFFF, macIs.length() > 0, macFrom > 0, unsigned(server.getConnectedCount()), unsigned(BLE.getSecurity().getBondedDevices().size()), BLE.getAdvertising().isAdvertising()); line(words);
     snprintf(words, sizeof words, "memory inside=%u biggest=%u least=%u outside=%u", unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), unsigned(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), unsigned(heap_caps_get_free_size(MALLOC_CAP_SPIRAM))); line(words);
+    { std::string all = "line"; for (int i = max(0, lineLogs - 12); i < lineLogs; i++) { const auto &one = lineLog[i % 12]; snprintf(words, sizeof words, " %.1f%c%d", one.at / 1000.f, one.what, one.why); all += words; } line(all); }
     const int awake = screen.beats(); screen.sleeps(true); const int asleep = screen.beats(); screen.sleeps(false);
     snprintf(words, sizeof words, "beats=%d asleep=%d again=%d", awake, asleep, screen.beats()); line(words);
     std::string all = "power"; for (int r : {0x00, 0x01, 0x10, 0x20, 0x21, 0x22, 0x80, 0x82, 0x83, 0x84, 0x85, 0x86, 0x90, 0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9A}) { snprintf(words, sizeof words, " %02x=%02x", r, get(POWER, r) & 255); all += words; }
@@ -688,9 +714,9 @@ void loop() {
     { // it calls out: often while it is used or somebody waits for it, once a second while it sleeps on the battery
       static bool rare = false; const bool wish = slow && !(callsFrom && now - callsFrom < 30000) && !macFrom;
       if (rare != wish) { rare = wish; again = true; }
-      if (again) { again = false; auto sign = BLE.getAdvertising(); if (sign.isAdvertising()) sign.stop(); sign.setInterval(rare ? 1000 : callsFrom && now - callsFrom < 30000 ? 40 : 200, rare ? 1200 : callsFrom && now - callsFrom < 30000 ? 60 : 400); if (server.getConnectedCount() < (isMouse ? 2u : 1u)) BLE.startAdvertising(); } }
+      if (again) { again = false; auto sign = BLE.getAdvertising(); if (sign.isAdvertising()) sign.stop(); static bool looked = macFrom; if (looked != (macFrom != 0)) { looked = macFrom != 0; signs(); } sign.setInterval(rare ? 1000 : callsFrom && now - callsFrom < 30000 ? 40 : 200, rare ? 1200 : callsFrom && now - callsFrom < 30000 ? 60 : 400); if (server.getConnectedCount() < (isMouse ? 2u : 1u)) BLE.startAdvertising(); } }
     if (macNew) { macNew = false; kept.putString("mac", macIs); if (macWas.length() && macWas != macIs) for (auto &one : BLE.getSecurity().getBondedDevices()) if (one.toString() == macWas) BLE.getSecurity().deleteBond(one); face.wake(now); hurry(face.mousing); }
-    if (macFrom && now - macFrom > 180000) { macFrom = 0; }
+    if (macFrom && now - macFrom > 180000) { macFrom = 0; again = true; }
     face.mac = macFrom ? 1 : !macIs.length() ? 0 : mac == 0xFFFF ? 2 : 3;
   }
 
@@ -698,12 +724,13 @@ void loop() {
     looked = now;
     if (power.pressed()) face.sleepNow(now);
     static int turn = 0;
+    if (const bool in = power.cable() && !unplugged; in == pulled) { pulled = !in; face.board.power = in; if (pulled) tellNow = true; } // the phone hears at once that it is needed now
     if (turn++ % 8 == 0) {
       face.board.battery = power.percent(); face.board.charging = power.charging(); face.board.power = power.cable() && !unplugged; face.board.card = cardFree; face.board.unsent = unsent; volts = power.millivolts();
       if (face.moment && !cardWanted) { inMoment = face.moment = false; face.fresh = true; }
       if (face.recording && !cardWanted) { kept.putBool("day", false); face.recording = false; face.fresh = true; } // the card was full or pulled out
     }
-    face.board.cable = byCable(); face.board.air = byAir(); if (const bool is = pocket && phone != 0xFFFF; is != face.board.pocket) { face.board.pocket = is; face.fresh = true; quicker(false); }
+    face.board.cable = byCable(); face.board.air = byAir(); if (const bool is = pocket && phone != 0xFFFF; is != face.board.pocket) { face.board.pocket = is; face.fresh = true; }
   }
   if (aloneUntil && int32_t(now - aloneUntil) >= 0) { aloneUntil = 0; unplugged = false; put(POWER, 0x15, aloneWas & 255); put(POWER, 0x16, aloneWas >> 8); }
   { // on the battery it writes down now and then how it is, so that after a sudden end somebody can tell why
@@ -724,7 +751,7 @@ void loop() {
     if (pocket && toPhone()) { if ((face.touched() || key) && (!called || now - called > 15000)) { called = now | 1; tell("wake"); } if (face.busy() && now - still > 4000) { still = now; tell("here"); } } }
   const bool wants = face.talking && !face.memo;
   static bool wanted = false;
-  if (wants != wanted) { wanted = wants; if (wants) quicker(true); open_ = wants; }
+  if (wants != wanted) { wanted = wants; open_ = wants; }
 
   static uint32_t frames = 0, spent = 0;
   static uint32_t before = 0; const uint32_t began = micros();
@@ -749,9 +776,9 @@ void loop() {
              face.choice.voice, byCable() ? "cable" : byAir() ? "air" : "none", parts.c_str(), fingers.count, (unsigned long)drew, (unsigned long)spent / 1000, (unsigned long)frames, (unsigned long)lost, unsigned(ESP.getFreeHeap() / 1024), face.recording, int(unsent), int(hush), ALL_SOULS[face.choice.soul].key);
     drew = 0; // the slowest picture since the last line
     write((const uint8_t *)words, strlen(words));
-    if (airDue) toldAir = now;
-    if (airDue && state.getSubscribedCount()) state.notify(phone, (const uint8_t *)words, strlen(words));
-    if (!face.talking && !face.busy()) quicker(false);
+    if (airDue && state.getSubscribedCount()) { // short: it has to fit into one packet, or its end is lost. Before the phone listens it is not said, and stays due
+      toldAir = now; snprintf(words, sizeof words, "v=1 pendant battery=%d charging=%d voice=%d link=%s manner=%s card=%d rec=%d left=%d parts=%s\n", face.board.battery, face.board.charging, face.choice.voice, byCable() ? "cable" : "air", ALL_SOULS[face.choice.soul].key, int(cardFree), face.recording, int(unsent), parts.c_str());
+      state.notify(phone, (const uint8_t *)words, strlen(words)); }
   }
   const bool rests = face.asleep(now) && !face.board.power && !open_ && !inMoment; // it can record like this too
   static uint32_t darkFrom = 0; if (!rests || face.brightness(now)) darkFrom = now;

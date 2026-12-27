@@ -221,6 +221,7 @@ public:
   // A picture is put together from sheets. A sheet is only written again when its words change. The ring, the small circle
   // and the light of a recording are added to each few rows on their way to the screen.
   // ---- All pages at once: icons of glass around Cauta's eyes. A tap opens one; a finger that glides round the circle reads their names
+  size_t heardSoFar() const { return heard.size(); } // for tests: how many letters, not which
   int where() const { return page; } int points() const { return picked; } bool touched() const { return finger.down; }
   bool deaf = false; // the finger comes from a test, not from a hand: it never opens the microphone
   int lit() const { if (first == black()) return SIDE; int n = 0; for (int i = 0; first && i < SIDE * SIDE; i++) n += first[i] != 0; return n; } // for !speed: a page that is empty is quick, too
@@ -1202,7 +1203,7 @@ private:
         c.centred(SMALL, 78, "Mouse", SOFT);
         c.block(MIDDLE, 146, 58, 86, 29, INK); c.block(MIDDLE, 146, 52, 80, 26, 0x07100C); c.line(MIDDLE, 122, MIDDLE, 136, 2.4f, MINT);
         const bool lost_ = gaveUp(now); const char *does[] = {"Connect my Mac", "Looking", lost_ ? "Pair again" : callAt ? "Calling it" : "Call my Mac", "Start"};
-        if (mac == 1) centredLines(c, SMALL, "On your Mac: Settings,\nBluetooth. Is Cauta Pendant\nthere? Forget it first.\nThen connect it.", 258, 340, 4, INK, 32);
+        if (mac == 1) centredLines(c, SMALL, "Mac: Settings, Bluetooth.\nIs Cauta Pendant there?\nClick its i, then Forget.\nThen click Connect.", 258, 340, 4, INK, 32);
         else { c.glass(MIDDLE, 253, 290, 66, 33, MINT, mac == 3 ? 2 : 1.4f); c.centred(TEXT, 263, does[mac & 3], INK); }
         if (mac == 2) c.centred(SMALL, 312, lost_ ? "It does not answer" : "Your Mac is not here", SOFT);
         else if (mac == 3) c.centred(SMALL, 312, "Your Mac is here", SOFT);
