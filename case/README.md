@@ -2,12 +2,14 @@
 
 For the Waveshare ESP32-S3-Touch-AMOLED-1.75. Every shape is made by Python with numpy, with its checks for walls and collisions, so other sizes are a number away.
 
-Three designs: **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is the pebble (13, 14, 15) and the river stone (17, 18), **version 3** is the stone that locks on its chain (19 to 22). What each taught: [How it came about](../docs/versions.md).
+Four designs: **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is the pebble (13, 14, 15) and the river stone (17, 18), **version 3** is the stone that locks on its chain (19 to 22), **version 4** is the smallest one, without a cap (23, 24). What each taught: [How it came about](../docs/versions.md).
 
 ## Which one
 
 | You want | Print | Thick | Time, plastic |
 | --- | --- | --- | --- |
+| **The smallest, with the loudspeaker** (`small.py`), 56 x 73 mm | `print/23-small-with-speaker.3mf` | 24.6 mm | 133 min, 24 g |
+| **The smallest, without it**, 57 x 66 mm | `print/24-small-without-speaker.3mf` | 23.8 mm | 113 min, 21 g |
 | **Print this first: the lock alone**, the pendant's top with cap and hook | `print/19-lock-first.3mf` | | 39 min, 9 g |
 | **The stone that locks** (`lock.py`), layers 0.12 | `print/20-stone-with-lock.3mf` | 24.6 mm | 174 min, 31 g |
 | **The same without a loudspeaker**, 8 mm shorter, for a voice in your earphones | `print/21-stone-without-loudspeaker.3mf` | 24.6 mm | 157 min, 29 g |
@@ -30,6 +32,18 @@ Three designs: **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is 
 The projects are for Bambu Studio (Bambu Lab A1, 0.4 nozzle, PLA, layers 0.16, no supports). Times are its own estimates. For other printers take the `.stl` files; each lies the way it is printed. For daily wear PETG is better.
 
 **Printed so far:** the first ring; the board fits. Both pin tests; the slot with two dots holds the connector. The test of magnets and loudspeaker: three dots hold the magnets, the loudspeaker was a little loose and has less room now. The pegs of the holder and the dock and the back's latches broke in use; the pebble has neither. All others are checked by the program only.
+
+## The smallest (`small`)
+
+![The stone before and the two small ones at the same scale, and three ways to colour them](small.png)
+
+No cap, no connector, no magnets above: the chain goes straight through the pendant. So nothing can come off, and it is lighter: 23 g of plastic when worn, 20 without the loudspeaker; the stone had 32. It is taken off by the chain's clasp and charged through its USB-C port; it does not fit any of the docks here.
+
+**You need** four round magnets of 6 mm for the back. Inside, everything is put together as in the pebble, from step 3. The tray and the strips are its own: do not mix them with older ones.
+
+**It looks smaller still in black**, because glass and case become one. Or print the front in two colours: put it on a plate of its own and add a filament change at 9 mm; print the back and the keys in the second colour.
+
+The program checked it. Nobody has printed it yet.
 
 ## The stone that locks (`lock`)
 

@@ -19,7 +19,9 @@ from make import hyp, cut, both, join, melt, round_both, between, rect
 SPEAKER = (30.3, 7.0, 20.3)  # measured by its owner: across, high (its thickness), deep. It lies with its face to the ground
 MAGNET = (6.0, 3.2)          # diameter measured by its owner, and it fits; length assumed, MEASURE: up to 3 mm goes in, thinner ones on something flat
 MAG_R = MAGNET[0] / 2 + .05  # printed and tried by its owner: three dots hold best
-LOUD = True                  # design: with a loudspeaker. lock.py also makes one without
+LOUD = True                  # design: with a loudspeaker. lock.py and small.py also make one without
+PINS = True                  # design: with the connector and two magnets on top. small.py has neither, its chain goes through it
+HANGS = 30                   # design: the slots of the back's hooks go out to here
 SNUG = (.1, .15)             # design: room for the loudspeaker, on each side and above it. With .2 and .3 it was a little loose
 EDGE_F, EDGE_B = 5.5, 4.5    # design: how round it is in front and behind
 A, TOP, LOW, N = 27.9, 39.0, 39.4, 2.3   # design: the outline, a soft oval
@@ -67,6 +69,13 @@ def foot_(d, x, y, z):                     # room for the loudspeaker, its wire 
     mid = SP_Z + SPEAKER[2] / 2            # seven slots, and a flat channel, so that a table does not close them
     d = cut(d, both(rect(np.abs((x + 1.7) % 3.4 - 1.7), z - mid, .75, 6.5, .75), np.abs(x) - 11.5, y - SP_Y - 1), both(rect(x, z - mid, 60, 7.6), y - FOOT - .8))
     return d
+def pins_(d, x, y, z):                     # room for connector and magnets on top
+    deep = FACE_Z - CONN[2]                # the connector, its solder pins and their wires to the inside
+    d = cut(d, both(rect(x, y - CONN_Y, CONN[0] / 2, CONN[1] / 2, .3), deep - z), both(np.abs(x) - 10.2, between(y, CONN_Y - 1.6, CONN_Y + 1.2), between(z, deep - 1.5, deep + 1)))
+    d = cut(d, both(rect(x, z - deep - .2, 4.0, 1.7, .8), between(y, 20, CONN_Y)))
+    up = pair(x, y, UP_AT)
+    d = cut(d, both(up - BOSS - .15, FACE_Z - UP_H - z), both(up - MAG_R, FACE_Z - UP_H - MAGNET[1] - z))
+    return d
 def front(x, y, z):
     r, out = hyp(x, y), outline(x, y)
     d = np.maximum(pebble(x, y, z), z - DEEP)
@@ -81,16 +90,13 @@ def front(x, y, z):
         a, c = m.turned(x, y, g); d = cut(d, both(np.abs(c) - 4.6, between(z, 6.9, 10.3), 23 - a, out + 1.6))
         for b in (-8, 0, 8):
             a, c = m.turned(x, y, g + b); d = cut(d, np.maximum(hyp(c, z - 8.6) - .8, 23 - a))
-    deep = FACE_Z - CONN[2]                # the connector, its solder pins and their wires to the inside
-    d = cut(d, both(rect(x, y - CONN_Y, CONN[0] / 2, CONN[1] / 2, .3), deep - z), both(np.abs(x) - 10.2, between(y, CONN_Y - 1.6, CONN_Y + 1.2), between(z, deep - 1.5, deep + 1)))
-    d = cut(d, both(rect(x, z - deep - .2, 4.0, 1.7, .8), between(y, 20, CONN_Y)))
-    up, down = pair(x, y, UP_AT), pair(x, y, DOWN_AT)
-    d = cut(d, both(up - BOSS - .15, FACE_Z - UP_H - z), both(up - MAG_R, FACE_Z - UP_H - MAGNET[1] - z))
+    if PINS: d = pins_(d, x, y, z)
+    down = pair(x, y, DOWN_AT)
     d = cut(d, both(down - DOWN_R - .15, DEEP - DOWN_H - .2 - z), both(down - MAG_R, DEEP - DOWN_H - .2 - MAGNET[1] - z))
     if LOUD: d = foot_(d, x, y, z)
     d = cut(d, both(between(np.abs(x), 12, DOWN_AT[0]), np.abs(y - DOWN_AT[1]) - DOWN_R - .15, DEEP - DOWN_H - .2 - z))
     d = cut(d, both(down - DOWN_R - .15 - CLICK[0], np.abs(z - DEEP + DOWN_H - CLICK[1]) - CLICK[2] / 2 - .1))
-    d = cut(d, both(hooks(x, y, HOOK + .3), between(r, 24, 30), between(z, DEEP - 3.9, DEEP - 1.6), -y))
+    d = cut(d, both(hooks(x, y, HOOK + .3), between(r, 24, HANGS), between(z, DEEP - 3.9, DEEP - 1.6), -y))
     for g in (225, 315):                   # small marks inside. Drill 2 mm there when a wire to the ear or the jaw comes one day
         a, c = m.turned(x, y, g); d = cut(d, np.maximum(hyp(c, z - 9) - 1.0, both(a - 25.4, 23 - a)))
     return cut(d, both(np.abs(x) - 5, DEEP - .9 - z, y - FOOT - 1.0))              # to open it with a fingernail

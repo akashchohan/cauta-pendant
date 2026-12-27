@@ -74,6 +74,12 @@ Worn for a day, the river stone below fell off its chain: two small magnets are 
 
 **The voice** sounded like a robot. Part of that was the program: it made 48,000 samples a second into 16,000 by simple averages, so the sharp part of every "s" came back as a tone that was never there, and at high volume the chip cut the tops off. Now a real filter does it, deep sounds that so small a loudspeaker only rattles with are left out, and nothing is louder than it can be. And with earphones joined to the iPhone the voice comes out there.
 
+## Version 4: the smallest
+
+![The stone before and the two small ones at the same scale](../case/small.png)
+
+A pendant should be small and light. What could go: the cap, the connector, four magnets and the second wall around them. Now the chain runs through the pendant itself. 56 x 73 mm with the loudspeaker ([23](../case/print/23-small-with-speaker.3mf)), 57 x 66 without ([24](../case/print/24-small-without-speaker.3mf)). What it costs: it comes off by the chain's clasp only, and charges by cable. Checked by the program, not printed yet.
+
 ## The river stone
 
 ![The river stone from three sides](../case/ideas/river-stone.jpg)
