@@ -90,6 +90,10 @@ A pendant should be small and light. What could go: the cap, the connector, four
 
 [Other places for battery and loudspeaker](../case/ideas/layouts.png), at the same scale: the battery above the screen instead of behind it makes the pendant 3 mm thinner and much longer, because the plugs on the board still need their height.
 
+![The loudspeaker behind the board and the battery below the screen, with three batteries](../case/ideas/chin.png)
+
+Better, and its owner's idea: the loudspeaker lies on the board between its sockets, and the battery sits below the screen, where there is depth for a thick one. Drawn with the real sizes, not built yet. The loudspeaker would sound through slots at both sides.
+
 ## The river stone
 
 ![The river stone from three sides](../case/ideas/river-stone.jpg)
