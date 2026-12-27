@@ -2,12 +2,16 @@
 
 For the Waveshare ESP32-S3-Touch-AMOLED-1.75. Every shape is made by Python with numpy, with its checks for walls and collisions, so other sizes are a number away.
 
-Two designs: **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is the pebble (13, 14, 15). What each taught: [How it came about](../docs/versions.md).
+Three designs: **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is the pebble (13, 14, 15) and the river stone (17, 18), **version 3** is the stone that locks on its chain (19 to 22). What each taught: [How it came about](../docs/versions.md).
 
 ## Which one
 
 | You want | Print | Thick | Time, plastic |
 | --- | --- | --- | --- |
+| **Print this first: the lock alone**, the pendant's top with cap and hook | `print/19-lock-first.3mf` | | 39 min, 9 g |
+| **The stone that locks** (`lock.py`), layers 0.12 | `print/20-stone-with-lock.3mf` | 24.6 mm | 174 min, 31 g |
+| **The same without a loudspeaker**, 8 mm shorter, for a voice in your earphones | `print/21-stone-without-loudspeaker.3mf` | 24.6 mm | 157 min, 29 g |
+| Its stand for the dock, for both. The box is `dock_base.stl` as before | `print/22-lock-dock.3mf` | | 63 min, 23 g |
 | **Before the pebble: your magnets and loudspeaker** | `print/13-magnet-and-speaker-test-first.3mf` | | 15 min, 3 g |
 | **The pebble: battery, loudspeaker, keys, magnets** | `print/14-pebble.3mf` | 24.6 mm | 103 min, 30 g |
 | **Print this first: three lengths of the keys, and the pebble's lower end** | `print/16-keys-and-click-first.3mf` | | 36 min, 6 g |
@@ -26,6 +30,19 @@ Two designs: **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is th
 The projects are for Bambu Studio (Bambu Lab A1, 0.4 nozzle, PLA, layers 0.16, no supports). Times are its own estimates. For other printers take the `.stl` files; each lies the way it is printed. For daily wear PETG is better.
 
 **Printed so far:** the first ring; the board fits. Both pin tests; the slot with two dots holds the connector. The test of magnets and loudspeaker: three dots hold the magnets, the loudspeaker was a little loose and has less room now. The pegs of the holder and the dock and the back's latches broke in use; the pebble has neither. All others are checked by the program only.
+
+## The stone that locks (`lock`)
+
+![Both versions, the hook, and the lock in three steps](lock.png)
+
+The stone before it fell off its chain: two magnets were all that held it. Now the chain runs through a **hook**, and the hook reaches behind a lip inside the pendant. The pendant's own weight keeps it there. 58 x 78 x 24.6 mm with the loudspeaker, 58 x 70 without; the stone before was 64 x 78.
+
+1. **Print 19 first**, 39 minutes, and try it on your chain with two magnets in the top and two in the cap. Which side of a magnet looks where: as in the pebble below.
+2. The hook goes into the cap from its flat side, its toe towards the top. Then thread the chain through both; from now on the hook cannot come out.
+3. **To put it on:** hold the pendant 2 mm high against the cap, let the magnets pull it in, let it down. It clicks.
+4. **To take it off:** hold the cap, pull the pendant lightly away from it, push it up.
+
+The hook is printed on its side and solid (the print files say so), because layers hold least where they are pulled apart. The program checked that it goes in, that it slides, and that it cannot be pulled off, dragged down or pushed up without pulling. By calculation the hook bears about 200 N; **nobody has printed it or pulled at it yet.** Everything inside is put together as in the pebble. The connector's second half is no longer needed in the cap, only in the dock.
 
 ## The pebble (`pebble`)
 

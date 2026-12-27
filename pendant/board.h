@@ -365,5 +365,5 @@ public:
       if (mouth) mouthRests();
       i2s_channel_disable(in); i2s_channel_disable(out); return; }
     i2s_channel_enable(out); i2s_channel_enable(in); delay(5); wakes(); volume(loud); }
-  void volume(int percent) { loud = percent; put(SPEAKER, 0x32, percent ? percent * 256 / 100 - 1 : 0); }
+  void volume(int percent) { loud = percent; put(SPEAKER, 0x32, percent ? std::min(percent, 75) * 256 / 100 - 1 : 0); } // more than 75 is made louder by Mouth, which never cuts a peak
 };

@@ -18,6 +18,7 @@
 #include "mouse.h"
 #include "apple.h"
 #include "nap.h"
+#include "mouth.h"
 
 SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 
@@ -175,7 +176,7 @@ void sounding(void *) {
       if (!loud) { digitalWrite(AMPLIFIER, HIGH); loud = true; }
       quiet = 0;
       memset((uint8_t *)play + got, 0, sizeof play - got);
-      sum = 0;
+      static Mouth mouth; mouth.shape(play, FRAME, Mouth::gain(sounds.loud)); sum = 0;
       for (int i = 0; i < FRAME; i++) { both[2 * i] = both[2 * i + 1] = play[i]; sum += float(play[i]) * play[i]; }
       if (!open_) level = sqrtf(sum / FRAME) / 32768;
     } else {
@@ -571,7 +572,7 @@ void setup() {
   face.callMac = [] { callsFrom = millis() | 1; again = true; };
   face.findMac = [] { kept.putBool("find", true); delay(100); ESP.restart(); }; // the radio learns to be a mouse only when it starts
   face.sings = [](int one) { return songs.press(one); }; face.picksUp = [](uint32_t id, bool yes) { return calls.act(id, yes); }; face.choice.tells = kept.getBool("tells", true);
-  face.louder = [] { sounds.volume(face.choice.loud * 85 / 100); }; // above that this small loudspeaker rattles
+  face.louder = [] { sounds.volume(face.choice.loud * 82 / 100); }; // at most 9 dB more than the chip plays by itself: more would sound pressed
   face.sound = [](int what) { if (what == 1) chime = CHIME; else if (!echo && echoed && !open_) echo = 1; };
   face.say = tell;
   face.hush = [] { xStreamBufferReset(playing); };
@@ -836,7 +837,7 @@ void loop() {
   }
   face.board.echo = echo;
   if (face.board.code != code) { face.board.code = code; face.wake(now); face.fresh = true; }
-  face.board.loud = level;
+  face.board.loud = std::max(float(level), face.mouthing(now));
 
   { // the app sleeps in a pocket: a finger wakes it, and it stays awake as long as something goes on
     static uint32_t called = 0, still = 0;

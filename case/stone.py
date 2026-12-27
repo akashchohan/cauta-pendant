@@ -3,7 +3,7 @@
 
     python3 stone.py         build the parts and check that everything fits (with words: only parts with one of them in their name)
 
-The outline was searched by the computer: the smallest one that is round everywhere and leaves .9 mm around every part. Nobody has printed it."""
+The outline was searched by the computer: the smallest one that is round everywhere and leaves .9 mm around every part. Printed and worn; it fell off its chain, see lock.py."""
 import sys
 import numpy as np
 import make as m

@@ -27,6 +27,12 @@ kept = []
 for sound in (hiss, hiss + hum + hiss):
     open("in.pcm", "wb").write(sound); subprocess.run(["./day", "in.pcm", "c"], check=True, capture_output=True); kept.append(os.path.getsize("c") // 165 / 50)
 print(f"sound: {20 * math.log10(loud / off):.0f} dB clean after packing; kept {kept[0]:.1f} s of 20 s hiss, {kept[1]:.1f} s around 6 s of voice")
+def spoken(volume, low, high): # two tones together, as loud as a loud voice: how much of each comes out, and what is new
+    at = [i / 16000 for i in range(16000)]; open("in.pcm", "wb").write(array.array("h", (int(9000 * math.sin(6.28318530718 * low * t) + 9000 * math.sin(6.28318530718 * high * t)) for t in at))); subprocess.run(["./pack", str(volume), "in.pcm", "c"], check=True)
+    out = array.array("h", open("c", "rb").read())[8000:16000]; n = len(out); part = lambda f: 2 / n * math.hypot(sum(v * math.sin(6.28318530718 * f * i / 16000) for i, v in enumerate(out)), sum(v * math.cos(6.28318530718 * f * i / 16000) for i, v in enumerate(out)))
+    a, b = part(low), part(high); return a, b, max(map(abs, out)), 20 * math.log10(math.sqrt(sum(v * v for v in out) / n * 2 / (a * a + b * b)) or 1)
+rumble, voice, most, _ = spoken(60, 60, 1000); assert rumble < 1000 and 8700 < voice < 9300, (rumble, voice)
+_, _, most, new = spoken(82, 400, 1000); assert most <= 29001 and new < .05, (most, new); print(f"loudspeaker: 60 Hz {20 * math.log10(rumble / 9000):.0f} dB, 1000 Hz as it was; at full volume no peak above {most}")
 assert loud > 10 * off and kept[0] < 1 and 5.5 < kept[1] < 12
 E
 }

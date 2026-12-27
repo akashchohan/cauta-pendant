@@ -19,6 +19,7 @@ from make import hyp, cut, both, join, melt, round_both, between, rect
 SPEAKER = (30.3, 7.0, 20.3)  # measured by its owner: across, high (its thickness), deep. It lies with its face to the ground
 MAGNET = (6.0, 3.2)          # diameter measured by its owner, and it fits; length assumed, MEASURE: up to 3 mm goes in, thinner ones on something flat
 MAG_R = MAGNET[0] / 2 + .05  # printed and tried by its owner: three dots hold best
+LOUD = True                  # design: with a loudspeaker. lock.py also makes one without
 SNUG = (.1, .15)             # design: room for the loudspeaker, on each side and above it. With .2 and .3 it was a little loose
 EDGE_F, EDGE_B = 5.5, 4.5    # design: how round it is in front and behind
 A, TOP, LOW, N = 27.9, 39.0, 39.4, 2.3   # design: the outline, a soft oval
@@ -59,6 +60,13 @@ def hooks(x, y, half): return np.min([np.abs(m.turned(x, y, a)[1]) for a in HOOK
 def at_keys(x, y, side=0): return [(*m.turned(x, y, a), s)[:2 + side] for a, s in zip(m.BTN_ANGLE, (1, -1))]     # side: to the middle of the pendant, away from cap and magnets
 
 # ================= the pendant =================
+def foot_(d, x, y, z):                     # room for the loudspeaker, its wire and its sound
+    d = cut(d, both(np.abs(x) - SPEAKER[0] / 2 - SNUG[0], between(y, SP_Y, SP_Y + SPEAKER[1] + SNUG[1]), SP_Z - z), both(np.abs(x) - 8, between(y, SP_Y, -22), SP_Z - z))
+    X = np.abs(x)                          # the loudspeaker's wire: from the middle of its side (either one), around the corner, over it, to the inside
+    d = cut(d, both(between(X, 15, 17.4), between(y, SP_Y + 2.4, -25.2), WIRE_Z - z), both((X + y + 9.0) / 2 ** .5, between(X, 13, 17.4), -26 - y, WIRE_Z - z), both(between(X, 7, 14.9), between(y, -26, -23.9), WIRE_Z - z))
+    mid = SP_Z + SPEAKER[2] / 2            # seven slots, and a flat channel, so that a table does not close them
+    d = cut(d, both(rect(np.abs((x + 1.7) % 3.4 - 1.7), z - mid, .75, 6.5, .75), np.abs(x) - 11.5, y - SP_Y - 1), both(rect(x, z - mid, 60, 7.6), y - FOOT - .8))
+    return d
 def front(x, y, z):
     r, out = hyp(x, y), outline(x, y)
     d = np.maximum(pebble(x, y, z), z - DEEP)
@@ -79,13 +87,9 @@ def front(x, y, z):
     up, down = pair(x, y, UP_AT), pair(x, y, DOWN_AT)
     d = cut(d, both(up - BOSS - .15, FACE_Z - UP_H - z), both(up - MAG_R, FACE_Z - UP_H - MAGNET[1] - z))
     d = cut(d, both(down - DOWN_R - .15, DEEP - DOWN_H - .2 - z), both(down - MAG_R, DEEP - DOWN_H - .2 - MAGNET[1] - z))
-    d = cut(d, both(np.abs(x) - SPEAKER[0] / 2 - SNUG[0], between(y, SP_Y, SP_Y + SPEAKER[1] + SNUG[1]), SP_Z - z), both(np.abs(x) - 8, between(y, SP_Y, -22), SP_Z - z))
+    if LOUD: d = foot_(d, x, y, z)
     d = cut(d, both(between(np.abs(x), 12, DOWN_AT[0]), np.abs(y - DOWN_AT[1]) - DOWN_R - .15, DEEP - DOWN_H - .2 - z))
-    X = np.abs(x)                          # the loudspeaker's wire: from the middle of its side (either one), around the corner, over it, to the inside
-    d = cut(d, both(between(X, 15, 17.4), between(y, SP_Y + 2.4, -25.2), WIRE_Z - z), both((X + y + 9.0) / 2 ** .5, between(X, 13, 17.4), -26 - y, WIRE_Z - z), both(between(X, 7, 14.9), between(y, -26, -23.9), WIRE_Z - z))
     d = cut(d, both(down - DOWN_R - .15 - CLICK[0], np.abs(z - DEEP + DOWN_H - CLICK[1]) - CLICK[2] / 2 - .1))
-    mid = SP_Z + SPEAKER[2] / 2            # seven slots, and a flat channel, so that a table does not close them
-    d = cut(d, both(rect(np.abs((x + 1.7) % 3.4 - 1.7), z - mid, .75, 6.5, .75), np.abs(x) - 11.5, y - SP_Y - 1), both(rect(x, z - mid, 60, 7.6), y - FOOT - .8))
     d = cut(d, both(hooks(x, y, HOOK + .3), between(r, 24, 30), between(z, DEEP - 3.9, DEEP - 1.6), -y))
     for g in (225, 315):                   # small marks inside. Drill 2 mm there when a wire to the ear or the jaw comes one day
         a, c = m.turned(x, y, g); d = cut(d, np.maximum(hyp(c, z - 9) - 1.0, both(a - 25.4, 23 - a)))
@@ -205,7 +209,7 @@ NAME = {
 }
 m.PARTS.update(NAME)
 
-def fits():
+def fits(skip=()):
     d, p = m.disc, m.points
     case = lambda *a: join(front(*a), tray(*a), back(*a)); with_cap = lambda *a: join(case(*a), cap(*a))
     half = lambda z0, z1: p(-CONN[0] / 2 + .2, CONN[0] / 2 - .2, CONN_Y - CONN[1] / 2, CONN_Y + CONN[1] / 2, z0, z1)
@@ -238,7 +242,8 @@ def fits():
         'USB-C cable while docked': (lambda *a: join(stand(*stand_up(*a)), o.base(*stand_up(*a))), p(27, 75, -6.7, 6.7, m.USB_Z - 3.9, m.USB_Z + 3.9)),
         'stand against box': (lambda *a: both(stand(*a), o.base(*a)), p(-31, 31, -17, 41, 6, 11, .4))}
     print('Smallest distance in mm (below 0 = collision):')
-    for name, (f, pts) in tests.items(): print(f'  {name:26s} {f(*pts).min():6.2f}')
+    for name, (f, pts) in tests.items():
+        if not any(w in name for w in skip): print(f'  {name:26s} {f(*pts).min():6.2f}')
     print(f'{2 * A:.1f} x {TOP - FOOT:.1f} x {w.LIP + END:.1f}; in the dock {stand_up(0, FOOT, 0)[2]:.0f} high')
 
 if __name__ == '__main__':

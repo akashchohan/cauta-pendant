@@ -66,8 +66,16 @@ How to put either together: [case/README.md](../case/README.md). The Python that
 
 How all of it works inside: [how-it-works.md](how-it-works.md). What was never tried: [What is not done](../README.md#what-is-not-done).
 
-## An idea: the river stone
+## Version 3: the stone that locks
+
+![Both versions, the hook, and the lock in three steps](../case/lock.png)
+
+Worn for a day, the river stone below fell off its chain: two small magnets are not enough for something that moves. Now the chain itself holds a hook, the hook holds the pendant, and the magnets only pull it into place. The outside got 6 mm narrower. There is also one without the loudspeaker, 8 mm shorter. Print files [19](../case/print/19-lock-first.3mf) (the lock alone, first), [20](../case/print/20-stone-with-lock.3mf), [21](../case/print/21-stone-without-loudspeaker.3mf) and [22](../case/print/22-lock-dock.3mf). Checked by the program, not printed yet.
+
+**The voice** sounded like a robot. Part of that was the program: it made 48,000 samples a second into 16,000 by simple averages, so the sharp part of every "s" came back as a tone that was never there, and at high volume the chip cut the tops off. Now a real filter does it, deep sounds that so small a loudspeaker only rattles with are left out, and nothing is louder than it can be. And with earphones joined to the iPhone the voice comes out there.
+
+## The river stone
 
 ![The river stone from three sides](../case/ideas/river-stone.jpg)
 
-The inside of the pebble in a rounder, lopsided outside, 64 x 78 x 24.6 mm. A computer searched the smallest smooth outline around all parts. The check in `stone.py` finds no collision, but nobody has printed it. [Its parts](../case/stone.png), [print file](../case/print/17-river-stone.3mf), and [five other ideas](../case/ideas/pendant-ideas.jpg), which are only pictures.
+The inside of the pebble in a rounder, lopsided outside, 64 x 78 x 24.6 mm. A computer searched the smallest smooth outline around all parts. The check in `stone.py` finds no collision, and it was printed and worn. [Its parts](../case/stone.png), [print file](../case/print/17-river-stone.3mf), and [five other ideas](../case/ideas/pendant-ideas.jpg), which are only pictures.

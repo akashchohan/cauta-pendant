@@ -83,6 +83,7 @@ public:
     else if (name == "text") { const bool low = scroll >= mostText() - 30 || !texts.came; if (texts.chat(words)) { if (low && page == TEXTS && !finger.down) scroll = mostText(), speed = 0; renew(1 << TEXTS); } return; }
     else if (name == "unread") { const int n = atoi(words.c_str()); if (n != unread) { unread = n; mark(sheets[4], iconRows(TEXTS)); renew(1 << HOME); } return; }
     else if (name == "quick") { texts.quick = words.empty() ? std::vector<std::string>{} : Texts::cut(words, '\n'); if (quicks) renew(1 << TEXTS); return; }
+    else if (name == "elsewhere") { const bool is = words == "1"; if (is != elsewhere) elsewhere = is, elsewhereAt = now; return; } // its voice comes out of the earphones that are joined to the iPhone
     else if (name == "arrived") { if (const std::string n = part(words, 2); n.empty() || n != toldNews) toldNews = n, wrote("whatsapp", part(words, 0), part(words, 1), "", now); return; } // id, name, number: both lines may tell it
     else return; // a fact this version does not show
     again(); // the pages stay as they are, ready for later
@@ -231,7 +232,9 @@ public:
   // ---- Every moment ----
   bool quiet() const { return hidden || mood == "rest" || (mood == "done" && answer.empty()); } // done, but its words are not here: they were from before a restart
   bool plain(uint32_t) const { return !board.code && ask.empty() && note.empty() && !calls_in() && !mail.at && (typing || mousing ? !talking || dictates : !talking && quiet()); } // the pages are in view
-  bool speaks() const { return choice.loud > 0; } // there is no switch that could be hit by mistake: without any volume the words are shown
+  bool elsewhere = false; uint32_t elsewhereAt = 0; // the sound itself is not here then, so the mouth moves by itself
+  float mouthing(uint32_t now) { if (elsewhere && ago(elsewhereAt, now) > 180000) elsewhere = false; return elsewhere && (mood == "speaking" || mood == "answering") ? .055f * (.55f + .45f * sinf(now / 61.f)) * (.6f + .4f * sinf(now / 233.f)) : 0; }
+  bool speaks() const { return choice.loud > 0 || elsewhere; } // there is no switch that could be hit by mistake: without any volume the words are shown
   bool voiced() const { return speaks() && !reads && !hidden && (mood == "answering" || mood == "speaking" || (mood == "done" && now_ && !answer.empty())); } // it speaks with its face. The board before its feet shows what it says; a tap there makes it large
   // It said everything: then it is at home again. No sound came, because the computer that makes the voice is away: the words are shown, so no answer is lost
   void spoken(uint32_t now) {
