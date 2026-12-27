@@ -11,7 +11,7 @@ struct Soul {
   float pace, sway;            // how often it looks somewhere else, and how much it rocks
   bool grins, blushes, glasses;
 };
-constexpr int SOULS = 8;
+constexpr int FIGURES = 8, ECLIPSE = FIGURES, SOULS = FIGURES + 1; // the last one is no figure but Cauta's own sign (eclipse.h). It speaks as Cauta itself
 constexpr Soul ALL_SOULS[SOULS] = {
   {"cauta", "Cauta", "Hey, Cauta here", "Whoa!", "That feels nice", "I'll sit here", "Oh, hello!", 0xDFFFF0, MINT, LIME, 54, 80, 0, 0, 0, 0, 34, 48, 0, 1, 1, false, false, false},
   {"romantic", "Romantic", "Hey you, I'm here", "Hold me", "Don't stop", "I'll wait for you", "I dreamt of you", 0xFFE8EE, 0xFF8DAE, 0xFFC09C, 56, 74, 0, .14f, .14f, -9, 36, 52, 0, .8f, 1.5f, false, true, false},
@@ -21,4 +21,5 @@ constexpr Soul ALL_SOULS[SOULS] = {
   {"chill", "Chill", "Hey... I'm here", "Easy, easy", "Niiice", "Ahh, my chair", "Morning already?", 0xDDF5FF, 0x58B9E9, 0x8FE3D0, 58, 74, 0, .46f, .46f, 0, 38, 48, 8, .45f, 1.8f, false, false, false},
   {"attitude", "Attitude", "It's me. Lucky you", "Excuse me?", "Fine. Go on", "Call me later", "I need my sleep", 0xF2E6FF, 0xB985F6, 0xFF8FC8, 54, 74, 0, .44f, .12f, 6, 38, 34, 26, .9f, .8f, false, false, false},
   {"wise", "Wise", "Hello, my friend", "Breathe", "Kindness warms", "Let us rest", "Rest is wise", 0xFFF7E2, 0xE6CB90, 0xCFE8D8, 44, 60, 0, .12f, .12f, -4, 34, 38, 0, .5f, .7f, false, false, true},
+  {"eclipse", "Eclipse", "Hey, Cauta here", "Whoa!", "That feels nice", "I'll wait here", "Oh, hello!", 0xFFFFFF, 0xC9CCD1, 0x8A8E94, 54, 80, 0, 0, 0, 0, 34, 48, 0, 1, 1, false, false, false},
 };

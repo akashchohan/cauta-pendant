@@ -12,6 +12,7 @@
 #include "paint.h"
 #include "souls.h"
 #include "figure.h"
+#include "eclipse.h"
 #include "slumber.h"
 #include "texts.h"
 
@@ -442,7 +443,7 @@ private:
       shades.of_(soul().above, soul().below); first = sheet(4, -7, [this, now](Canvas &c) { icons(c, now); });
       if (plush()) middle(now);
       const int next = std::max(picked, 0); if (sheets[next % 3].key != next || sheets[next % 3].stale) pageSheet(next, now, 6); // what the finger is on is made ready before it is lifted
-      glide_(.35f, .22f, linked(now) ? .5f : .2f, 0, linked(now) ? tone() : SOFT, linked(now) ? LIME : SOFT);
+      glide_(.35f, .22f, linked(now) ? .5f : .2f, 0, linked(now) ? tone() : SOFT, linked(now) ? second_() : SOFT);
       return true;
     }
     if (pages) {
@@ -455,7 +456,7 @@ private:
         else if (page == LIGHT && !lamps.empty()) for (int one : {1, 2}) if (one != sub && (sheets[one - 1].key != -7 - one || sheets[one - 1].stale)) { subSheet(one, 4); break; }
       }
       dots = !sub && page != MOODS && !(page == TEXTS && !texts.open.empty());
-      glide_(.35f, .22f, linked(now) ? .5f : .2f, 0, linked(now) ? tone() : SOFT, linked(now) ? LIME : SOFT);
+      glide_(.35f, .22f, linked(now) ? .5f : .2f, 0, linked(now) ? tone() : SOFT, linked(now) ? second_() : SOFT);
       return true;
     }
     const bool hears = talking || mood == "listening";
@@ -829,7 +830,7 @@ private:
     const int n = picked > 0 && !apps && page == MOODS ? picked - 1 : choice.soul % SOULS; const bool picks = picked > 0 && !apps && page == MOODS;
     if (plush()) { // all of them look out of their windows
       c.centred(TEXT, MIDDLE + 9, ALL_SOULS[n].name, INK);
-      for (int k = 0; k < SOULS; k++) { const auto at = seat(k + 1, ROUND + 14, SOULS); const float x = MIDDLE + at[0], y = MIDDLE + at[1]; if (!c.sees(y - 50, y + 50)) continue; c.disc(x, y, 47, k == n ? cloth(k) : 0x232123); c.disc(x, y, 44.5f, 0x151415); album.portrait(c, k, x, y, 44); }
+      for (int k = 0; k < SOULS; k++) { const auto at = seat(k + 1, ROUND + 14, SOULS); const float x = MIDDLE + at[0], y = MIDDLE + at[1]; if (!c.sees(y - 50, y + 50)) continue; c.disc(x, y, 47, k == n ? cloth(k) : 0x232123); c.disc(x, y, 44.5f, 0x151415); if (k == ECLIPSE) Eclipse::paint(c, STILL, x, y, 29); else album.portrait(c, k, x, y, 44); }
       return; }
     mini(c, MIDDLE, 216, ALL_SOULS[n], 2.1f); c.centred(SMALL, 296, ALL_SOULS[n].name, picks ? INK : SOFT);
     for (int k = 0; k < SOULS; k++) {
@@ -911,21 +912,33 @@ public:
   struct Told : std::atomic<uint32_t> { Told() : std::atomic<uint32_t>(0) {} Told(const Told &o) : std::atomic<uint32_t>(o.load()) {} using std::atomic<uint32_t>::operator=; } coming; const uint8_t *shelf = nullptr; std::function<void(int)> bring = [](int) {}; // the board unpacks one of them to `shelf` and says here who, in the highest eight bits, and how much of it is there
   bool useAlbum(const void *data, size_t size) { album.open(data, size); Canvas::shiny = !plush(); remake = true; return plush(); }
   void arrives(uint32_t now) { // the one that was chosen is fetched, and stands there as soon as it can
-    if (!plush()) return; const int who = choice.soul % SOULS; const size_t size = album.one(who).whole;
+    if (!plush()) return; const int who = choice.soul % SOULS;
+    if (eclipsed()) { if (who != called) { called = who; complete = false; figure.close(); actor = small = {}; named = -1; stood.pose = {}; grown = 1; greetAt = now | 1; again(); } return; } // nothing to fetch
+    const size_t size = album.one(who).whole;
     if (who != called) { called = who; complete = false; figure.close(); actor = small = {}; named = -1; stood.pose = {}; coming = uint32_t(who) << 24; again(); bring(who); }
     const uint32_t is = coming; const size_t loaded = int(is >> 24) == who ? is & 0xFFFFFF : 0; if (complete || !loaded) return;
     if (!figure.here() && figure.open(shelf, size, loaded)) grown = 0, stood.vt = 0, again();
     if (figure.here() && loaded >= size) { complete = true; greetAt = now | 1; } }
   int called = -1; bool complete = false;
+  Eclipse sun; bool eclipsed() const { return plush() && choice.soul % SOULS == ECLIPSE; }
   std::string acts() const { char out[90]; snprintf(out, sizeof out, "who=%d whole=%d plays=%d picture=%d lean=%d tall=%d", called, complete, actor.plays(), stood.pose.frame, stood.pose.lean, stood.pose.tall); return out; }
 private:
   static const uint16_t *black() { static const uint16_t none = 0; return &none; } // a page that is black and needs no memory
   Actor actor; bool offers = false, poked = false; uint32_t slept = 0; // offers: the board with its words
   struct { Figure::Pose pose; std::string top, low, tape; bool amber = false, waves = false; std::string board; int cell = -1; float lean = 0, vl = 0, tall = 1, vt = 0, right = 0, up = 0; uint32_t at = 0;  } stood;
   static constexpr float TOP = 60, BENEATH = 428, SWING = 416, BOARD = 372; // where its words stand: above it while the waves are below
-  static Colour cloth(int n) { static constexpr Colour ALL[] = {0xA9D6BA, 0xEBA9B5, 0xEBC55F, 0x7F97C6, 0xEA9560, 0x95BFDC, 0xB8A3DF, 0xDFCDA8}; return ALL[n % 8]; } // the colours of their pile
+  static Colour cloth(int n) { static constexpr Colour ALL[] = {0xA9D6BA, 0xEBA9B5, 0xEBC55F, 0x7F97C6, 0xEA9560, 0x95BFDC, 0xB8A3DF, 0xDFCDA8, 0xC9CCD1}; return ALL[n % SOULS]; } // the colours of their pile
   Colour wool() const { return cloth(choice.soul); } Colour tone() const { return plush() ? wool() : MINT; } // every page wears the colour of who it is
-  Colour moss() const { return mix(wool(), 0, .42f); }
+  Colour moss() const { return mix(wool(), 0, .42f); } Colour second_() const { return eclipsed() ? soul().second : LIME; }
+  // Cauta's sign in the place of a figure
+  static inline const Eclipse::Pose STILL = {}; static constexpr float SUN = 108, SUN_Y = 238; uint32_t greeted = 0;
+  Eclipse::Mood shows(uint32_t now) { // what it does at this moment, as a figure would
+    const int does = wants(now); if (!ask.empty() || calls_in() || rang) return Eclipse::ASKS;
+    switch (does) { case Figure::LISTENS: return Eclipse::LISTENS; case Figure::THINKS: return Eclipse::THINKS; case Figure::SPEAKS: return Eclipse::SPEAKS; case Figure::SLEEPS: return Eclipse::SLEEPS; case Figure::DIZZY: return Eclipse::SPINS; case Figure::JOY: case Figure::GLAD: return does == Figure::JOY || busy_(now) >= 0 ? Eclipse::GLAD : Eclipse::REST; default: return Eclipse::REST; } }
+  bool shines(uint32_t now, float passed) { // the moon turns to a finger, and swings when the pendant is moved
+    if (greetAt && greeted != greetAt) greeted = greetAt, sun.wake();
+    const bool near_ = finger.down && !choosing && !talking; const float look_ = near_ ? atan2f(SUN_Y - finger.y, finger.x - MIDDLE) : Eclipse::UP - stood.lean * .04f;
+    return sun.go(passed, shows(now), loud, look_, stood.tall, breathes(now) && breathAt && !breathDone(now) ? breath(now) : -1); }
   uint32_t stirAt = 0; static constexpr uint32_t PATIENCE = 10000; // since when nothing has happened, and how long it waits until it sits down
   int wants(uint32_t now) { // what it does at this moment
     const int does = busy_(now); if (does >= 0 || !stirAt || finger.down || choosing) stirAt = now | 1; if (does >= 0) return does;
@@ -953,12 +966,13 @@ private:
   void stands(uint32_t now, const std::string &says, bool waves) {
     slept = 0;
     const bool there = first_ == black() && stood.pose.frame >= 0; const Rows others = there ? dirty : ALL_ROWS; const float passed = stood.at ? now - stood.at : 0; const auto was = stood.pose;
-    if (!stood.at || ago(stood.at, now) > 700) stirAt = now | 1; // it has just come into view
-    const bool is = figure.here(), moves = is && swings(now); if (is) { const int wish = wants(now); actor.go(figure, std::min(passed, 200.f), complete ? wish : int(Figure::REST), loud); } else stood.at = now | 1;
+    const bool star = eclipsed(); if (!stood.at || ago(stood.at, now) > 700) { stirAt = now | 1; if (star) sun.wake(); } // it has just come into view
+    const bool is = star || figure.here(), moves = is && swings(now); if (star) {} else if (is) { const int wish = wants(now); actor.go(figure, std::min(passed, 200.f), complete ? wish : int(Figure::REST), loud); } else stood.at = now | 1;
     if (const int is_ = actor.plays(); is_ != played) { if (is_ == Figure::SITS && played == Figure::REST) tells(soul().sits, now); else if (is_ == Figure::SITS && played == Figure::SLEEPS) tells(soul().wakes, now); played = is_; }
     const bool rolled = rolling, turns = carousel(passed);
-    stood.pose = {is ? actor.frame(figure) : -1, moves ? int(lroundf(stood.lean)) : 0, moves ? breathes(now) ? int(lroundf(stood.tall * 256)) : int(lroundf(stood.tall * 128)) * 2 : 256, int(lroundf(roll * BESIDE)), bodyTo()};
-    Figure::Part part; if (is) part = figure.differs(was, stood.pose); if (rolled || turns) part.add(84, 400, 0, SIDE);
+    const bool shone = star && shines(now, passed);
+    if (star) stood.pose = {0}; else stood.pose = {is ? actor.frame(figure) : -1, moves ? int(lroundf(stood.lean)) : 0, moves ? breathes(now) ? int(lroundf(stood.tall * 256)) : int(lroundf(stood.tall * 128)) * 2 : 256, int(lroundf(roll * BESIDE)), bodyTo()};
+    Figure::Part part; if (shone) { const float r = sun.reach(SUN); part.add(SUN_Y - r, SUN_Y + r, int(MIDDLE - r), int(MIDDLE + r) + 1); } else if (is && !star) part = figure.differs(was, stood.pose); if (rolled || turns) part.add(84, 400, 0, SIDE);
     look.waves += ((waves ? 1 : 0) - look.waves) * .3f; if (!waves && look.waves < .03f) look.waves = 0;
     if (look.waves > 0 || stood.waves) { part.add(SWING - 23, SWING + 23, int(MIDDLE - SPAN) - 2, int(MIDDLE + SPAN) + 3); threads(now, SWING, 15); }
     const bool waved = stood.waves; stood.waves = look.waves > 0;
@@ -967,7 +981,7 @@ private:
     if (const std::string board = offers ? says : ""; board != stood.board) { part.add(BOARD - 46, BOARD + 46, 74, 392); stood.board = board; }
     if (const std::string tape = taping(now); tape != stood.tape) { part.add(10, TOP + 12, 90, 376); stood.tape = tape; } taped = !stood.tape.empty();
     if (top != stood.top || waved != stood.waves || cell != stood.cell) part.add(TOP - 24, TOP + 12, 90, 376); stood.cell = cell; if (low != stood.low || amber != stood.amber) part.add(BENEATH - 22, BENEATH + 8, 116, 350); stood.top = top; stood.low = low; stood.amber = amber;
-    first = black(); live = [this](Canvas &c) { standing(c); }; liveRows = ALL_ROWS; lively = moves || turns || look.waves > 0; dirty |= part.rows; own = others ? 0 : dirty; ownAcross = part.across(); }
+    first = black(); live = [this](Canvas &c) { standing(c); }; liveRows = ALL_ROWS; lively = moves || turns || look.waves > 0 || (star && (sun.pose().corona > 0 || sun.pose().flash > 0)); dirty |= part.rows; own = others ? 0 : dirty; ownAcross = part.across(); }
   // Another character: the heads stand in a row that goes with the finger. The one in the middle is as large as the figure, whose body folds in when it leaves and unfolds when it has come
   static constexpr int BESIDE = 186; float roll = 0, rollV = 0, rollFrom = 0, near = 0, grown = 1; bool rolling = false, holds = false; // roll: how far the row is from its place, in heads. near: 1 when those beside it are in view
   bool carousel(float passed) {
@@ -982,7 +996,8 @@ private:
   void heads(Canvas &c) const {
     const bool body = figure.here() && fabsf(roll) < .2f; const float n = eased(near); if (body) figure.paint(c, stood.pose);
     for (int by = -2; by <= 2; by++) { const float p = by + roll, far = fabsf(p); if (far > 1.6f || (!by && body)) continue; if (far > .5f && n == 0) continue; const int who = (choice.soul + by + SOULS) % SOULS;
-      const float t = eased((far - .2f) / .8f), out = far > .5f ? (p < 0 ? -1 : 1) * (1 - n) * 90 : 0; album.head(c, who, MIDDLE + Album::aside(who) * (1 - t) + p * BESIDE + out, Album::HEAD_Y + 37 * t, Album::FULL + (1 - Album::FULL) * t, 150 - 116 * t); } }
+      const float t = eased((far - .2f) / .8f), out = far > .5f ? (p < 0 ? -1 : 1) * (1 - n) * 90 : 0; if (who == ECLIPSE) { Eclipse::paint(c, by ? STILL : sun.pose(), MIDDLE + p * BESIDE + out, SUN_Y + (233 - SUN_Y) * t, SUN + (34 - SUN) * t); continue; }
+      album.head(c, who, MIDDLE + Album::aside(who) * (1 - t) + p * BESIDE + out, Album::HEAD_Y + 37 * t, Album::FULL + (1 - Album::FULL) * t, 150 - 116 * t); } }
   bool taped = false; // the red point stands beside how long it records, and not alone
   std::string taping(uint32_t now) const { return recording && !moment && records() ? lasts((now - recordedFrom) / 60000) : ""; }
   static std::string lasts(int m) { char out[16]; if (m < 60) snprintf(out, sizeof out, "%d min", m); else snprintf(out, sizeof out, "%d h %02d", m / 60, m % 60); return out; }
@@ -1005,10 +1020,13 @@ private:
     if (!tourAt || named < 0) { tourAt = tourFrom = now | 1; tourTo = 0; } if (ago(tourFrom, now) > 25000) return 0; // nobody chooses: it stands and waits
     if (ago(tourAt, now) > (tourTo ? 1700u : 1300u)) { tourAt = now | 1; tourDice = tourDice * 1103515245 + 12345; const int one = tourDice >> 16 & 0x7FFF; tourTo = tourTo && one % 4 == 0 ? 0 : 1 + (std::max(tourTo, 1) + 1 + one / 4 % 4) % (PAGES - 1); }
     return tourTo; }
-  static constexpr float NAME = 338; Actor small; int named = -1;
+  static constexpr float NAME = 338, SMALL_SUN = 64, SMALL_Y = 222; Actor small; int named = -1;
   void middle(uint32_t now) {
     const Rows others = first_ == first && named >= 0 ? dirty : ALL_ROWS; const float passed = stood.at ? now - stood.at : 34; stood.at = now | 1; const auto was = stood.pose; Figure::Part part; int to = -1;
-    if (complete) {
+    if (eclipsed()) { // the moon points at what the finger is on
+      if (picked > 0) tourAt = 0; const int one = picked > 0 ? picked : looks(now); const float to_ = finger.down && finger.rolls ? finger.turn : (one - 1) * 2 * float(M_PI) / (PAGES - 1);
+      if (sun.go(passed, Eclipse::REST, 0, one > 0 ? float(M_PI) / 2 - to_ : Eclipse::UP, 1)) { const float r = sun.reach(SMALL_SUN); part.add(SMALL_Y - r, SMALL_Y + r, int(MIDDLE - r), int(MIDDLE + r) + 1); } stood.pose = {0}; }
+    else if (complete) {
       const auto &all = figure.clip(Figure::POINTS), &one = figure.clip(Figure::SMALL); const int n = all.round; const bool aims = was.frame >= all.first && was.frame < all.first + n;
       if (picked > 0) tourAt = 0;
       if (const int one_ = picked > 0 ? picked : looks(now); one_ > 0) { const bool wheel = finger.down && finger.rolls; const int most = wheel ? 3 : picked > 0 ? 2 : 1, aim = wheel ? (int(lroundf(finger.turn / (2 * float(M_PI)) * n)) + n) % n : (one_ - 1) * n / (PAGES - 1); int from = aims ? was.frame - all.first : aim, by = ((aim - from) % n + n) % n; if (by > n / 2) by -= n; const bool slow = picked <= 0 && ago(stepAt, now) < 60; if (by && !slow) stepAt = now | 1; from += slow ? 0 : std::clamp(by, -most, most); to = all.first + (from + n) % n; }
@@ -1016,7 +1034,7 @@ private:
       stood.pose = {to, 0, 256}; part = figure.differs(was.frame >= all.first ? was : Figure::Pose{}, stood.pose); }
     else stood.pose = {};
     const int name = std::max(picked, 0); const std::string low = name ? NAMES[name] : time(now) ? clock(time(now)) : ""; if (low != stood.low || named != name) part.add(NAME - 24, NAME + 12, 146, 322); stood.low = low; named = name; stood.top = "";
-    const uint16_t *under = first; live = [this, under](Canvas &c) { for (int y = c.from; y < c.to; y++) memcpy(c.points + y * c.wide + c.left, under + y * SIDE + c.left, (c.right - c.left) * 2); if (figure.here()) figure.paint(c, stood.pose); c.centred(TEXT, NAME, stood.low, named > 0 ? INK : SOFT); };
+    const uint16_t *under = first; live = [this, under](Canvas &c) { for (int y = c.from; y < c.to; y++) memcpy(c.points + y * c.wide + c.left, under + y * SIDE + c.left, (c.right - c.left) * 2); if (eclipsed()) Eclipse::paint(c, sun.pose(), MIDDLE, SMALL_Y, SMALL_SUN); else if (figure.here()) figure.paint(c, stood.pose); c.centred(TEXT, NAME, stood.low, named > 0 ? INK : SOFT); };
     liveRows = rows_between(124, 354); dirty |= part.rows; own = others ? 0 : dirty; ownAcross = part.across(); }
   static constexpr const char *NAMES[PAGES] = {"Home", "Mouse", "Claude", "Today", "Music", "Light", "Timer", "Breathe", "Record", "Settings", "Mood", "Messages"};
   void thin(Canvas &c) const { // icons of one thin line. What is picked lies on a full, quiet colour
@@ -1591,6 +1609,6 @@ private:
     if (most > 0) c.arc(MIDDLE, MIDDLE, 196, 2, 90 - 12 + 24 * std::clamp(scroll / most, 0.f, 1.f) - 6, 90 - 12 + 24 * std::clamp(scroll / most, 0.f, 1.f) + 6, SOFT, .8f);
   }
   void notice(Canvas &c) {
-    if (bell()) { if (plush()) album.head(c, choice.soul, MIDDLE, 78, .9f, 60); c.centred(SMALL, 144, belledAt, AMBER); centredLines(c, TEXT, note, 214, 340, 3, INK, 37); two(c, "In 10 min", "Done"); return; }
+    if (bell()) { if (eclipsed()) Eclipse::paint(c, STILL, MIDDLE, 78, 40); else if (plush()) album.head(c, choice.soul, MIDDLE, 78, .9f, 60); c.centred(SMALL, 144, belledAt, AMBER); centredLines(c, TEXT, note, 214, 340, 3, INK, 37); two(c, "In 10 min", "Done"); return; }
     c.centred(SMALL, 112, "Cauta", tone()); centredLines(c, TEXT, note, MIDDLE, 330, 6, INK, 39); c.centred(SMALL, 372, "Tap: okay", SOFT, .8f); }
 };
