@@ -59,6 +59,12 @@ int16_t *echoed = nullptr; constexpr int ECHO = RATE * 3, CHIME = RATE * 6 / 5;
 #include <freertos/idf_additions.h>
 #include <soc/usb_serial_jtag_struct.h>
 struct Run { uint32_t magic, seconds; int32_t millivolts, percent; uint8_t dark, power, records, why, on, off; } run = {}; // the last time on the battery, kept where no power is needed
+// If the program ever falls, it keeps where: this piece of memory outlives the start after it (not a lost battery). !fall tells it
+struct Fall { uint32_t magic, up, at, way[14]; int core, long_; char why[44]; char who[16]; }; RTC_NOINIT_ATTR Fall fall;
+void falls(arduino_panic_info_t *is, void *) {
+  fall = {}; fall.up = millis() / 1000; fall.at = uint32_t(is->pc); fall.core = is->core; fall.long_ = std::min(is->backtrace_len, 14u); for (int i = 0; i < fall.long_; i++) fall.way[i] = is->backtrace[i];
+  if (is->reason) strlcpy(fall.why, is->reason, sizeof fall.why); if (const char *who = pcTaskGetName(nullptr)) strlcpy(fall.who, who, sizeof fall.who); fall.magic = 0xFA11FA11;
+}
 uint8_t startedBy = 0, powerOn = 0, powerOff = 0; uint32_t aloneUntil = 0; int aloneWas = 0; bool unplugged = false; // unplugged: only pretended, to try the battery's way on the cable
 Life life; // what a day without the cable costs, a line for every quarter of an hour
 std::string runWords();
@@ -70,6 +76,7 @@ volatile int64_t clockIs = 0;                   // milliseconds of the day's clo
 int64_t nowUtc() { return clockIs + millis(); }
 QueueHandle_t lines, wishes, packets;   // what came in, for loop(); what is wanted from the card; packets on their way to the phone
 StreamBufferHandle_t playing, taping; // sound for the loudspeaker; sound for the card
+volatile bool cardWanted = false, onlyMoment = false, cardWipe = false; // onlyMoment: the day is not recorded, so it ends with the moment
 SemaphoreHandle_t cable;        // one writer at a time
 String parts;                   // which chips answered
 float lies[3] = {0, 0, -1}; bool touchFine = false, motionFine = false; float held[3] = {}; bool pretend = false;
@@ -138,7 +145,7 @@ void sounding(void *) {
       uint8_t packet[PACKET]; day.pack(frame, packet);
       if (!marked) stamp(0);
       if (moment != inMoment) { moment = inMoment; stamp(0, moment ? MOMENT_BEGINS : MOMENT_ENDS); if (!moment) turnFile = true; }
-      gate.add(packet, sqrtf(sum / FRAME), voice_.hums(frame), moment, [&](int before) { stamp((before + 1) * 20); }, keep);
+      voice_.takes(frame); if (cardWanted) gate.add(packet, sqrtf(sum / FRAME), [&] { return voice_.hums(); }, moment, [&](int before) { stamp((before + 1) * 20); }, keep);
       if (!gate.flows && millis() - marked > 60000) stamp(0);
     } else { marked = 0; moment = 0; }
     hush = std::min(gate.quiet(), 9999.f);
@@ -161,6 +168,7 @@ void sounding(void *) {
     }
     else got = xStreamBufferReceive(playing, play, sizeof play, 0);
     if (got) {
+      sounds.silence(false); // before the amplifier: no click
       if (!loud) { digitalWrite(AMPLIFIER, HIGH); loud = true; }
       quiet = 0;
       memset((uint8_t *)play + got, 0, sizeof play - got);
@@ -171,6 +179,8 @@ void sounding(void *) {
       memset(both, 0, sizeof both);
       if (!open_) level = 0;
       if (loud && ++quiet > 25) { digitalWrite(AMPLIFIER, LOW); loud = false; } // it hums, and it eats battery
+      if (Nap::naps() && !loud) { // it only records, in the dark: silence goes out by itself, and three pieces at once wake it less often than one (there is room for six)
+        sounds.silence(true); static int pieces = 0; if (++pieces % 3 == 0) delay(38); continue; }
     }
     size_t gone;
     i2s_channel_write(sounds.out, both, sizeof both, &gone, 100);
@@ -179,7 +189,6 @@ void sounding(void *) {
 
 // ---- The card: the day, an hour in each file ----
 volatile int cardFree = -1, unsent = 0;
-volatile bool cardWanted = false, onlyMoment = false, cardWipe = false; // onlyMoment: the day is not recorded, so it ends with the moment
 constexpr const char *DAYS = "/Cauta/Days";
 constexpr uint32_t HOUR = 3600000;
 
@@ -253,7 +262,7 @@ void makeRoom() { // under 500 MB: the oldest file that Cauta has already goes
   }
 }
 void cardKeeping(void *) {
-  constexpr size_t BLOCK = PACKET * 24;
+  constexpr size_t BLOCK = PACKET * 48; // one second
   uint8_t *block = (uint8_t *)ps_malloc(BLOCK);
   if (!block) vTaskDelete(nullptr);
   bool mounted = false;
@@ -288,7 +297,7 @@ void cardKeeping(void *) {
       if (!cardWanted) writes = false;
       if (turnFile && onlyMoment) { turnFile = false; cardWanted = false; writes = false; }
       if (cardWanted && (turnFile || millis() - began > (inMoment ? 2 * HOUR : HOUR)) && xStreamBufferBytesAvailable(taping) < PACKET) break;
-      const size_t got = xStreamBufferReceive(taping, block, BLOCK, uxQueueMessagesWaiting(wishes) ? 0 : pdMS_TO_TICKS(200));
+      const size_t got = xStreamBufferReceive(taping, block, BLOCK, uxQueueMessagesWaiting(wishes) ? 0 : pdMS_TO_TICKS(Nap::naps() ? 1000 : 200)); // a second at once, see setup()
       if (got) { fine = file.write(block, got) == got; owes = true; }
       if (owes && millis() - saved > 10000) { saved = millis(); file.flush(); owes = false; }
       wish(name);
@@ -537,13 +546,13 @@ void setup() {
   Serial.setTxTimeoutMs(0);
   cable = xSemaphoreCreateMutex(); remotes = xSemaphoreCreateMutex(); touches = xQueueCreate(64, sizeof(Felt_));
   lines = xQueueCreate(64, sizeof(std::string *)); packets = xQueueCreateWithCaps(300, sizeof(Parcel), MALLOC_CAP_SPIRAM); /* six seconds */ wishes = xQueueCreate(16, sizeof(std::string *));
-  playing = stream(RATE * 2 * 6); taping = stream(RATE * 2 * 4); // 6 and 4 seconds
+  playing = stream(RATE * 2 * 6); taping = stream(RATE * 2 * 4); xStreamBufferSetTriggerLevel(taping, PACKET * 48); // 6 and 4 seconds, at the least: packed it lasts longer
   figures(); face.keepIn(roomy);
   if (!face.ready() || !playing || !taping) for (;;) { Serial.println("v=1 pendant parts=no-memory"); delay(2000); } // PSRAM is off or missing
   ring.begin(roomy);
 
   kept.begin("cauta");
-  startedBy = esp_reset_reason(); Wire.begin(BUS_DATA, BUS_CLOCK, 400000); powerOn = get(POWER, 0x20); powerOff = get(POWER, 0x21);
+  set_arduino_panic_handler(falls, nullptr); startedBy = esp_reset_reason(); if (startedBy == ESP_RST_POWERON) fall.magic = 0; Wire.begin(BUS_DATA, BUS_CLOCK, 400000); powerOn = get(POWER, 0x20); powerOff = get(POWER, 0x21);
   if (kept.getBytes("run", &run, sizeof run) != sizeof run || run.magic != 0xBA77) run = {};
   if (run.magic && !run.why) { run.why = startedBy | 0x80; run.on = powerOn; run.off = powerOff; kept.putBytes("run", &run, sizeof run); } // that run ended with this start
   face.board.weak = run.magic && run.why == 0x81 && !run.power && run.seconds < 60 && run.millivolts > 3700; // it had all its voltage, and then nothing: a plug, a wire, or the battery's own protection
@@ -639,6 +648,8 @@ void own(const std::string &order) { // from try_board.py: to try the board
   else if (order == "!chime") chime = CHIME;
   else if (order == "!echo") face.sound(2);
   else if (order == "!listen") { cableAt = millis() | 1; open_ = true; }
+  else if (order == "!fall") { char words[360]; int n = fall.magic != 0xFA11FA11 ? snprintf(words, sizeof words, "fall none") : snprintf(words, sizeof words, "fall after=%lus core=%d in=%s why=%s at=%08lx way=", (unsigned long)fall.up, fall.core, fall.who, fall.why, (unsigned long)fall.at);
+    if (fall.magic == 0xFA11FA11) for (int i = 0; i < fall.long_; i++) n += snprintf(words + n, sizeof words - n, "%08lx ", (unsigned long)fall.way[i]); snprintf(words + n, sizeof words - n, "\n"); write((const uint8_t *)words, strlen(words)); }
   else if (order == "!quiet") open_ = false;
   else if (order == "!files") { auto *one = new std::string("files"); cableAt = millis() | 1; if (xQueueSend(wishes, &one, 0) != pdTRUE) delete one; }
   else if (order == "!wipe the card") cardWipe = cardFree < 0; // only one it cannot read. The owner has to say so first
@@ -852,11 +863,11 @@ void loop() {
       state.notify(phone, (const uint8_t *)words, strlen(words)); }
   }
   const bool rests = face.asleep(now) && !face.board.power && !open_ && !inMoment; // it can record like this too
-  static uint32_t darkFrom = 0; if (!rests || face.brightness(now)) darkFrom = now;
+  static uint32_t darkFrom = 0; static uint32_t restsFrom = 0; if (!rests) restsFrom = now; if (!rests || face.brightness(now)) darkFrom = now; // while it records, the red point stays on the glass
   if (now - darkFrom > 20000 && !screen.deep) screen.deeper();
-  soundRests = rests && now - darkFrom > 3000;
-  const bool naps = rests && screen.deep && soundRests && sounds.rested && !writes && !face.recording && !macFrom && (!power_ || napUntil);
-  if (static bool napped = false; rests != slow || naps != napped) { slow = rests; slowly = rests; napped = naps; Nap::speed(rests ? 80 : 240, naps); }
+  soundRests = rests && now - restsFrom > 3000;
+  const bool naps = rests && soundRests && (face.recording ? writes : screen.deep && sounds.rested && !writes) && !macFrom && (!power_ || napUntil);
+  if (static bool napped = false; rests != slow || naps != napped) { slow = rests; slowly = rests; if (naps != napped) screen.counts(!naps); napped = naps; Nap::speed(rests ? 80 : 240, naps); }
   if (napUntil && int32_t(now - napUntil) >= 0) { napUntil = 0; unplugged = false; Nap::speed(240, false); slow = false; cableAgain(); }
   Nap::wait(naps ? 200 : rests ? 40 : 1);
 }

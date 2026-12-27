@@ -42,7 +42,7 @@ public:
     esp_pm_sleep_cbs_register_config_t how = {}; how.exit_cb = ended; esp_pm_light_sleep_register_cbs(&how);
 #endif
   }
-  static void speed(int most, bool naps) { // how fast it works. While it waits it is slower by itself
+  static void speed(int most, bool naps) { // how fast it works. While it waits it is slower by itself. While it records, the sound's driver keeps it from sleeping; then it is only as slow as can be
 #if CONFIG_PM_ENABLE
     if (naps != on) {
       gpio_intr_disable(touch_); gpio_intr_disable(key_);
@@ -51,7 +51,7 @@ public:
       if (naps) since = millis(); else during = during + (millis() - since);
       on = naps; gpio_intr_enable(touch_); if (naps) gpio_intr_enable(key_);
     }
-    const esp_pm_config_t how = {.max_freq_mhz = most, .min_freq_mhz = 80, .light_sleep_enable = naps}; esp_pm_configure(&how);
+    const esp_pm_config_t how = {.max_freq_mhz = most, .min_freq_mhz = naps ? 40 : 80, .light_sleep_enable = naps}; esp_pm_configure(&how);
 #else
     setCpuFrequencyMhz(most);
 #endif

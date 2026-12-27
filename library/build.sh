@@ -12,7 +12,17 @@ grep -q "$(git -C "$IDF" rev-parse --short=11 HEAD)" "$stock/versions.txt" || { 
 mkdir -p "$work/main"; cd "$work"; cp "$here/../pendant/partitions.csv" .
 printf 'cmake_minimum_required(VERSION 3.22)\ninclude($ENV{IDF_PATH}/tools/cmake/project.cmake)\nproject(cauta_libs)\n' > CMakeLists.txt
 echo 'idf_component_register(SRCS "main.c")' > main/CMakeLists.txt; echo 'void app_main(void) {}' > main/main.c
+# One change in Espressif's own code, in a copy: with the crystal as its beat the sound does not need the fast clock, so the chip may be slow while it records
+rm -rf components; mkdir components; cp -R "$IDF/components/esp_driver_i2s" components/
+python3 - components/esp_driver_i2s/i2s_std.c <<'PATCH'
+import sys
+path = sys.argv[1]; text = open(path).read(); old = "esp_pm_lock_type_t pm_type = ESP_PM_APB_FREQ_MAX;"
+parts = text.split(old); assert len(parts) == 3, "Espressif changed i2s_std.c"
+new = old + "\n    if (%s->clk_src == I2S_CLK_SRC_XTAL) pm_type = ESP_PM_NO_LIGHT_SLEEP;"
+open(path, "w").write(parts[0] + new % "(&std_cfg->clk_cfg)" + parts[1] + new % "clk_cfg" + parts[2])
+PATCH
 python3 "$here/settings.py" wish "$stock" sdkconfig.wish; cp sdkconfig.wish sdkconfig
+[ -z "${MORE:-}" ] || printf "%s\n" $MORE >> sdkconfig                                # MORE="CONFIG_PM_PROFILING=y" counts how long it is how fast
 export IDF_COMPONENT_MANAGER=0 IDF_TARGET=esp32s3; set +u; . "$IDF/export.sh" >/dev/null 2>&1; set -u
 idf.py build > build.log 2>&1 || { grep -E "error|FAILED" build.log | head; echo "It did not build, see $work/build.log"; exit 1; }
 python3 "$here/settings.py" join "$stock" build sdk

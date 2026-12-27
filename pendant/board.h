@@ -171,6 +171,7 @@ public:
     Buffer *all[BUFFERS]; for (auto &one : all) xQueueReceive(free_, &one, portMAX_DELAY);
     order(0x10); deep = true; sleptAt = millis(); for (auto &one : all) xQueueSend(free_, &one, 0); }
   uint32_t sleptAt = 0;
+  void counts(bool yes) { if (yes) gpio_intr_enable(gpio_num_t(SCREEN_BEAT)); else gpio_intr_disable(gpio_num_t(SCREEN_BEAT)); } // its 60 beats a second: each one wakes the processor, and only a picture that moves needs them
   void light(int much, bool vivid = false) { // 0 to 255. Vivid: the chip's bright mode, more current, and its strong colours
     if ((much == shines && vivid == sun) || !line) return;
     Buffer *all[BUFFERS];
@@ -325,6 +326,7 @@ public:
       .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO),
       .gpio_cfg = {.mclk = GPIO_NUM_42, .bclk = GPIO_NUM_9, .ws = GPIO_NUM_45, .dout = GPIO_NUM_8, .din = GPIO_NUM_10, .invert_flags = {}},
     };
+    how.clk_cfg.clk_src = I2S_CLK_SRC_XTAL; // the crystal: then the chip may be slow while it records, see ../library/build.sh
     if (i2s_channel_init_std_mode(out, &how) != ESP_OK || i2s_channel_init_std_mode(in, &how) != ESP_OK) return false;
     i2s_channel_enable(out); i2s_channel_enable(in);
     delay(20);
@@ -339,7 +341,10 @@ public:
         {0x07, 0x20}, {0x02, 0xC1}, {0x04, 0x01}, {0x05, 0x00}, {0x06, 0x04}, {0x4B, 0x0F}, {0x4C, 0x0F}, {0x00, 0x71}, {0x00, 0x41}};
       for (auto &one : orders) ears = put(MICROPHONES, one[0], one[1]) && ears;
     }
-    mouth = get(SPEAKER, 0xFD) == 0x83;
+    mouthWakes();
+  }
+  void mouthWakes() {
+    silent = false; mouth = get(SPEAKER, 0xFD) == 0x83;
     if (mouth) {
       put(SPEAKER, 0x00, 0x1F); delay(20);
       const uint8_t orders[][2] = {{0x00, 0x00}, {0x00, 0x80}, {0x01, 0x3F}, {0x02, 0x00}, {0x03, 0x10}, {0x04, 0x10}, {0x05, 0x00}, {0x06, 0x03}, {0x07, 0x00}, {0x08, 0xFF},
@@ -347,12 +352,17 @@ public:
       for (auto &one : orders) mouth = put(SPEAKER, one[0], one[1]) && mouth;
     }
   }
+  bool silent = false; // the loudspeaker's chip alone sleeps, while it only records
+  void silence(bool yes) { // the task that plays calls this, nobody else
+    if (yes == silent || rested || !mouth) return;
+    if (yes) { digitalWrite(AMPLIFIER, LOW); mouthRests(); silent = true; } else { mouthWakes(); volume(loud); } }
+  void mouthRests() { for (auto &one : {std::array<uint8_t, 2>{0x0E, 0xFF}, {0x12, 0x02}, {0x0D, 0xFA}}) put(SPEAKER, one[0], one[1]); }
   bool rested = false; int loud = 60;
   void rest(bool yes) { // both chips and their beat stand still while it sleeps. The task that reads them calls this, nobody else
     if (yes == rested || !in || !out) return; rested = yes;
     if (yes) { digitalWrite(AMPLIFIER, LOW);
       if (ears) for (auto &one : {std::array<uint8_t, 2>{0x47, 0xFF}, {0x48, 0xFF}, {0x49, 0xFF}, {0x4A, 0xFF}, {0x4B, 0xFF}, {0x4C, 0xFF}, {0x40, 0xC0}, {0x01, 0x7F}, {0x06, 0x07}}) put(MICROPHONES, one[0], one[1]);
-      if (mouth) for (auto &one : {std::array<uint8_t, 2>{0x0E, 0xFF}, {0x12, 0x02}, {0x0D, 0xFA}}) put(SPEAKER, one[0], one[1]);
+      if (mouth) mouthRests();
       i2s_channel_disable(in); i2s_channel_disable(out); return; }
     i2s_channel_enable(out); i2s_channel_enable(in); delay(5); wakes(); volume(loud); }
   void volume(int percent) { loud = percent; put(SPEAKER, 0x32, percent ? percent * 256 / 100 - 1 : 0); }

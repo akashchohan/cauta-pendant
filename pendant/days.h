@@ -23,9 +23,11 @@ class Voice {
   float last[LONG] = {}, calm = 0;
 
 public:
-  float hums(const int16_t *frame) { // 0 to 1
+  void takes(const int16_t *frame) { // every one
     memmove(last, last + STEP, (LONG - STEP) * sizeof(float));
     for (int i = 0; i < STEP; i++) { float sum = 0; for (int k = 0; k < FRAME / STEP; k++) sum += frame[i * (FRAME / STEP) + k]; sum /= FRAME / STEP; calm += (sum - calm) * .1f; last[LONG - STEP + i] = sum - calm; }
+  }
+  float hums() const { // 0 to 1. Much to count, so it is only asked when it is not quiet
     float best = 0, before = 0; bool falls = false;
     for (int lag = 8; lag <= 50; lag++) { // the first top after a valley; a sound that only rumbles has none
       float ab = 0, a = 1, b = 1; for (int i = lag; i < LONG; i++) { ab += last[i] * last[i - lag]; a += last[i] * last[i]; b += last[i - lag] * last[i - lag]; }
@@ -47,15 +49,15 @@ class Gate {
 public:
   bool flows = false;
   float quiet() const { return std::min(least, before); }
-  // hums: see Voice. all: a moment, in which silence counts too. starts(n): speech begins now, and n packets from before come first. send(packet): one to keep
-  template <class Starts, class Send> void add(const uint8_t *packet, float loud, float hums, bool all, Starts starts, Send send) {
+  // hums(): see Voice, asked only when there is a sound. all: a moment, in which silence counts too. starts(n): speech begins now, and n packets from before come first. send(packet): one to keep
+  template <class Hums, class Starts, class Send> void add(const uint8_t *packet, float loud, Hums hums, bool all, Starts starts, Send send) {
     smooth = smooth < 0 ? loud : smooth + (loud - smooth) * .3f;
     least = std::min(least, smooth);
     if (++count >= ROUND) { count = 0; before = least; least = smooth; }
     const float line = std::max(quiet() * 1.7f, 35.f);
     over = loud > line ? over + 1 : 0;
     much = loud > std::max(quiet() * 10, 1500.f) ? much + 1 : 0;
-    hummed = (hummed << 1 | (over && hums > .74f)) & ((uint64_t(1) << 50) - 1);
+    hummed = (hummed << 1 | (over && hums() > .74f)) & ((uint64_t(1) << 50) - 1);
     sounds = (sounds << 1 | (over > 0)) & ((uint64_t(1) << 50) - 1);
     const bool voice = __builtin_popcountll(hummed) >= ENOUGH; // one packet alone is a click
     if (all || much >= 4 || (voice && over)) left = HANGS; else if (left) left--;

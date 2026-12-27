@@ -89,6 +89,7 @@ On the cable, lines that begin with `!`.
 | `!touches`, `!hand`, `!turns` | What the touch chip and the movement chip said lately |
 | `!finger x y`, `!two x y x y`, `!up`, `!tilt up right front` | Pretended fingers, pretended position |
 | `!mouse`, `!leave`, `!glide x y`, `!roll points ms`, `!clicks size count ms`, `!type words` | The mouse, without a finger |
+| `!fall` | If the program ever fell: when, in which task, why and where |
 | `!run`, `!unplug`, `!plug` | The last run on the battery; rehearse one |
 | `!life` | What a day without the cable cost: a line for every quarter of an hour, with voltage, percent, and how long it was lit, talked and recorded. The last 24 hours |
 | `!nap SECONDS`, `!naps` | Goes dark and naps although the cable is in (30 to 600 seconds; the port is dead meanwhile). Then how long it slept and out of how long, how often, what woke it, and how often phone and computer meet it |

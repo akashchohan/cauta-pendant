@@ -12,6 +12,7 @@ Two designs: **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is th
 | **The pebble: battery, loudspeaker, keys, magnets** | `print/14-pebble.3mf` | 24.6 mm | 103 min, 30 g |
 | **Print this first: three lengths of the keys, and the pebble's lower end** | `print/16-keys-and-click-first.3mf` | | 36 min, 6 g |
 | The river stone, the same inside in another outside (`stone.py`, `stone.png`). Print 16 first | `print/17-river-stone.3mf` | 24.6 mm | 115 min, 35 g |
+| The same stone with a finer surface: layers 0.12, slow outer walls, a seam that fades out. For matte PLA | `print/18-river-stone-fine.3mf` | 24.6 mm | 172 min, 34 g |
 | **Its dock** (the box below is the old one: if you have it, print `pebble_stand.stl` alone) | `print/15-pebble-dock.3mf` | | 94 min, 37 g |
 | **To try the board in your hand** | `print/1-ring-first.3mf` | | 20 min, 4 g |
 | **To wear it without a battery** | `print/3-wear-now.3mf` | 16.6 mm | 32 min, 9 g |
