@@ -15,9 +15,11 @@ One fact a line: `name words`, ended by a new line. Inside the words `\n` is a n
 | `answer` | words | The answer. Lines that begin with `- ` become points |
 | `saying` | words | The sentence that begins to sound now. It stands on the board before the figure |
 | `note` | words, or nothing | A message on top of everything. A tap sends `seen` |
+| `later` | number, or nothing | Comes before `note`: this message is the reminder with that number. It stays until it was seen, and can be put off |
 | `ask` | id, tab, question, tab, more about it | Yes and no |
 | `weather` | degrees, tab, words | Today |
-| `today` | lines of time, tab, words | Today |
+| `today` | lines of time, tab, words, tab, number | Today. A line with a number can be opened, moved and done. A time without a day (`18:00`) is of today: when the host is away, the pendant rings then by itself |
+| `ideas` | lines of words | The first one can be tapped on the page Today, and comes back as `say` |
 | `light` | on (1 or 0), tab, percent, tab, name, tab, `#colour` | Light, all lamps together |
 | `lamps` | lines of name, tab, on, tab, percent, tab, `#colour` | Each lamp |
 | `music` | plays (1 or 0), tab, title, tab, artist | Music |
@@ -38,6 +40,9 @@ Lines that begin with `> `.
 | `talk type` | The same, but the words should come back as `typed` |
 | `yes id`, `no id` | The answer to `ask` |
 | `seen`, `stop` | A note was read; be quiet |
+| `later number 10` | A reminder that has rung: once more in so many minutes |
+| `move number 60`, `done number` | One that is still to come: so much later, or done. One that repeats is done only this once |
+| `say words` | An idea was tapped: as if they had been spoken |
 | `light on`, `light off`, `light 60`, `light colour name` | For all lamps. With a tab and a lamp's name behind it: only for that one |
 | `music toggle`, `next`, `previous`, `louder`, `quieter` | |
 | `voice on`, `voice off` | Whether it wants to hear answers |

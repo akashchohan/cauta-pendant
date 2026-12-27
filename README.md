@@ -91,7 +91,7 @@ Next time **Call my Mac** is enough. If the computer does not answer within twen
 | Tap while it speaks | You read the answer instead |
 | Tap Cauta, or tap the small circle below | All pages as icons in a circle; it stands in the middle, looks around and points. A tap opens one |
 | Draw a circle with the finger, there or among the characters and colours | A wheel: what lies in the finger's direction is chosen, and Cauta turns with it. Lift the finger, and it opens |
-| Tap Cauta twice | Swipe to the side: another one of the eight comes. A tap keeps it |
+| Tap Cauta twice | Swipe to the side: another one of the eight rolls in with your finger. A tap keeps it, and every page takes its colour |
 | Stroke Cauta to and fro | It is happy, and says so |
 | Swipe, in any direction | One step back: from a page to the icons, from the icons home |
 | Press the side button | Home, from everywhere |
@@ -99,7 +99,10 @@ Next time **Call my Mac** is enough. If the computer does not answer within twen
 | **Settings**, Vivid | Strong colours and all the light the glass can give. On from the start. Off, the glass is darker and calmer |
 | Hold and talk when nobody is near | It keeps what you say on its card, for later: an amber point shows it |
 | **Mood** | Pick who it is: Cauta, Romantic, Funny, Strict, Coach, Chill, Attitude or Wise |
-| **Timer** | Turn a finger round the circle, a turn is an hour. Or hold the middle and turn the whole pendant. It starts by itself; a tap pauses it, the X ends it |
+| **Timer** | Turn a finger round the circle, a turn is an hour. Or hold the middle and turn the whole pendant. It starts by itself; a tap pauses it, the X ends it. One tap at 0:00: 25 minutes, and after them it offers five of rest |
+| **Today** | Weather and what comes. Tap a line: done, or an hour later. The coloured line is an idea: tap it, and Cauta does it |
+| **Breathe** | Two minutes with your character: the lights go out as you breathe in, and come back as you breathe out |
+| A reminder rings | *Done*, or *In 10 min*. It waits until you have seen it, and rings also when Cauta is away |
 | **Light** | Turn the circle for how bright, tap for on and off; below: which lamp, and its colour |
 | Shake it | It gets dizzy. What speaks or rings is silent |
 | Lay it on its face | Silent, too |
@@ -150,7 +153,7 @@ Printable parts, ready projects for Bambu Studio, and the Python that makes ever
 | `case/` | Shapes, print files, and how to put it together |
 | `figure/` | How the eight figures are drawn in 3D and packed |
 | `library/` | Builds Espressif's libraries with sleep switched on, for a longer day on the battery (optional) |
-| `docs/` | [The versions](docs/versions.md), [the line](docs/protocol.md) and [how it works inside](docs/how-it-works.md) |
+| `docs/` | [The versions](docs/versions.md), [the line](docs/protocol.md), [how it works inside](docs/how-it-works.md) and [what comes next](docs/next.md), with the plan for a camera |
 | `test.sh` | Every test that needs no board, about 15 seconds |
 
 ## What is not done

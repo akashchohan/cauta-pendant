@@ -41,18 +41,20 @@ An Arduino sketch without extra libraries. Everything that needs no board (scree
 
 ## Smooth pictures
 
-Measured on the board, pictures a second: at rest 30 (only the ring is sent; more would only cost battery), scrolling an answer 42 to 45, turning the light over 70. The figure 30 while it rests, about 60 while it is shaken; the finger in the menu about 120. A new character stands there half a second after it was picked. A full picture takes 19 ms to send at 40 MHz.
+Measured on the board, pictures a second: at rest 30 (only the ring is sent; more would only cost battery), scrolling an answer 42 to 45, turning the light over 70. The figure 30 while it rests, about 60 while it is shaken; the finger in the menu about 120. A new character stands there half a second after it was picked; until then its large head does. A full picture takes 19 ms to send at 40 MHz.
 
 - Only rows that changed are drawn and sent (`Rows`, `choose` in `paint.h`).
 - The big memory is slow, so what moves with the finger is drawn straight for the screen (`LIVE` in `face.h`).
 - News waits until the finger is gone, and the ring stands still.
 - The figures are not worked out on the board. `python3 figure/pack.py` draws 216 pictures of each one's movements in 3D on a Mac (all eight: some minutes) and packs them into `build/figures.all`, about 13 MB; `flash.sh` writes that to its own part of the flash (`partitions.csv`). The chosen character, up to 4 MB, is unpacked to the big memory by the second core; its resting pictures come first, so it stands there before the rest has arrived. Most pictures hold only what differs from another one, and only the rows and columns that change go to the glass. Leaning and giving way are worked out live, row by row. Between two movements it always passes through its resting pose, or walks from its chair, so nothing jumps.
 - Without these pictures there is the face: a ball of glass that is worked out once for each character's colour. Only the rows with eyes, mouth, words and waves are drawn; a lid is the ball's own glass, laid back over the eye.
+- Changing the character: the heads stand in a row that goes with the finger (`carousel` in `face.h`). A head is a small portrait drawn in any size; 2.2 times as large it lies exactly on the head of the figure, so the portrait can become the figure without a jump, and the body unfolds when it has been unpacked.
+- Every page wears the colour of the character (`tone()`).
 - The figure is large at home and small in the middle of the menu, where it looks around and points (18 pictures in a circle, 30 a second). It never comes over a page or a finger by itself, and a talk that was left does not come back over what is open.
 - What changed goes out first and only as wide as it is, then the ring, which nobody sees torn. With the face, the ring comes along with every second picture. Before that, every picture of the calm face was seen half written; now none of 122.
 - Pictures begin only when writing and reading cannot cross, so none is torn. The chip's own beat on GPIO 13 tells when.
 
-`test/look.cpp` checks that this gives the same picture, point for point, as drawing everything anew.
+`test/look.cpp` checks that this gives the same picture, point for point, as drawing everything anew. It also lets a finger and news come by chance, 24,000 steps of it, and looks after every one whether the glass shows what it should.
 
 **A trap:** an order to the screen without a value must not carry `SPI_TRANS_USE_TXDATA`. The driver refuses it, and the screen never wakes. `begin()` therefore looks at the beat: 60 a second, none while it sleeps.
 

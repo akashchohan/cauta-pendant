@@ -3,12 +3,17 @@
 #pragma once
 #include "paint.h"
 
+// A point of the glass with its colours apart, so that all three are worked out at once; and `much` of it, of 32
+inline uint32_t apart(uint16_t p) { p = __builtin_bswap16(p); return (p | uint32_t(p) << 16) & 0x07E0F81Fu; }
+inline uint16_t together(uint32_t p) { return __builtin_bswap16(uint16_t(p | p >> 16)); }
+inline uint32_t dimmed(uint32_t p, int much) { return p * much >> 5 & 0x07E0F81Fu; }
+
 class Figure {
 public:
   enum { REST, LEFT, RIGHT, CURIOUS, HELLO, LISTENS, THINKS, SPEAKS, DIZZY, JOY, GLAD, SITS, SLEEPS, FALLS, RISES, POINTS, SMALL, CLIPS };
   static constexpr int FEET = 388;  // where it stands
   struct Clip { uint16_t first, way, round, kind, beside, none; };
-  struct Pose { int frame = -1, lean = 0, tall = 256; bool operator==(const Pose &o) const { return frame == o.frame && lean == o.lean && tall == o.tall; } }; // lean: how far its head is to the right, in points. tall: 256 is as drawn
+  struct Pose { int frame = -1, lean = 0, tall = 256, right = 0, cut = SIDE; bool operator==(const Pose &o) const { return frame == o.frame && lean == o.lean && tall == o.tall && right == o.right && cut == o.cut; } }; // lean: how far its head is to the right, in points. tall: 256 is as drawn. right: all of it moved aside. cut: below this row nothing is drawn
   struct Part { Rows rows = 0; int x0 = SIDE, x1 = 0; // a part of the glass
     void add(float y0, float y1, int a, int b) { rows |= rows_between(y0, y1); x0 = std::min(x0, a); x1 = std::max(x1, b); }
     Across across() const { return {int16_t(std::max(x0, 0) & ~1), int16_t(std::min(x1 + 1, SIDE) & ~1)}; } };
@@ -32,7 +37,7 @@ public:
   // Where the glass changes from one pose to the next
   Part differs(const Pose &a, const Pose &b) const {
     Part out; if (a == b) return out;
-    if (a.frame >= 0 && b.frame >= 0 && a.lean == b.lean && a.tall == b.tall) {
+    if (a.frame >= 0 && b.frame >= 0 && a.lean == b.lean && a.tall == b.tall && a.right == b.right && a.cut == b.cut) {
       const int x = frames[a.frame].base, y = frames[b.frame].base;
       if (x >= 0 && x == y) { cover(a, a.frame, out); cover(b, b.frame, out); return out; }
       if (x == b.frame) { cover(a, a.frame, out); return out; }
@@ -40,9 +45,11 @@ public:
     }
     for (const Pose *p : {&a, &b}) for (int f = p->frame; f >= 0; f = frames[f].base) cover(*p, f, out);
     return out; }
-  void paint(Canvas &c, const Pose &p) const { if (p.frame >= 0) for (int y = c.from; y < c.to; y++) {
+  void paint(Canvas &c, const Pose &p) const { if (p.frame >= 0) for (int y = c.from, end = std::min(c.to, p.cut); y < end; y++) {
       const int high = FEET - y, from = p.tall == 256 ? y : FEET - (high * 256 + (high > 0 ? p.tall / 2 : -p.tall / 2)) / p.tall; if (from < 0 || from >= SIDE) continue;
-      row(c, p, p.frame, y, from, bend(p.lean, from)); } }
+      row(c, p, p.frame, y, from, bend(p.lean, from) + p.right);
+      if (const int left = p.cut - y; p.cut < SIDE && left <= SOFT_) { uint16_t *one = c.points + y * c.wide; for (int x = c.left; x < c.right; x++) if (one[x]) one[x] = together(dimmed(apart(one[x]), left * 32 / (SOFT_ + 1))); } } } // it ends softly
+  static constexpr int SOFT_ = 34;
 
 private:
   struct Frame { int16_t y, rows, base, left, right, none; uint32_t at, none2; };
@@ -50,7 +57,7 @@ private:
   const uint8_t *all = nullptr; const Clip *clips = nullptr; const Frame *frames = nullptr; int count = 0; uint16_t colours[256] = {};
   static int bend(int lean, int y) { const int h = std::max(FEET - y, 0); return lean ? (lean * h * h + (lean > 0 ? 43512 : -43512)) / 87025 : 0; } // 295 points above its feet it is all of it
   void cover(const Pose &p, int one, Part &out) const { const Frame &f = frames[one]; if (!f.rows) return;
-    const int wide = p.tall == 256 ? 0 : int(125 * abs(256 - p.tall) / float(p.tall)) + 3, lean = bend(p.lean, f.y); out.add(FEET - (FEET - f.y) * p.tall / 256.f - 1, FEET - (FEET - f.y - f.rows) * p.tall / 256.f + 1, f.left + std::min(lean, 0) - wide, f.right + std::max(lean, 0) + wide); }
+    const int wide = p.tall == 256 ? 0 : int(125 * abs(256 - p.tall) / float(p.tall)) + 3, lean = bend(p.lean, f.y) + p.right; out.add(FEET - (FEET - f.y) * p.tall / 256.f - 1, FEET - (FEET - f.y - f.rows) * p.tall / 256.f + 1, f.left + std::min(lean, 0) - wide, f.right + std::max(lean, 0) + wide); }
   void row(Canvas &c, const Pose &p, int one, int y, int from, int lean) const {
     const Frame &f = frames[one]; if (f.base >= 0) row(c, p, f.base, y, from, lean);
     if (from < f.y || from >= f.y + f.rows) return;
@@ -82,6 +89,15 @@ public:
   const One &one(int n) const { return ((const One *)(all + 12))[n % many]; }
   const uint8_t *data(int n) const { return all + one(n).at; }
   size_t largest() const { size_t most = 0; for (int i = 0; i < many; i++) most = std::max<size_t>(most, one(i).whole); return most; }
+  // The same in any size. 2.2 times as large at 233 + aside, 196 it lies exactly on the head of the figure itself, so the one can become the other
+  static constexpr float FULL = 2.2f, HEAD_Y = 196; static float aside(int n) { static constexpr int8_t ALL[] = {-1, 2, -4, 0, -1, 3, -3, -1}; return ALL[n % 8]; }
+  void head(Canvas &c, int n, float x, float y, float size, float r) const {
+    const uint16_t *in = (const uint16_t *)(all + 12 + many * sizeof(One)) + (n % many) * wide * wide; const float half = wide * size / 2; const int step = int(65536 / size), x0 = std::max({c.left, int(ceilf(x - half)), int(ceilf(x - r))});
+    for (int j = std::max({c.from, int(ceilf(y - half)), int(ceilf(y - r))}), end = std::min({c.to, int(y + half), int(y + r)}); j < end; j++) {
+      const int much = std::min(32, int((y + half - j) * 32 / (Figure::SOFT_ * size / FULL + 1))); const float d = j + .5f - y, across = sqrtf(std::max(r * r - d * d, 0.f)); const int v = std::clamp(int((d + half) * step) - 32768, 0, (wide - 1) << 16), v0 = v >> 16, dv = v >> 11 & 31; const uint16_t *a = in + v0 * wide, *b = v0 + 1 < wide ? a + wide : a; uint16_t *out = c.points + j * c.wide;
+      const int from = std::max(x0, int(ceilf(x - across))), to = std::min({c.right, int(x + half), int(x + across)}); int u = int((from + .5f - x + half) * step) - 32768;
+      for (int i = from; i < to; i++, u += step) { const int u1 = std::clamp(u, 0, (wide - 1) << 16), k = u1 >> 16, du = u1 >> 11 & 31, l = k + 1 < wide ? k + 1 : k; if (!(a[k] | a[l] | b[k] | b[l])) continue;
+        const uint32_t up = (apart(a[k]) * (32 - du) + apart(a[l]) * du) >> 5 & 0x07E0F81Fu, low = (apart(b[k]) * (32 - du) + apart(b[l]) * du) >> 5 & 0x07E0F81Fu, p = (up * (32 - dv) + low * dv) >> 5 & 0x07E0F81Fu; out[i] = together(much < 32 ? dimmed(p, much) : p); } } }
   void portrait(Canvas &c, int n, float x, float y, float r) const { // in a circle
     const uint16_t *in = (const uint16_t *)(all + 12 + many * sizeof(One)) + (n % many) * wide * wide; const int x0 = int(x) - wide / 2, y0 = int(y) - wide / 2;
     for (int j = std::max(c.from, y0); j < std::min(c.to, y0 + wide); j++) { const float v = j + .5f - y; if (fabsf(v) >= r) continue; const int half = int(sqrtf(r * r - v * v)); uint16_t *out = c.points + j * c.wide;
