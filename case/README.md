@@ -2,12 +2,13 @@
 
 For the Waveshare ESP32-S3-Touch-AMOLED-1.75. Every shape is made by Python with numpy, with its checks for walls and collisions, so other sizes are a number away.
 
-Five designs: **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is the pebble (13, 14, 15) and the river stone (17, 18), **version 3** is the stone that locks on its chain (19 to 22), **version 4** is the smallest one, without a cap (23, 24), **version 5** the slimmest, without loudspeaker and magnets (26). What each taught: [How it came about](../docs/versions.md).
+Six designs: **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is the pebble (13, 14, 15) and the river stone (17, 18), **version 3** is the stone that locks on its chain (19 to 22), **version 4** is the smallest one, without a cap (23, 24), **version 5** the slimmest, without loudspeaker and magnets (26), **version 6** has the battery below the screen (27). What each taught: [How it came about](../docs/versions.md).
 
 ## Which one
 
 | You want | Print | Thick | Time, plastic |
 | --- | --- | --- | --- |
+| **Battery below the screen** (`chin.py`), 54 x 89 mm: with loudspeaker and the 1100 mAh battery, no magnets | `print/27-battery-below.3mf` | 20 mm | 163 min, 31 g |
 | **The slimmest** (`thin.py`), 54 x 61 mm: no loudspeaker, a thin battery, no magnets | `print/26-slimmest.3mf` | 19.5 mm | 99 min, 17 g |
 | **The smallest, with the loudspeaker** (`small.py`), 56 x 73 mm | `print/23-small-with-speaker.3mf` | 24.6 mm | 149 min, 26 g |
 | **The smallest, without it**, 57 x 66 mm | `print/24-small-without-speaker.3mf` | 23.8 mm | 129 min, 23 g |
@@ -42,6 +43,26 @@ In the first stones nothing stopped a key on its way in: it could sink until it 
 ![The new key with its strip, and the key with a spring for the smallest pendant](keys.png)
 
 The smallest pendant (`blades.py`) has keys of one piece with a thin blade that springs back by itself, and walls that stop it both ways. All of this was checked by the program; nobody has pressed them yet.
+
+## First: which board do you have?
+
+Waveshare gives two depths for the same board: from the front of the glass to the back of the circuit board **6.90 mm** on the [shop page](https://www.waveshare.com/esp32-s3-touch-amoled-1.75.htm), **7.65 mm** in the [drawing and 3D model of August 2026](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75/Resources-And-Documents). Measure from the front of the glass to the end of the three brass posts: **10.4 or 11.15 mm**. Only `chin` (27) takes both. All other cases here are made for 6.90; with the deeper board the slimmest one does not close (its tray stands 0.35 mm too high), and the keys' tips may meet the board's edge instead of the button.
+
+## Battery below the screen (`chin`)
+
+![Beside the river stone, from the side, and what goes where](chin.png)
+
+54 x 89 x 20 mm, about 25 g of plastic when worn; the river stone is 64 x 78 x 24.6 mm. The loudspeaker lies on the board, between its sockets and its brass posts, and looks to the back; its sound leaves through slots at both sides. The battery sits below the screen, its upper edge just behind the board. As in the slimmest one, the chain keeps the back shut.
+
+**You need** the 1100 mAh battery (44 x 30.5 x 9.4 mm) and the loudspeaker (30.3 x 20.3 x 7 mm). No magnets.
+
+1. The board from behind, glass first. Then each key into its slot from behind, thin tip first. Four lengths, one to four lines: take the first one that clicks and does not click by itself.
+2. The **holder** onto the three brass posts. There are two: one line for the board of 6.90 mm, two lines for 7.65. The right one touches the posts and ends 0.1 mm below the edge of the case. If the back does not close, it is the wrong one; if the board can move back and forth, too.
+3. The loudspeaker into the holder, its open side to you, its plug into SPK.
+4. The battery below, its wires at the side of the USB port: there a channel leads up to BAT. It needs about 60 mm of wire. A pair of plugs and spare wire have room under the battery, beside the ribs. A round motor of 10 x 3 mm fits into the ring under it. Nothing may press on the battery.
+5. The back: two hooks below first, then the tab above. Then the chain through both.
+
+The program checked it with both boards. Nobody has printed it yet, and nobody has heard how the loudspeaker sounds through the side slots.
 
 ## The slimmest (`thin`)
 

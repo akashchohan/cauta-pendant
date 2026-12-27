@@ -90,9 +90,15 @@ A pendant should be small and light. What could go: the cap, the connector, four
 
 [Other places for battery and loudspeaker](../case/ideas/layouts.png), at the same scale: the battery above the screen instead of behind it makes the pendant 3 mm thinner and much longer, because the plugs on the board still need their height.
 
-![The loudspeaker behind the board and the battery below the screen, with three batteries](../case/ideas/chin.png)
+![The loudspeaker behind the board and the battery below the screen, with three batteries](../case/ideas/below.png)
 
-Better, and its owner's idea: the loudspeaker lies on the board between its sockets, and the battery sits below the screen, where there is depth for a thick one. Drawn with the real sizes, not built yet. The loudspeaker would sound through slots at both sides.
+Better, and its owner's idea: the loudspeaker lies on the board between its sockets, and the battery sits below the screen, where there is depth for a thick one. Three batteries, at one scale.
+
+## Version 6: the battery below the screen
+
+![Beside the river stone, from the side, and what goes where](../case/chin.png)
+
+54 x 89 x 20 mm, [27](../case/print/27-battery-below.3mf). Longer than the stone, but 10 mm narrower and 4.6 mm thinner, with the same battery and the loudspeaker. On the way it turned out that Waveshare gives two depths for this board, 6.90 and 7.65 mm. This case takes both. Checked by the program, not printed yet.
 
 ## The river stone
 
