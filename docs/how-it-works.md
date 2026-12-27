@@ -72,6 +72,8 @@ A host on a phone cannot run all day. So it may say `pocket 1`: it sleeps now, b
 
 A computer that was paired is never forgotten before another one is really there. If it does not come within twenty seconds after it was called, its owner may pair it anew, and has to remove the pendant from the computer's list first: only one side had lost the key.
 
+The phone with Cauta's app and the computer are connected at the same time. Whoever writes to the app's own service is the phone; its address is kept, so that it is never taken for the computer that is being looked for, and never deleted in place of an old one. Without that, a phone that answered first during the search could lose its key. iOS then keeps its half and does not even try to connect any more: the pendant has to be forgotten once in the iPhone's Bluetooth settings.
+
 ## The iPhone's music
 
 iOS lets every paired device lead its player: Apple Media Service. `apple.h` looks for that service as soon as the paired iPhone is there, asks to be told about title, artist, state and volume, and writes one byte for each button. So the phone called the pendant, and still answers its questions. If it has no such service, or refuses, the buttons send `music …` to the host as before.

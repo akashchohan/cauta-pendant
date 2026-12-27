@@ -99,7 +99,10 @@ public:
   // How it is held. 1: the top of the glass, its right side, or the glass itself points to the sky
   void tilt(float up, float right, float front, uint32_t now) {
     const float k = lean.at ? .3f : 1; lean.up += (up - lean.up) * k; lean.right += (right - lean.right) * k; lean.front += (front - lean.front) * k; lean.at = now | 1;
-    if (mousing) { lean.hangs = faces = false; lean.since = now; return; } // in the hand, not on the chain
+    if (mousing) { // in the hand, not on the chain. Held by its other side it turns over; flat it stays as it was
+      lean.hangs = faces = false; const bool want = over ? lean.up < .42f : lean.up < -.42f;
+      if (want == over || pressed_ || finger.down || talking) lean.since = now; else if (now - lean.since > 300) { over = want; lean.since = now; buzz(FINE); again(); }
+      return; }
     const float jump = std::min(far_off(far_off(up - was_[0], right - was_[1]), front - was_[2]), 2.f); if (was_[3]) jolt = jolt * .8f + jump; was_[0] = up; was_[1] = right; was_[2] = front; was_[3] = 1;
     if (jolt > 1.2f) { if (stirAt && ago(stirAt, now) > PATIENCE && quiet()) greetAt = now | 1; stirAt = now | 1; } // picked up: it comes, and says so
     if (jolt > SHAKEN && ago(dizzyAt, now) > 2500) shaken(now);
@@ -363,7 +366,7 @@ private:
         const int a = pressed_ & 15, b = looked & 15, tools = 5; Rows rows = 0;
         if (a == tools || b == tools) rows |= rows_between(344, 438);
         if (a == 6 || b == 6) rows |= rows_between(36, 88);
-        if ((a && a < 5) || (b && b < 5) || (pressed_ ^ looked) >> 8) rows |= rows_between(100, 330);
+        if ((a && (a < 5 || a == 8)) || (b && (b < 5 || b == 8)) || (pressed_ ^ looked) >> 8) rows |= rows_between(100, 330);
         looked = pressed_; mark(sheets[3], rows);
       }
       first = sheet(3, -6, [this](Canvas &c) { hold(c); });
@@ -1000,6 +1003,7 @@ public:
   uint32_t callAt = 0; bool gaveUp(uint32_t now) const { return callAt && ago(callAt, now) > 20000; } // it was called, and did not come
   bool mousing = false; int pressed_ = 0; // pressed_: Pad::looks()
   void leave() { mousing = false; pressed_ = 0; }
+  void backFromMouse(uint32_t now) { leave(); swipedAt = now | 1; buzz(TICK); again(); } // what is left of the swipe is not a second one
   void keysForMac() { typing = true; typed.clear(); typesTo = "mac"; layer = 0; press = -1; }
 private:
   int wasMac = 0, looked = 0; bool wasLost = false;
@@ -1008,17 +1012,15 @@ private:
   int downIs() const { return pressed_ >> 8; }
   void hold(Canvas &c) const {
     c.glass(MIDDLE, 62, 148, 46, 23, MINT, zoneIs(6) ? 2.4f : 1.4f); c.centred(SMALL, 70, talking ? "Speak" : choice.air ? "Air" : "Trackpad", MINT);
+    const bool rolls = zoneIs(3), grips = zoneIs(8); const float wx = choice.air ? 386 : 391, wh = choice.air ? 190 : 226; // the wheel is at the right rim, under a thumb
+    c.glass(wx, 215, 54, wh, 27, rolls ? MINT : GLASS, rolls ? 2.4f : 1); for (int n = -3; n <= 3; n++) c.line(wx - 9, 215 + n * 18, wx + 9, 215 + n * 18, 1.6f, rolls ? MINT : n ? SOFT : INK, n ? .7f : 1);
     if (choice.air) {
-      for (int side : {-1, 1}) {
-        const bool on = downIs() == (side < 0 ? 1 : 2); const float x = MIDDLE + side * 112;
-        c.glass(x, 215, 146, 226, 40, on ? MINT : GLASS, on ? 2.6f : 1); if (on) c.block(x, 215, 146, 226, 40, MINT, .16f);
-        c.centred(SMALL, 223, side < 0 ? "Left" : "Right", on ? MINT : SOFT, 1, x);
-      }
-      c.glass(MIDDLE, 215, 54, 226, 27, zoneIs(3) ? MINT : GLASS, zoneIs(3) ? 2 : 1);
-      for (int n = -2; n <= 2; n++) c.line(MIDDLE - 8, 215 + n * 16, MIDDLE + 8, 215 + n * 16, 1.4f, n ? SOFT : INK, n ? .6f : 1);
+      const bool on = downIs() == 2; c.glass(80, 215, 82, 150, 36, on ? MINT : GLASS, on ? 2.6f : 1); c.centred(SMALL, 212, "Right", on ? MINT : SOFT, 1, 80); c.centred(SMALL, 236, "click", on ? MINT : SOFT, .7f, 80);
+      c.glass(MIDDLE, 215, 196, 196, 98, grips ? MINT : TEAL, grips ? 3 : 1.6f); if (grips) c.block(MIDDLE, 215, 196, 196, 98, MINT, .06f);
+      c.centred(TEXT, 210, downIs() == 1 ? "Dragging" : grips ? "Moving" : "Hold", INK); c.centred(SMALL, 240, grips ? "let go to stop" : "to move", grips ? INK : SOFT, .85f); if (!grips) c.centred(SMALL, 268, "tap: click", SOFT, .7f);
     } else {
-      c.glass(MIDDLE, 215, 372, 226, 44, downIs() ? MINT : GLASS, downIs() ? 2.6f : 1);
-      c.centred(TEXT, 200, downIs() ? "Holding" : "Slide", downIs() ? MINT : SOFT); c.centred(SMALL, 242, downIs() ? "move, then let go" : "tap: click  ·  two: right", SOFT, .7f); if (!downIs()) c.centred(SMALL, 278, "tap, then slide: drag", SOFT, .7f);
+      c.glass(204, 215, 306, 226, 44, downIs() ? MINT : GLASS, downIs() ? 2.6f : 1);
+      c.centred(TEXT, 200, downIs() ? "Holding" : "Slide", downIs() ? MINT : SOFT, 1, 204); c.centred(SMALL, 242, downIs() ? "move, then let go" : "tap: click  ·  two: right", SOFT, .7f, 204); if (!downIs()) c.centred(SMALL, 278, "tap, then slide: drag", SOFT, .7f, 204);
     }
     if (c.sees(340, 442)) for (int i = 0; i < 4; i++) {
       const float x = TOOL_X[i], y = TOOL_Y[i]; const bool on = toolIs() == i;

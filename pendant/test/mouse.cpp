@@ -84,14 +84,19 @@ int main(int count, char **a) {
     auto to = [&](float x, float y) { pad.touch(1, x, y, 0, 0, now); run(16); }; auto up = [&] { pad.touch(0, 0, 0, 0, 0, now); run(80); }; auto tap = [&](float x, float y) { to(x, y); to(x + 2, y - 1); run(40); up(); };
     auto want = [&](const char *what, const std::string &is_, float x0, float x1) { if (did != is_ || gx < x0 || gx > x1) { printf("wrong: %s: %s, %.0f\n", what, did.c_str(), gx); wrong++; } did.clear(); gx = gy = gw = 0; };
     auto wave = [&](float yaw, int ms) { for (int i = 0; i < ms; i += 8) { pad.wave(yaw, 0, .008f, now); run(8); } };
-    wave(30, 400); want("the hand to the right", "", 120, 300); wave(-30, 400); want("and to the left as far", "", -300, -120);
-    to(120, 215); wave(12, 80); want("a press shakes the hand", "b1;", 0, 0); wave(40, 400); up(); want("drag", "b0;", 100, 500); run(400);
-    tap(350, 215); want("right", "b2;b0;", 0, 0); run(400); tap(20, 215); want("the hand that holds it touches the edge", "", 0, 0);
-    to(233, 300); for (int y = 300; y >= 180; y -= 12) to(233, y); up(); is(gw >= 2 && gw <= 4, "up on the wheel: the page goes up with the finger, 2 to 4 clicks"); run(500); want("the wheel, and nothing after the finger left", "", 0, 0);
-    to(233, 180); for (float y = 180; y <= 300; y += 1) to(233, y); is(gw <= -10 && gw >= -17, "slowly down: a calm beat"); { const float was = gw; for (int i = 0; i < 40; i++) to(233, 300); is(gw == was, "a finger that rests rolls nothing"); } up(); want("slowly", "", 0, 0);
+    wave(60, 600); want("nobody holds it: the arm may move", "", 0, 0);
+    to(233, 215); wave(30, 500); want("held: the hand to the right", "", 90, 300); wave(-30, 400); want("and to the left as far", "", -300, -120); up(); wave(60, 400); want("let go: it stays", "", 0, 0); run(400);
+    to(233, 215); wave(12, 80); up(); want("a tap clicks, and shakes nothing", "b1;b0;", 0, 0); run(60); to(233, 215); wave(12, 60); wave(40, 400); up(); want("tap, then hold: drag", "b1;b0;", 60, 500); run(400);
+    tap(233, 215); tap(233, 215); want("twice", "b1;b0;b1;b0;", 0, 0); run(400); to(233, 215); for (int x = 233; x <= 330; x += 6) to(x, 215); wave(30, 300); up(); want("a thumb that slides keeps hold", "", 60, 300); run(400);
+    tap(100, 215); want("right", "b2;b0;", 0, 0); run(400); tap(20, 215); want("the hand that holds it touches the edge", "", 0, 0);
+    to(380, 300); for (int y = 300; y >= 180; y -= 12) to(380, y); up(); is(gw >= 2 && gw <= 4, "up on the wheel: the page goes up with the finger, 2 to 4 clicks"); run(500); want("the wheel, and nothing after the finger left", "", 0, 0);
+    to(420, 180); for (float y = 180; y <= 300; y += 1) to(420, y); is(gw <= -10 && gw >= -17, "slowly down: a calm beat"); { const float was = gw; for (int i = 0; i < 40; i++) to(420, 300); is(gw == was, "a finger that rests rolls nothing"); } up(); want("slowly", "", 0, 0);
     tap(351, 374); tap(115, 374); want("louder, quieter", "m1;m2;", 0, 0); to(351, 374); run(900); up(); is(did.size() > 9, "louder and louder"); did.clear();
     tap(193, 408); is(pad.wish == Pad::KEYBOARD, "the keyboard"); tap(273, 408); is(pad.wish == Pad::AWAY, "away"); tap(233, 62); is(pad.wish == Pad::OTHERWAY, "the other way");
-    pad.air = false; for (int x = 150; x <= 250; x += 4) to(x, 200); up(); want("slide to the right", "", 90, 330); for (int x = 250; x >= 150; x -= 4) to(x, 200); up(); want("and as far to the left", "", -330, -90);
+    for (bool air : {true, false}) { // from the rim inwards leads back, and presses nothing
+      pad.air = air; for (int side : {-1, 1}) { run(400); pad.wish = 0; for (int in = 0; in <= 120; in += 15) to(233 + side * (210 - in), 215 + in / 6); up(); is(pad.wish == Pad::AWAY, "a swipe from the rim leads back"); want("a swipe from the rim", "", 0, 0); }
+      run(400); pad.wish = 0; tap(40, 230); want("a tap near the rim", air ? "b2;b0;" : "b1;b0;", 0, 0); for (int x = 140; x <= 300; x += 8) to(x, 250); up(); is(!pad.wish, "in the middle it is no way back"); did.clear(); gx = gy = 0; }
+    run(400); pad.air = false; for (int x = 150; x <= 250; x += 4) to(x, 200); up(); want("slide to the right", "", 90, 330); for (int x = 250; x >= 150; x -= 4) to(x, 200); up(); want("and as far to the left", "", -330, -90);
     run(400); tap(200, 200); want("tap", "b1;b0;", 0, 0); run(400); to(200, 200); run(1500); for (int x = 200; x <= 300; x += 5) to(x, 200); up(); want("a finger that rested presses nothing", "", 90, 330);
     run(400); tap(200, 200); to(200, 200); for (int x = 200; x <= 300; x += 5) to(x, 200); up(); want("tap, then slide: drag", "b1;b0;b1;b0;", 80, 330);
     run(400); tap(200, 200); tap(200, 200); want("twice", "b1;b0;b1;b0;", 0, 0);
@@ -102,7 +107,8 @@ int main(int count, char **a) {
     pad.leave(); did.clear(); is(remote.obey("Click.") && remote.obey("Right click"), "spoken orders are taken"); run(200); want("spoken: click, right click", "b1;b0;b2;b0;", 0, 0);
     is(remote.obey(" Scroll down "), "scroll down"); run(800); is(gw == 8, "a spoken scroll is eight clicks"); gw = 0; is(remote.obey("Louder"), "louder"); run(60); want("louder", "m1;", 0, 0);
     is(!remote.obey("Click the red button") && !remote.obey("") && !remote.obey("clicks") && remote.idle(), "a sentence is no order");
-    run(400); pad.air = true; to(120, 215); pad.leave(); run(40); want("the page closes while a button is down", "b1;b0;", 0, 0);
+    run(400); for (int y = 160; y <= 260; y += 10) to(390, y); up(); is(gw < 0, "the wheel beside the trackpad"); want("the wheel beside the trackpad", "", 0, 0);
+    run(400); pad.air = true; to(100, 215); pad.leave(); run(40); want("the page closes while a button is down", "b2;b0;", 0, 0);
   }
   printf("%d wrong\n", wrong); return wrong > 0;
 }

@@ -39,6 +39,7 @@ struct Felt_ { uint32_t at; int8_t fingers; float x, y, x2, y2; };
 QueueHandle_t touches; TaskHandle_t feels_ = nullptr; // fingers on their way to loop()
 volatile bool padOn = false, padMoves = false;     // the mouse's page is open; its hand moves
 volatile uint16_t mac = 0xFFFF;                    // the computer whose mouse this is
+String phoneIs, phoneSaid; volatile bool phoneNew = false; volatile uint16_t phoneAsked = 0xFFFF; // the phone with Cauta's app: it is never taken for the computer, and never forgotten for one
 String macIs, macWas; std::vector<String> knew_;           // its address; who was known before one was looked for
 Songs songs; // what plays on the paired iPhone
 volatile uint32_t callsFrom = 0;
@@ -316,6 +317,7 @@ void sending(void *) {
 struct { uint32_t at; char what; int why; } lineLog[12]; volatile int lineLogs = 0; // what was asked of the line, and what came of it, for !glass
 void lineSays(char what, int why) { lineLog[lineLogs % 12] = {uint32_t(millis()), what, why}; lineLogs = lineLogs + 1; }
 int lineEvent(ble_gap_event *is, void *) {
+  if (is->type == BLE_GAP_EVENT_CONNECT) lineSays('C', is->connect.status); else if (is->type == BLE_GAP_EVENT_DISCONNECT) lineSays('D', is->disconnect.reason); else if (is->type == BLE_GAP_EVENT_ENC_CHANGE) lineSays('E', is->enc_change.status); else if (is->type == BLE_GAP_EVENT_REPEAT_PAIRING) lineSays('R', 0);
   if (is->type == BLE_GAP_EVENT_CONN_UPDATE && is->conn_update.conn_handle == phone) { ble_gap_conn_desc about = {}; const int status = is->conn_update.status; if (!ble_gap_conn_find(phone, &about)) lineStep = about.conn_itvl, lineSays(status ? 'X' : 'U', status ? status : about.conn_itvl * 100 + about.conn_latency); }
   return 0;
 }
@@ -326,6 +328,7 @@ int lineEvent(ble_gap_event *is, void *) {
 // for a keyboard would hide its own one
 bool isMac(const BLEConnInfo &who) {
   const String one = who.getIdAddress().toString();
+  if (phoneIs.length() && one == phoneIs) return false;
   if (macIs.length() && one == macIs) return true;
   return macFrom && std::find(knew_.begin(), knew_.end(), one) == knew_.end();
 }
@@ -364,11 +367,11 @@ void openAir() {
   safe.onAuthenticationComplete([](const BLEConnInfo &who, bool fine) {
     code = 0; if (!fine) return;
     if (isMouse && isMac(who)) { mac = who.getHandle(); if (macFrom) { macWas = macIs; macIs = who.getIdAddress().toString(); macFrom = 0; macNew = true; } }
-    else phone = who.getHandle();
+    else if (phone == 0xFFFF) phone = who.getHandle();
   });
   server = BLE.createServer();
   server.onConnect([](BLEServer s, const BLEConnInfo &who) { s.setDataLen(who.getHandle(), 251, 2120); if (isMouse && s.getConnectedCount() < 2) again = true; }); // room for the phone and the Mac
-  server.onDisconnect([](BLEServer, const BLEConnInfo &who, uint8_t) { code = 0; if (who.getHandle() == phone) { phone = 0xFFFF; airAt = 0; pocket = false; } if (who.getHandle() == mac) mac = 0xFFFF; BLE.startAdvertising(); });
+  server.onDisconnect([](BLEServer, const BLEConnInfo &who, uint8_t) { code = 0; if (who.getHandle() == phoneAsked) phoneAsked = 0xFFFF; if (who.getHandle() == phone) { phone = 0xFFFF; airAt = 0; pocket = false; } if (who.getHandle() == mac) mac = 0xFFFF; BLE.startAdvertising(); });
   BLEService service = server.createService(SERVICE);
   hears = service.createCharacteristic(SOUND, BLEProperty::Read | BLEProperty::Notify, BLEPermission::ReadAuthenticated);
   state = service.createCharacteristic(STATE, BLEProperty::Read | BLEProperty::Notify, BLEPermission::ReadAuthenticated);
@@ -379,6 +382,7 @@ void openAir() {
     static Cutter cut;
     if (!cut.words) cut.words = [](const std::string &line) { arrived(line, true); };
     phone = who.getHandle();
+    if (phoneAsked != phone) { phoneAsked = phone; phoneSaid = who.getIdAddress().toString(); phoneNew = true; } // only Cauta's app writes here
     size_t size = 0;
     const uint8_t *in = me.getValue(&size);
     cut.add(in, size);
@@ -445,6 +449,7 @@ void feeling(void *) {
       if (motion.read(sky, turn)) {
         if (knob) { const float by = turn[2] - air.zero[2]; if (fabsf(by) > 4) knobbed = knobbed + by * seconds; for (int i = 0; i < 3; i++) held[i] = i < 2 ? sky[i] : -sky[i]; continue; }
         for (int i = 0; i < 3; i++) lies[i] += (sky[i] - lies[i]) * .12f;
+        if (!pretend) held[0] = lies[0], held[1] = lies[1], held[2] = -lies[2]; // so that the picture turns over here, too
         air.feel(turn, lies, face.over, yaw, pitch);
         if (hands) { Hand &one = hands[handAt++ % HANDS]; one.at = now; for (int i = 0; i < 3; i++) { one.sky[i] = sky[i] * 8192; one.turn[i] = turn[i] * 64; } }
         xSemaphoreTake(remotes, portMAX_DELAY); if (pad.wave(yaw, pitch, seconds, now)) padMoves = true; xSemaphoreGive(remotes);
@@ -502,7 +507,7 @@ void setup() {
   echoed = (int16_t *)heap_caps_calloc(ECHO, 2, MALLOC_CAP_SPIRAM);
   face.choice.voice = kept.getBool("voice", true); face.choice.light = kept.getInt("light", 200); face.choice.sun = kept.getBool("vivid", true); face.choice.loud = kept.getInt("loud", 70); face.choice.stay = kept.getInt("stay", 60);
   face.choice.air = kept.getBool("air", true); face.choice.pace = kept.getInt("pace", 1); face.choice.buzz = kept.getBool("buzz", true); face.choice.soul = constrain(kept.getInt("soul", 0), 0, SOULS - 1);
-  macIs = kept.getString("mac", ""); if (kept.getBool("find", false)) { kept.remove("find"); macFrom = millis() | 1; face.show("mouse"); }
+  phoneIs = kept.getString("phone", ""); macIs = kept.getString("mac", ""); if (kept.getBool("find", false)) { kept.remove("find"); macFrom = millis() | 1; face.show("mouse"); }
   if (kept.getBytes("zero", air.zero, sizeof air.zero) == sizeof air.zero) air.known = true;
   face.types = [](const std::string &words) { xSemaphoreTake(remotes, portMAX_DELAY); remote.type(words); xSemaphoreGive(remotes); };
   face.obeys = [](const std::string &words) { xSemaphoreTake(remotes, portMAX_DELAY); const bool was = mac != 0xFFFF && remote.obey(words); xSemaphoreGive(remotes); return was; };
@@ -709,13 +714,15 @@ void loop() {
     if (face.mousing != was) { was = face.mousing; hurry(was); }
     face.pressed_ = padOn ? pad.looks() : 0;
     if (padMoves) { padMoves = false; face.wake(now); }
-    if (const int wish = pad.wish) { pad.wish = 0; if (wish == Pad::KEYBOARD) face.keysForMac(); else if (wish == Pad::AWAY) face.leave(); else { face.choice.air = !face.choice.air; face.chosen(); } face.fresh = true; }
+    if (const int wish = pad.wish) { pad.wish = 0; if (wish == Pad::KEYBOARD) face.keysForMac(); else if (wish == Pad::AWAY) face.backFromMouse(now); else { face.choice.air = !face.choice.air; face.chosen(); } face.fresh = true; }
     if (air.learnt && now - kept_ > 60000) { air.learnt = false; float old[3] = {}; kept.getBytes("zero", old, sizeof old); if (fabsf(old[0] - air.zero[0]) + fabsf(old[1] - air.zero[1]) + fabsf(old[2] - air.zero[2]) > .5f) kept.putBytes("zero", air.zero, sizeof air.zero); kept_ = now; }
     { // it calls out: often while it is used or somebody waits for it, once a second while it sleeps on the battery
       static bool rare = false; const bool wish = slow && !(callsFrom && now - callsFrom < 30000) && !macFrom;
       if (rare != wish) { rare = wish; again = true; }
       if (again) { again = false; auto sign = BLE.getAdvertising(); if (sign.isAdvertising()) sign.stop(); static bool looked = macFrom; if (looked != (macFrom != 0)) { looked = macFrom != 0; signs(); } sign.setInterval(rare ? 1000 : callsFrom && now - callsFrom < 30000 ? 40 : 200, rare ? 1200 : callsFrom && now - callsFrom < 30000 ? 60 : 400); if (server.getConnectedCount() < (isMouse ? 2u : 1u)) BLE.startAdvertising(); } }
-    if (macNew) { macNew = false; kept.putString("mac", macIs); if (macWas.length() && macWas != macIs) for (auto &one : BLE.getSecurity().getBondedDevices()) if (one.toString() == macWas) BLE.getSecurity().deleteBond(one); face.wake(now); hurry(face.mousing); }
+    if (phoneNew) { phoneNew = false; if (phoneIs != phoneSaid) { phoneIs = phoneSaid; kept.putString("phone", phoneIs); } if (macIs.length() && macIs == phoneIs) { macIs = macWas = ""; kept.remove("mac"); mac = 0xFFFF; macNew = false; macFrom = millis() | 1; again = true; } } // the phone was quicker than the computer: the search goes on
+    { static int had = -1; static uint32_t counted = 0; if (now - counted > 2000) { counted = now; const int many = BLE.getSecurity().getBondedDevices().size(); if (many != had) { had = many; lineSays('B', many); } } } // how many it knows, for !air
+    if (macNew) { macNew = false; kept.putString("mac", macIs); if (macWas.length() && macWas != macIs && macWas != phoneIs) for (auto &one : BLE.getSecurity().getBondedDevices()) if (one.toString() == macWas) BLE.getSecurity().deleteBond(one); face.wake(now); hurry(face.mousing); }
     if (macFrom && now - macFrom > 180000) { macFrom = 0; again = true; }
     face.mac = macFrom ? 1 : !macIs.length() ? 0 : mac == 0xFFFF ? 2 : 3;
   }

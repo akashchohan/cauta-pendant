@@ -64,7 +64,7 @@ Hold a finger on the glass and speak. The example saves what you said as a sound
 
 Next time **Call my Mac** is enough. If the computer does not answer within twenty seconds, the page offers **Pair again**: remove Cauta Pendant from the computer's Bluetooth list first, then connect it anew.
 
-**Air:** move your hand. The two large keys press (hold one to drag), the strip between them is the wheel. **Trackpad:** slide, tap to click, tap and slide at once to drag, two fingers tap for the right button or roll the wheel. The page follows your finger, and the button for the speed changes the wheel, too. Below: volume, keyboard, away.
+**Air:** hold the round key in the middle and move your hand: the pointer follows. Let go, and it stays, so your arm can rest. Tap the key to click, tap and hold at once to drag; the key on the left is the right button, the strip on the right is the wheel. A swipe from the rim leads back, and held by its other side the picture turns over. **Trackpad:** slide, tap to click, tap and slide at once to drag, two fingers tap for the right button or roll the wheel, and the wheel is also at the right rim. The page follows your finger, and the button for the speed changes the wheel, too. Below: volume, keyboard, away.
 
 **Speak to it:** hold the side button and say *click*, *right click*, *double click*, *scroll down*, *copy*, *paste*, *undo*, *new tab*, *next window*, *search*, *louder*, *mute* and the like. Everything else you say is typed. Speech needs a host that writes down what it hears; the mouse itself needs none.
 

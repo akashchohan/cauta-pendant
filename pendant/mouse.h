@@ -121,7 +121,7 @@ private:
 class Pad {
 public:
   static constexpr float MIDDLE = 233;
-  enum { NOTHING, LEFTKEY, RIGHTKEY, WHEEL, FLAT, TOOL, WAY }; // FLAT: the trackpad. TOOL: one of the four below. WAY: air or trackpad
+  enum { NOTHING, LEFTKEY, RIGHTKEY, WHEEL, FLAT, TOOL, WAY, EDGE, GRIP }; // GRIP: while the thumb lies there, the hand moves the pointer; let go, and the arm may rest. EDGE: begun at the rim. Inwards it leads back; else it is what lies there. FLAT: the trackpad. TOOL: one of the four below. WAY: air or trackpad
   enum { NOWISH, KEYBOARD, AWAY, OTHERWAY };
   Remote &remote; bool air = true; int pace = 1;
   volatile uint8_t zone = NOTHING, tool = 0, down = 0, wish = NOWISH; // down: 1 the left button, 2 the right one. wish: for the slow lane
@@ -140,7 +140,12 @@ public:
     const float dx = x - lx, dy = y - ly; const uint32_t passed = std::max<uint32_t>(now - at, 1);
     if (std::hypot(dx, dy) > 70 && passed < 25) { lx = x; ly = y; at = now; return; } // no finger is that fast: it is another one, or an error
     strayed = std::max(strayed, float(std::hypot(x - x0, y - y0)));
-    if (zone == WHEEL) rolls(dy, now);
+    if (zone == EDGE) {
+      const float in = x0 < MIDDLE ? x - x0 : x0 - x, along = std::fabs(y - y0);
+      if (in > 50 && in > along * 1.3f) { zone = NOTHING; wish = AWAY; }
+      else if (along > 14 && along > in) { if (x0 > MIDDLE) zone = WHEEL, rolledAt = now; else if (!air) zone = FLAT, runs = true; } // along the rim: the wheel on the right, the trackpad on the left
+    }
+    else if (zone == WHEEL) rolls(dy, now);
     else if (zone == FLAT) {
       if (strayed < 6) return; // a finger that only lies there trembles
       if (!runs) { runs = true; if (again) { down = 1; remote.buttons(1); } } // it had tapped just before: it takes hold
@@ -167,6 +172,7 @@ public:
   }
   // The hand: degrees a second to the right and up, and for how long. True: it really moves
   bool wave(float yaw, float pitch, float seconds, uint32_t now) {
+    if (zone != GRIP) return false;
     const float speed = std::hypot(yaw, pitch), gain = Air::gain(speed, pace), dx = yaw * gain * seconds, dy = -pitch * gain * seconds;
     if (freeze) { // a finger that presses shakes the hand: a click stays where it was aimed
       fx += dx; fy += dy;
@@ -187,16 +193,19 @@ private:
     for (int i = 0; i < 4; i++) if (std::hypot(x - TX[i], y - TY[i]) < 37) { zone = TOOL; tool = i; lets = true; return; }
     if (y < 90) { if (std::fabs(x - MIDDLE) < 90) zone = WAY; }
     else if (y > 336) {}
+    else if (std::fabs(x - MIDDLE) > 165 && std::hypot(x - MIDDLE, y - MIDDLE) > 178) zone = EDGE;
+    else if (x > (air ? 338 : 360)) zone = WHEEL;
     else if (!air) zone = FLAT;
-    else if (std::hypot(x - MIDDLE, y - MIDDLE) > 208) {} // the hand that holds it
-    else if (std::fabs(x - MIDDLE) < 34) zone = WHEEL;
-    else { zone = x < MIDDLE ? LEFTKEY : RIGHTKEY; down = x < MIDDLE ? 1 : 2; holdStill(now + 150); remote.buttons(down); }
+    else if (x < 128) { zone = RIGHTKEY; down = 2; remote.buttons(down); }
+    else { zone = GRIP; holdStill(now + 150); if (again) { down = 1; remote.buttons(down); } } // it had tapped just before: it takes hold of what is there
   }
   void up(uint32_t now) {
     const bool quick = now - since < 280; const int was = zone; on = false; zone = NOTHING;
-    if (down) { down = 0; remote.buttons(0); holdStill(now + 120); return; }
+    if (down) { down = 0; remote.buttons(0); freeze = 0; if (was == GRIP && quick) tapped = now | 1; return; }
+    if (was == GRIP) { freeze = 0; if (quick && strayed < 14) { remote.click(Remote::LEFT); tapped = now | 1; } return; }
     if (two) { if (two > 1 && quick && rolled <= 10) remote.click(Remote::RIGHT); two = 0; return; }
-    if (was == FLAT && quick && strayed < 9) { remote.click(Remote::LEFT); tapped = now | 1; }
+    if (was == EDGE && air && quick && strayed < 9 && std::hypot(x0 - MIDDLE, y0 - MIDDLE) < 208) { if (x0 < MIDDLE) remote.click(Remote::RIGHT); return; } // further out it is the hand that holds it
+    if ((was == FLAT || (was == EDGE && !air)) && quick && strayed < 9) { remote.click(Remote::LEFT); tapped = now | 1; }
     else if (was == WAY && strayed < 30) wish = OTHERWAY;
     else if (was == TOOL && lets && strayed < 40) { if (tool == 1) wish = KEYBOARD; else if (tool == 2) wish = AWAY; else remote.media(tool ? Remote::LOUDER : Remote::QUIETER); }
   }
