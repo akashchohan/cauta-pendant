@@ -8,9 +8,10 @@ Seven designs: **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is 
 
 | You want | Print | Thick | Time, plastic |
 | --- | --- | --- | --- |
-| **The smooth drop** (`smooth.py`), 53 x 83 mm: the drop, stronger and smooth on both faces, keys that reach | `print/29-smooth-drop.3mf` | 20 mm | 4 h, 33 g with support |
-| **One case for neck, desk and arm** (`arm.py`): the smooth drop with a hidden tunnel for a strap of 20 mm and a place for a pulse sensor. Complete, instead of 29 | `print/32-final.3mf` | 24 mm | 4 h 51, 43 g with support |
-| The drop (`drop.py`), 53 x 83 mm. **Better print 29:** this one's hooks and key posts broke: round all over, USB port above, loudspeaker, an upright battery of 8 x 29 x 41 mm, no magnets | `print/28-drop.3mf` | 20 mm | 132 min, 23 g |
+| **The smooth drop** (`smooth.py`), 53 x 83 mm: the drop, stronger and smooth on both faces, keys that reach. **Better print 32:** here Bambu Studio warns that the tongue and the keys' caps begin in the air | `print/29-smooth-drop.3mf` | 20 mm | 4 h, 33 g with support |
+| **One case for neck, desk and arm** (`arm.py`): the smooth drop with a hidden tunnel for a strap of 20 mm and a place for a pulse sensor. Complete, instead of 29 | `print/32-final.3mf` | 24 mm | 4 h 52, 43 g with support |
+| **Print this first: the lock of 32 alone** | `print/33-lock-test-first.3mf` | | 1 h 45, 15 g |
+| The drop (`drop.py`), 53 x 83 mm. **Better print 32:** this one's hooks and key posts broke: round all over, USB port above, loudspeaker, an upright battery of 8 x 29 x 41 mm, no magnets | `print/28-drop.3mf` | 20 mm | 132 min, 23 g |
 | **Battery below the screen** (`chin.py`), 54 x 89 mm: with loudspeaker and the 1100 mAh battery, no magnets | `print/27-battery-below.3mf` | 20 mm | 163 min, 31 g |
 | **The slimmest** (`thin.py`), 54 x 61 mm: no loudspeaker, a thin battery, no magnets | `print/26-slimmest.3mf` | 19.5 mm | 99 min, 17 g |
 | **The smallest, with the loudspeaker** (`small.py`), 56 x 73 mm | `print/23-small-with-speaker.3mf` | 24.6 mm | 149 min, 26 g |
@@ -83,7 +84,19 @@ The smooth drop with a back that is 3.9 mm deeper, 24 mm in all. A tunnel for a 
 - **On the arm:** take the chain out and push the two pins into its holes until they click. A fingernail below the head pulls them out again. Their heads follow the round case and stand out 0.9 mm; a left one does not fit on the right. Two pairs are in the print.
 - **Strap:** one of up to 20 mm, up to 2.5 mm thick; 650 mm are enough for every arm. If it does not stick to itself, a slider holds it. For running, a second strip of 10 mm through the small tunnel: the battery makes the lower end heavy. By a rough estimate (80 g, shaken with 5 g, the strap pulled with half a kilogram) the wide strap alone holds four times what is needed against tipping.
 
-Worked out with the strength of matte PLA between its layers (25 MPa), without any reserve: 7 kg at each side of the lock, 15 kg for the tongue. The straps pull on the back alone; the lock only carries the front with what is in it. An earlier version had wings beside the case and a bar for a lock; the 11 kg given for it were wrong, because the front above the bar would have broken at about 2 kg. Here the front reaches 2.3 mm further back at that place. **Try it over a bed first.**
+**How strong the lock is** (`strength.py`: each part cut into small cubes and loaded, with the maker's numbers for matte PLA, along and across the layers):
+
+| Part | Would break at about |
+| --- | --- |
+| The pin, each side | 11 kg |
+| The front above the pin, each side | 13 kg |
+| The back below the pin, each side | 13 kg |
+| The tongue below | 17 kg |
+| The front's ledge for the tongue | 26 kg |
+
+It is a calculation with perfect layers and a steady pull; a blow, sweat and age are not in it. The straps pull on the back alone, so the lock only carries the front with what is in it. **Print 33 first**: the lock alone, top and lower end, to try it by hand. Then try the whole over a bed.
+
+While it is printed, seven small ties carry the tongue. Break the step below it off together with the fins, and cut away what is left of the ties.
 
 **A pulse sensor** (MAX30102, 18 x 13 mm, up to 18.4 x 14.4) fits above the strap: from inside, its pins cut off flush, held with thin double-sided tape. It looks through the window and lies 0.5 mm below the skin side. Its wires pass behind the loudspeaker to the header. Without a sensor `arm_blank` closes the window. On its board a solder pad chooses 1V8 or 3V3 for the two data lines: this board needs **3V3**. Its address, 0x57, is free here. The pendant's program does not read it yet.
 

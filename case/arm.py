@@ -24,7 +24,9 @@ FACE, LOOK = .8, (7.6, 5.4)              # design: the wall before the sensor, t
 TAB, EAR = 17.3, (47.5, 7.0)             # design: beside the chain's holes the front reaches further back: the pins press against this
 PIN_IN, HEAD = 11.0, .9                  # design: so far in the pins reach; so far they stand out
 LINES = (('Cauta Labs', 36.0, -3.6, 1, .15, 10), ('Founder', 21.0, -12.8, 2, .13, 12), ('Akash Chohan', 33.0, -20.9, 3, .13, 10))
-FLOOR = 1.4                              # design: what the pins press on in the back
+FLOOR = 2.1                              # design: what the pins press on in the back
+
+TOE = -55.15                             # the tongue's lower end. While it is printed seven small ties carry it: without them it would begin in the air
 
 def body(x, y, z, l):
     low, foot = S((-y - 22) / 32), S((-y - 40) / 15)
@@ -60,12 +62,12 @@ def back(x, y, z, sensor=True):
     lip = both(inside, -inside - 1.1, between(z, 13.33, IN + .1), b + .8); lip = cut(lip, both(between(y, -34.5, -12), 14 - X), both(cell(x, y, .25), z - 99), both(X - TONGUE - 1.2, y + 50))
     fill = both(s.window(y, .15), between(z, s.CAP_Z[1] + .3, SEAM + .1), b, -l - 2.6, 14 - X)
     way, mid = eye(x, y, z); flat = IN + .1
-    block = both(between(y, 15.9 - .84 * np.maximum(z - 11.2, 0), 24.6), r - 24.5, np.maximum(mid - EYE[1] / 2 - FLOOR, np.where(X < 7.2, 11.2, 8.1)) - z, z - flat, b + .6); block = cut(block, both(plug(x, z), 23.6 - y), both(y - 13.3, X - 15.6, z - 17.2), both(hyp(x - 14.7, y - 13.75) - 3.2, y - 15.9, z - 17.3))
+    block = both(between(y, 15.9 - .84 * np.maximum(z - 11.2, 0) + .84 * np.maximum(11.2 - z, 0), 24.6), r - 24.6, np.maximum(mid - EYE[1] / 2 - FLOOR, np.where(X < 7.2, 11.2, 8.1)) - z, z - flat, b + .6); block = cut(block, both(plug(x, z), 23.6 - y), both(y - 13.3, X - 15.6, z - 17.2), both(hyp(x - 14.7, y - 13.75) - 3.2, y - 15.9, z - 17.3))
     for v in (120, 54): a, e = m.turned(x, y, v); block = cut(block, both(np.abs(e) - 2.3, 18 - a, z - 9.4))    # the microphones hear past it
     peg = both(between(x, -23.0, -19.3), y - 1.9, (-1.9 - y - (z - 13.4)) / s2, z - flat, 13.4 - z); peg = join(peg, both(hyp(x - 14.7, y - 13.75) - 2.0, 17.1 - z, z - flat))
     hold = both(between(X, 20.0, 22.0), y + 16.2, (-18.6 - y - (z - 13.25)) / s2, between(z, 13.25, flat), l + 2.0)
     v = np.abs(y - SP_AT[1]); ribs = both(between(v, 8.9, 9.9), np.abs(np.abs(x - SP_AT[0]) - 11.8) - 1.8, between(z, SP_AT[2] + SP[2] + .1, flat))
-    wide = X - TONGUE; tongue = join(both(wide, between(y, -54.1, -52.75), between(z, 11.35, flat)), both(wide, between(y, -55.25, -52.75), between(z, 11.35, 13.0)), both(wide, y + 52.75 - .3 * np.maximum(z - 17.75, 0), -54.1 - y, between(z, 14, flat)))
+    wide = X - TONGUE; tongue = join(both(wide, between(y, -54.1, -52.75), between(z, 11.35, flat)), both(wide, between(y, TOE, -52.75), between(z, 11.35, 13.0)), both(wide, y + 52.75 - .3 * np.maximum(z - 17.75, 0), -54.1 - y, between(z, 14, flat)))
     tongue = both(tongue, l + WALL + .32)
     f = join(f, both(join(lip, fill, block, peg, hold, ribs), b + .05), tongue)
     f = cut(f, both(np.abs((y - SP_AT[1] + 1.7) % 3.4 - 1.7) - .7, v - 7.6, 17 - X, between(z, 15.7, 17.6)))
@@ -76,7 +78,7 @@ def back(x, y, z, sensor=True):
 def crutch(x, y, z):                     # only for the printer, as in smooth.py
     X = np.abs(x); high = (y - FOOT) / 62; edge_ = IN - .4; fin = both(between(X, 14.0, 14.9), between(y, FOOT, FOOT + 62), z - edge_, edge_ - 27 * (1 - high) - 3 - z); fin = np.maximum(fin, .35 - back(x, y, z))
     small = both(between(X, 14.2, 14.7), np.abs((y + 1.0) % 9 - 4.5) - .5, between(z, edge_ - 1, edge_ + .6), y - FOOT - 60, FOOT + 12 - y)
-    return join(fin, small, both(X - 14.9, between(y, FOOT, -55.25 - .22), between(z, -8, 14.6)))
+    return join(fin, small, both(X - 14.9, between(y, FOOT, TOE - .3), between(z, -8, 14.6)), both(np.abs((x + 1.8) % 3.6 - 1.8) - .27, X - 11.3, between(y, TOE - .5, TOE + .1), between(z, 11.9, 12.6)))
 def back_printed(x, y, z): return join(back(x, y, z), crutch(x, y, z))
 def blank(x, y, z):                      # closes the sensor's window as long as there is no sensor
     X, Y = np.abs(x - SENSOR_AT[0]), y - SENSOR_AT[1]; look = END - FACE - z
@@ -95,6 +97,10 @@ PARTS = {
     'arm_back': (back_printed, (-d.A, FOOT, -16), (d.A, d.TOP, END), .27, s.UP),
     'arm_pins': (pins, (-23, 15.5, 9), (23, 35, 13.3), .12, DOWN),
     'arm_blank': (blank, (-9.5, 2, 19.4), (9.5, 17, END), .16, m.KEEP),
+    'lock_front_top': (lambda x, y, z: both(front(x, y, z), 6 - y), (-d.A, 6, -LIP), (d.A, d.TOP, TAB), .3, s.UP),      # the lock alone, to try it first
+    'lock_back_top': (lambda x, y, z: both(back(x, y, z), 6 - y), (-d.A, 6, 8), (d.A, d.TOP, END), .27, s.UP),
+    'lock_front_low': (lambda x, y, z: both(front(x, y, z), y + 46), (-22, FOOT, -LIP), (22, -46, SEAM), .3, s.UP),
+    'lock_back_low': (lambda x, y, z: both(back_printed(x, y, z), y + 46), (-22, FOOT, -16), (22, -46, END), .27, s.UP),
     'arm_sliders': (sliders, (-9, -14.3, 0), (31, 14.3, 3.6), .2, m.KEEP),
 }
 def fits():
@@ -117,8 +123,6 @@ def fits():
     print('  the back on its way in:', ' '.join('%d deg %.2f' % (v, max(at(v, u, w) for u in (0, .3, .6) for w in (0, .3, .6, 1.0))) for v in (1, 3, 6, 10)))
     print('  with the pins in, back pulled away:', ' '.join(f'{h} mm {pin(pts[0], pts[1], pts[2] + h).min():.2f}' for h in (.2, .4, .8)), '| the front pulled the other way:', ' '.join(f'{h} mm {pin(sk["front"][0], sk["front"][1], sk["front"][2] - h).min():.2f}' for h in (.2, .4, .8)))
     ring = np.arange(60) / 9.55; n = 60; x = np.repeat(np.linspace(-24, 24, n), 60); y = EYE_Y + 1.9 * np.cos(np.tile(ring, n)); mid = 13.95 - 2.6 * S((np.abs(x) - 8.5) / 8); z = mid + 1.9 * np.sin(np.tile(ring, n)); print(f'  chain with a 3.8 mm ring: front {front(x, y, z).min():.2f}, back {back(x, y, z).min():.2f}')
-    K, L = 25., 4.7 / np.sin(np.arccos(EYE_Y / 26)); old, new = (K * 12 / L * WALL * (q - 13.55) ** 2 / 6 / 9.81 for q in (SEAM, TAB))
-    print(f'  strength at each side, worked out with {K:.0f} MPa: the front above the pin {new:.1f} kg (without its ears {old:.1f}), the back below it {K * 12 / 4.7 * 3.5 * FLOOR ** 2 / 6 / 9.81:.1f} kg, the pin {45 * 2.8 * 3.7 ** 2 / 6 / 1.5 / 9.81:.0f} kg; the tongue {K * 24 * 1.35 ** 2 / 6 / 1.2 / 9.81:.0f} kg')
     G, deep, T = .08 * 5 * 9.81, 13.0, 5.0      # guesses: 80 g, shaken with 5 g while running, its middle 13 mm above the skin; the strap pulls with 5 N (half a kilogram)
     press = 2 * T * np.sin(np.radians(45)); print(f'  running, guessed: tips with {G * deep:.0f} Nmm; one strap holds against {press * (ROWS[0][0] + 50):.0f} (downwards) and {press * (20 - ROWS[0][0]):.0f} (upwards)')
     print('  a strap of 650 mm:', ', '.join(f'arm of {q} cm: {65 - q - 1} cm lie over each other' for q in (25, 30, 35, 40)))
