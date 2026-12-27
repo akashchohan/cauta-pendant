@@ -101,7 +101,7 @@ Better, and its owner's idea: the loudspeaker lies on the board between its sock
 
 53 x 83 x 20 mm, [28](../case/print/28-drop.3mf), after a photo of its author: the USB port above, the loudspeaker behind the screen, the battery upright below it. 6 mm shorter than version 6 with 6 g less plastic, narrow below and round all over. The picture stands with the USB port up from the start. Checked by the program.
 
-**What it can show since then.** Ask for places, things or a way, and a card comes while it speaks: photo, rating with its source, distance, a map with the way. The page Maps took the place of Breathe. The two ratings in this picture are made up, the photos are left out.
+**What it can show since then.** Ask for places, things or a way, and a card comes while it speaks: photo, rating with its source, distance, a map with the way. The page Maps took the place of Breathe. The restaurant and its rating in this picture are made up, and a small map stands where its photo would be. Maps: © OpenStreetMap contributors.
 
 ![The map around you, a place, the way there](maps.png)
 
