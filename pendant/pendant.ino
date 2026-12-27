@@ -43,6 +43,7 @@ volatile uint16_t mac = 0xFFFF;                    // the computer whose mouse t
 String phoneIs, phoneSaid; volatile bool phoneNew = false; volatile uint16_t phoneAsked = 0xFFFF; // the phone with Cauta's app: it is never taken for the computer, and never forgotten for one
 String macIs, macWas; std::vector<String> knew_;           // its address; who was known before one was looked for
 Songs songs; // what plays on the paired iPhone
+Calls calls; // who calls and who writes, as the iPhone tells it
 volatile uint32_t callsFrom = 0;
 volatile bool macNew = false, again = false; // it was just added; the radio may call out once more
 volatile uint32_t macFrom = 0; bool isMouse = false; // it is looked for since then; the radio says that this is a mouse too
@@ -446,7 +447,7 @@ void openAir() {
   if (macFrom || macIs.length()) openMouse(); // after the others, so that their places stay the ones the phone knows
   ble_hs_cfg.store_status_cb = makesRoom;
   server.start();
-  songs.begin(); { static ble_gap_event_listener ear = {}; ble_gap_event_listener_register(&ear, lineEvent, nullptr); }
+  songs.begin(); calls.stir = [] { Nap::stir(); }; calls.begin(); { static ble_gap_event_listener ear = {}; ble_gap_event_listener_register(&ear, lineEvent, nullptr); }
   // It says that it would like the phone's music. iOS then offers it in its own Bluetooth settings, and comes back to it by itself, also without Cauta's app
   signs(); BLE.getAdvertising().start();
 }
@@ -569,13 +570,13 @@ void setup() {
   shaker.begin(); pinMode(SEAT, INPUT_PULLUP); face.shake = [](int how) { shaker.go(how); };
   face.callMac = [] { callsFrom = millis() | 1; again = true; };
   face.findMac = [] { kept.putBool("find", true); delay(100); ESP.restart(); }; // the radio learns to be a mouse only when it starts
-  face.sings = [](int one) { return songs.press(one); };
+  face.sings = [](int one) { return songs.press(one); }; face.picksUp = [](uint32_t id, bool yes) { return calls.act(id, yes); }; face.choice.tells = kept.getBool("tells", true);
   face.louder = [] { sounds.volume(face.choice.loud * 85 / 100); }; // above that this small loudspeaker rattles
   face.sound = [](int what) { if (what == 1) chime = CHIME; else if (!echo && echoed && !open_) echo = 1; };
   face.say = tell;
   face.hush = [] { xStreamBufferReset(playing); };
   face.chosen = [] {
-    kept.putBool("air", face.choice.air); kept.putInt("pace", face.choice.pace); kept.putBool("buzz", face.choice.buzz);
+    kept.putBool("air", face.choice.air); kept.putInt("pace", face.choice.pace); kept.putBool("buzz", face.choice.buzz); kept.putBool("tells", face.choice.tells);
     static int soul = -1; if (soul != face.choice.soul) { soul = face.choice.soul; kept.putInt("soul", soul); tellNow = true; } // Cauta hears at once who it is now
     static int was = -1;
     kept.putInt("light", face.choice.light); kept.putBool("vivid", face.choice.sun); kept.putInt("loud", face.choice.loud); kept.putInt("stay", face.choice.stay);
@@ -691,7 +692,7 @@ void own(const std::string &order) { // from try_board.py: to try the board
     char words[220];
     snprintf(words, sizeof words, "refused=%d why=%d bright=%d vivid=%d deep=%d sound=%d,%d,%d pocket=%d hears=%u air=%ld waited %lu us", screen.refused, screen.why, face.brightness(millis()), screen.sun, screen.deep, !sounds.rested, sounds.ears, sounds.mouth, pocket, unsigned(state.getSubscribedCount()), airAt ? long(millis() - airAt) : -1L, (unsigned long)screen.waited); line(words);
     snprintf(words, sizeof words, "held up=%.2f right=%.2f front=%.2f %s", held[0], held[1], held[2], face.held().c_str()); line(words);
-    snprintf(words, sizeof words, "iphone paired=%d music=%d song=%u loud=%d", phone != 0xFFFF, songs.where(), unsigned(face.phoneSong.size()), face.phoneLoud); line(words);
+    snprintf(words, sizeof words, "iphone paired=%d music=%d calls=%d song=%u loud=%d", phone != 0xFFFF, songs.where(), calls.where(), unsigned(face.phoneSong.size()), face.phoneLoud); line(words);
     snprintf(words, sizeof words, "radio mouse=%d mac=%d known=%d looks=%d connected=%u bonds=%u calls=%d", isMouse, mac != 0xFFFF, macIs.length() > 0, macFrom > 0, unsigned(server.getConnectedCount()), unsigned(BLE.getSecurity().getBondedDevices().size()), BLE.getAdvertising().isAdvertising()); line(words);
     snprintf(words, sizeof words, "memory inside=%u biggest=%u least=%u outside=%u", unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), unsigned(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), unsigned(heap_caps_get_free_size(MALLOC_CAP_SPIRAM))); line(words);
     { std::string all = "line"; for (int i = max(0, lineLogs - 12); i < lineLogs; i++) { const auto &one = lineLog[i % 12]; snprintf(words, sizeof words, " %.1f%c%d", one.at / 1000.f, one.what, one.why); all += words; } line(all); }
@@ -856,6 +857,7 @@ void loop() {
   if (screen.deep && face.brightness(now)) face.anew(), face.fresh = true;
   screen.light(face.brightness(now), face.vivid(now));
   songs.turn(phone, now); { std::string words; int much; if (songs.news(words, much)) face.phoneSings(songs.here(), words, much, now); }
+  calls.turn(phone, songs.where() >= 3, now); { static uint32_t had = 0; uint32_t count; Notices::Notice rings, wrote; face.byPhone = calls.here(); if (calls.news(rings, wrote, count)) { face.callComes(rings.uid, rings.name, rings.yes, rings.no, now); if (count != had) { had = count; if (wrote.group.empty()) face.wrote(Notices::whatsapp(wrote) ? "whatsapp" : "text", "", wrote.name, wrote.words, now); } } }
 
   static uint16_t knew = 0xFFFF;
   static uint32_t toldAir = 0; if (knew != phone) { knew = phone; toldAir = now - 700000; } // a phone that has just come hears at once how it is

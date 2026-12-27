@@ -10,7 +10,7 @@ It does no thinking itself. It is the face and ears of an assistant that runs so
 
 ![Twelve of its screens](docs/screens.jpg)
 
-[All 30 screens](docs/all-screens.jpg)
+[All 42 screens](docs/all-screens.jpg)
 
 **State: a working prototype.** What was measured and what was never tried stands in [What is not done](#what-is-not-done).
 
@@ -21,6 +21,7 @@ It does no thinking itself. It is the face and ears of an assistant that runs so
 | Air mouse, trackpad, keyboard, volume keys (Bluetooth) | Talk: hold, speak, read and hear the answer |
 | Records the day to its card, only when somebody speaks | Today, music, and light: each lamp or all, with colours |
 | Marks moments with one tap | Questions that need a yes or a no |
+| Says who calls or writes on the iPhone; answers a call or declines it | Messages: your chats, answered by voice, keyboard or a ready answer |
 | Eight small plush characters that breathe, wave, listen and talk, each with its own gestures and its own chair; a timer that you twist, settings; a small motor that is felt | Each character talks in its own way and with its own voice |
 | It feels it: tilt it and it leans, shake it and it gets dizzy, touch it and it gives way | |
 
@@ -93,6 +94,8 @@ Next time **Call my Mac** is enough. If the computer does not answer within twen
 | Draw a circle with the finger, there or among the characters and colours | A wheel: what lies in the finger's direction is chosen, and Cauta turns with it. Lift the finger, and it opens |
 | Tap Cauta twice | Swipe to the side: another one of the eight rolls in with your finger. A tap keeps it, and every page takes its colour |
 | Stroke Cauta to and fro | It is happy, and says so |
+| **Messages:** tap a chat, then hold the glass and speak, or tap the keyboard | The words wait in the field until the arrow is tapped. A swipe to the side goes back |
+| The iPhone rings | It says who. Red declines, green answers; you speak on the iPhone |
 | Swipe, in any direction | One step back: from a page to the icons, from the icons home |
 | Press the side button | Home, from everywhere |
 | **Music** | A paired iPhone is led straight from here: title, play, next, louder. No app and no computer in between. Without one, the buttons go to your computer |
@@ -161,9 +164,10 @@ Printable parts, ready projects for Bambu Studio, and the Python that makes ever
 - **A phone and a computer at the same time** work together: its author typed on the Mac with it, and answers came through the iPhone, without a cable. Nobody has tried it for days yet.
 - **A whole day on the battery** was not measured. Once it restarted after the cable was pulled out, and the cause is not known.
 - **Real light sleep** needs libraries that you build once yourself, see [`library/`](library/). With them it sleeps 71 % of the time in the dark (measured); how many hours that gives was not measured yet.
-- **The sound of phone calls and music** cannot go through it: the ESP32-S3 has Bluetooth LE only. It leads the iPhone's music, but the iPhone plays it.
+- **The sound of phone calls and music** cannot go through it: the ESP32-S3 has Bluetooth LE only. It leads the iPhone's music and can answer or decline its calls, but the iPhone plays them.
 - There is **no phone app** in this repository. The Bluetooth service is described, and any app may speak to it.
-- The page **Claude** and the voices of the characters need a host that serves them. The example does not.
+- The pages **Claude** and **Messages** and the voices of the characters need a host that serves them. The example does not. The author's host is one more linked device of his WhatsApp, through an unofficial library: WhatsApp does not allow that, and can close an account for it.
+- **Messages and calls** are tested on the Mac only. Nobody has answered a real call on the pendant yet.
 - The scripts are for macOS. The sketch, the tests and the line are not tied to it, but nobody tried them elsewhere.
 - The magnets, the ear wire and the parts behind the ear are drawn, not proven.
 - **The pebble case:** only its small test piece was tried by hand so far. Slicers may warn of a “floating cantilever” in the cap: that is the roof of the chain's tunnel, 1.6 mm wide and held on both sides. It needs no support. The screen was never compared outside, and nobody measured what the vivid mode costs the battery.

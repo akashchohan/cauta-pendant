@@ -80,6 +80,12 @@ The phone with Cauta's app and the computer are connected at the same time. The 
 
 iOS lets every paired device lead its player: Apple Media Service. `apple.h` looks for that service as soon as the paired iPhone is there, asks to be told about title, artist, state and volume, and writes one byte for each button. So the phone called the pendant, and still answers its questions. If it has no such service, or refuses, the buttons send `music …` to the host as before.
 
+## Who calls, and who writes
+
+An iPhone tells every paired accessory about its notifications, if its owner allows it (Apple Notification Center Service). `apple.h` asks for it after the music, `notices.h` takes the packets apart and is tested on the Mac. Only calls and new messages of people count: nothing silent, nothing that was there before, no groups. Calls can be answered and declined. **Apple lets no accessory reply to a message**, so replies go through the host.
+
+The card says who has written, never what: others see the glass too. It comes only on Home. Over a page in use there is just a short buzz, and while its owner sleeps nothing.
+
 ## Memory
 
 The quick memory is small. With the mouse and the card there are about 27 KB left (`!glass`). Three helpers keep their notes in the big memory; only tasks that never write to the flash may do that. Below about 10 KB the card no longer starts.

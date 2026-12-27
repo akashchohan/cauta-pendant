@@ -24,6 +24,11 @@ One fact a line: `name words`, ended by a new line. Inside the words `\n` is a n
 | `lamps` | lines of name, tab, on, tab, percent, tab, `#colour` | Each lamp |
 | `music` | plays (1 or 0), tab, title, tab, artist | Music |
 | `chats`, `chat` | see `case CLAUDE` in `face.h` | The page Claude |
+| `texts` | `ok`, `away` or `link`, then for each chat a line: id, tab, name, tab, last words, tab, time, tab, unread, tab, group (1 or 0) | The list on the page Messages. Send it only after `text list` |
+| `text` | id, tab, name, tab, group, then for each message a line: mine (1 or 0), tab, who, tab, time, tab, words | The open chat. Another id than the open one is ignored. A time is shown where it differs from the one before |
+| `unread` | number | The small point beside the icon, and the line below the figure |
+| `quick` | lines of words | Ready answers. A tap puts one into the keyboard's field, it does not send it |
+| `arrived` | id, tab, name, tab, a number that grows | Somebody has written just now |
 | `typed` | words | Spoken words for the keyboard |
 
 `hush` ends the sound that is still waiting.
@@ -48,6 +53,8 @@ Lines that begin with `> `.
 | `voice on`, `voice off` | Whether it wants to hear answers |
 | `wake`, `here` | Only to a host that said `pocket 1`: a finger is on it; it still listens, waits or speaks |
 | `claude open id`, `claude say id words`, `claude close` | For the page Claude |
+| `text list`, `text open id`, `text close` | What of the page Messages is looked at now. In the dark and behind another page it is `text close`: then nothing counts as read |
+| `text say id words` | The arrow on the keyboard was tapped: send this |
 
 Every few seconds (to a sleeping host every ten minutes; over Bluetooth in short, so that it fits into one packet) comes a line about itself: `v=1 pendant battery=80 volt=4.01 charging=0 power=1 card=59952 voice=1 link=cable parts=… touches=0 picture=19/13 lost=0 memory=24 rec=0 left=0 quiet=0 manner=cauta`. `card` is free megabytes, `left` files that wait, `manner` the character that was picked (`key` in `souls.h`): the host answers in its way and with its voice.
 

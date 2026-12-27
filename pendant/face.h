@@ -13,12 +13,13 @@
 #include "souls.h"
 #include "figure.h"
 #include "slumber.h"
+#include "texts.h"
 
 class Face {
 public:
   // What the board itself knows. battery -1: none. card: free megabytes, -1: no card
   struct { int battery = -1; bool charging = false, power = true, weak = false; int card = -1, unsent = 0; bool cable = false, air = false, busy = false, pocket = false; float loud = 0; uint32_t code = 0; int echo = 0; } board; // echo: 1 it listens for "Hear me", 2 it plays that
-  struct { int light = 200, loud = 70, stay = 60; bool sun = true; bool air = true; int pace = 1; bool buzz = true; int soul = 0; } choice; // air: the hand moves the pointer, not the finger; pace: 0 slow, 2 fast
+  struct { int light = 200, loud = 70, stay = 60; bool sun = true; bool air = true; int pace = 1; bool buzz = true; int soul = 0; bool tells = true; } choice; // tells: whether it says at once that somebody has written. // air: the hand moves the pointer, not the finger; pace: 0 slow, 2 fast
   // The computer whose mouse this is. mac: 0 none yet, 1 one is being looked for, 2 it is known but not here, 3 it is here
   int mac = 0;
   std::function<void(const std::string &)> types = [](const std::string &) {};
@@ -78,6 +79,11 @@ public:
     else if (name == "music") { if (words != music) { music = words; renew(1 << MUSIC); } return; }
     else if (name == "chats") { if (words != chats) { chats = words; renew(1 << CLAUDE); } return; }
     else if (name == "chat") { if (words != chat) { chat = words; renew(1 << CLAUDE); } return; } // the one that is open: id, title, state, its last words
+    else if (name == "texts") { texts.list(words); renew(1 << TEXTS); if (!wanted.empty() && texts.state == "ok") { const std::string who = wanted; wanted.clear(); if (const auto *one = texts.find_(who); one && page == TEXTS && texts.open.empty()) opens(one->id, one->name, one->group); } return; }
+    else if (name == "text") { const bool low = scroll >= mostText() - 30 || !texts.came; if (texts.chat(words)) { if (low && page == TEXTS && !finger.down) scroll = mostText(), speed = 0; renew(1 << TEXTS); } return; }
+    else if (name == "unread") { const int n = atoi(words.c_str()); if (n != unread) { unread = n; mark(sheets[4], iconRows(TEXTS)); renew(1 << HOME); } return; }
+    else if (name == "quick") { texts.quick = words.empty() ? std::vector<std::string>{} : Texts::cut(words, '\n'); if (quicks) renew(1 << TEXTS); return; }
+    else if (name == "arrived") { if (const std::string n = part(words, 2); n.empty() || n != toldNews) toldNews = n, wrote("whatsapp", part(words, 0), part(words, 1), "", now); return; } // id, name, number: both lines may tell it
     else return; // a fact this version does not show
     again(); // the pages stay as they are, ready for later
   }
@@ -149,7 +155,7 @@ public:
       slumber.wakes(now);
       if (rang) { stopsRinging(); finger = {true, true, false, false, x, y, x, y, now}; finger.at = now; again(); return; } // any touch ends the ringing, and does nothing else
       if (!note.empty() && !bell() && ask.empty() && !board.code) { note.clear(); say("seen"); finger = {true, true, false, false, x, y, x, y, now}; finger.at = now; wake(now); again(); return; } // so does it with a message
-      stirAt = now | 1; finger = {true, asleep(now) || (swipedAt && now - swipedAt < 260), false, false, x, y, x, y, now}; if (faces || company) { faces = company = false; again(); }
+      stirAt = now | 1; finger = {true, asleep(now) || (swipedAt && now - swipedAt < 260) || (covered() && (calls_in() || mail.at)), false, false, x, y, x, y, now}; if (faces || company) { faces = company = false; again(); }
       if (!faces) openUntil = std::max(openUntil, now + OPEN);
       finger.at = now; finger.turnX = finger.rx = x; finger.ry = y; speed = 0; if (!finger.woke) poked = true;
       wake(now);
@@ -186,7 +192,7 @@ public:
       if (!talking) strokes(x, now);
       if (finger.moved && !talking) {
         slidAt = now | 1;
-        if (!finger.sideways && reading(now)) { scroll -= dy; speed += (-dy / passed - speed) * .5f; scrolled(); }
+        if (!finger.sideways && (reading(now) || slides(now))) { scroll -= dy; speed += (-dy / passed - speed) * .5f; scrolled(); }
       }
       finger.x = x; finger.y = y;
       return;
@@ -198,7 +204,7 @@ public:
     if (talking) return end(now);
     if (finger.picks) {
       const int one = picked; unpick();
-      if (one >= 0) { buzz(TICK); if (!apps && page == MOODS) { if (one) { choice.soul = one - 1; chosen(); dressed(); } page = HOME; greetAt = now | 1; } else if (!apps) one ? colour(one - 1, now) : stepBack(); else page = one, sub = 0, apps = false; }
+      if (one >= 0) { buzz(TICK); if (!apps && page == MOODS) { if (one) { choice.soul = one - 1; chosen(); dressed(); } page = HOME; greetAt = now | 1; } else if (!apps) one ? colour(one - 1, now) : stepBack(); else page = one, sub = 0, apps = false, cameTo(); }
       speed = 0; again(); return;
     }
     if (finger.woke) return;
@@ -209,7 +215,9 @@ public:
     if (finger.moved) {
       const float far = far_off(finger.x - finger.x0, finger.y - finger.y0);
       if (far > 40) swipedAt = now | 1; // the chip sometimes loses a quick finger for a moment: what is left of the swipe is not a second one
+      if (slides(now) && !finger.sideways) return; // it was moved, not left
       if (plain(now)) { if (far > 40) swiped(); }
+      else if (calls_in() || mail.at) { if (far > 60 && !calls_in() && !board.code) { mail = {}; buzz(TICK); again(); } } // a call wants a button; a message can be swept away
       else if (!ask.empty()) { if (far > 60 && !askSent && !board.code) { ask.clear(); buzz(TICK); again(); } } // put aside, not answered: it still waits where it came from
       else if (bell()) { if (far > 60 && !board.code) noted(now); }
       else if ((finger.sideways || !reading(now)) && far > 60 && !board.code) { dismiss(); }
@@ -222,7 +230,7 @@ public:
 
   // ---- Every moment ----
   bool quiet() const { return hidden || mood == "rest" || (mood == "done" && answer.empty()); } // done, but its words are not here: they were from before a restart
-  bool plain(uint32_t) const { return !board.code && ask.empty() && note.empty() && (typing || mousing ? !talking || dictates : !talking && quiet()); } // the pages are in view
+  bool plain(uint32_t) const { return !board.code && ask.empty() && note.empty() && !calls_in() && !mail.at && (typing || mousing ? !talking || dictates : !talking && quiet()); } // the pages are in view
   bool speaks() const { return choice.loud > 0; } // there is no switch that could be hit by mistake: without any volume the words are shown
   bool voiced() const { return speaks() && !reads && !hidden && (mood == "answering" || mood == "speaking" || (mood == "done" && now_ && !answer.empty())); } // it speaks with its face. The board before its feet shows what it says; a tap there makes it large
   // It said everything: then it is at home again. No sound came, because the computer that makes the voice is away: the words are shown, so no answer is lost
@@ -241,7 +249,7 @@ public:
   std::string saying, boardOf; std::vector<std::string> boardLines; uint32_t sayingAt = 0, voiceFrom = 0;
   bool reading(uint32_t) const { return !voiced() && !board.code && ask.empty() && note.empty() && !talking && !quiet() && (mood == "answering" || mood == "speaking" || mood == "done"); }
   bool asleep(uint32_t now) const { return int32_t(now - awakeUntil) >= 0 && !busy(); }
-  bool busy() const { return rang || talking || board.code || !ask.empty() || (!hidden && (mood == "listening" || mood == "thinking" || mood == "answering" || mood == "speaking")); }
+  bool busy() const { return rang || calls_in() || talking || board.code || !ask.empty() || (!hidden && (mood == "listening" || mood == "thinking" || mood == "answering" || mood == "speaking")); }
   bool vivid(uint32_t now) const { return choice.sun && !asleep(now); } // the glass's bright mode, with its strong colours
   int brightness(uint32_t now) const { // the same in the hand as on the cable. Shortly before the dark it is a little less, in the same colours
     const int most = choice.light;
@@ -253,6 +261,7 @@ public:
   // ---- All pages at once: icons of glass around Cauta's eyes. A tap opens one; a finger that glides round the circle reads their names
   int seconds(uint32_t now) const { return left(now); } bool ringing() const { return rang; } const std::string &note_() const { return note; } const std::string &day_() const { return today; } // for tests
   size_t heardSoFar() const { return heard.size(); } // for tests: how many letters, not which
+  auto peek() const { struct { const Texts &texts; const Mail &mail; const Call &call; float scroll; const std::string &typed; int unread; } is{texts, mail, call, scroll, typed, unread}; return is; }
   int where() const { return page; } int points() const { return picked; } bool touched() const { return finger.down; }
   bool deaf = false; // the finger comes from a test, not from a hand: it never opens the microphone
   int lit() const { if (first == black()) return SIDE; int n = 0; for (int i = 0; first && i < SIDE * SIDE; i++) n += first[i] != 0; return n; } // for !speed: a page that is empty is quick, too
@@ -282,6 +291,7 @@ public:
     if (choosing) { const float x = finger.x - finger.x0; if (fabsf(x) > fabsf(finger.y - finger.y0)) nextOne(x < 0 ? 1 : -1, finger.at); else choosing = false, again(); return; }
     if (page == HOME && !apps) return open();
     if (page == CLAUDE && !apps && !chat.empty()) { chat.clear(); renew(1 << CLAUDE); say("claude close"); buzz(TICK); again(); return; }
+    if (page == TEXTS && !apps && (quicks || !texts.open.empty())) return backText();
     apps ? goHome() : stepBack(); }
   void unpick() { mark(sheets[apps ? 4 : page == MOODS ? MOODS % 3 : 0], pickRows(picked) | pickRows(0) | ownRows()); picked = -1; }
   Rows ownRows() const { return page == MOODS && !apps ? pickRows(choice.soul % SOULS + 1) : 0; } // who it is now is bright only while nobody else is pointed at
@@ -310,8 +320,9 @@ public:
 
 private:
   bool compose(Ring &ring, uint32_t now) {
-    arrives(now); moments(now);
-    if (finger.down && onIt(finger.x0, finger.y0) && !finger.woke && !finger.moved && !finger.strayed && !talking && int32_t(now - finger.since) > HOLD && ask.empty() && note.empty() && !board.code) begin(now);
+    arrives(now); moments(now); tellsWhere(now);
+    if (calls_in() || mail.at) callsOut(now);
+    if (finger.down && (onIt(finger.x0, finger.y0) || (inChat(now) && finger.y0 < 436)) && !finger.woke && !finger.moved && !finger.strayed && !talking && int32_t(now - finger.since) > HOLD && ask.empty() && note.empty() && !board.code) begin(now);
     if (finger.keys && !talking) held(now);
     ticks(now); if (rang) rings(now); spoken(now);
     if (lightCame && !(finger.down && (finger.onArc || finger.picks)) && !(turned && now - turned <= 2500)) { lightCame = false; shine(lightNews, lampsNews); } // what the lamps say, once the finger has done
@@ -380,10 +391,10 @@ private:
     if (rang && !board.code && !talking && (page != HOME || apps)) { first = sheet(3, -8, [](Canvas &c) { c.centred(TEXT, MIDDLE + 9, "Time's up", INK); }); glide_(1.6f, .5f, 1, 1, AMBER, 0xFFD9A0); return true; } // over a page only the words
     if (rang && !board.code && !talking) { head(now, "Time's up", false); glide_(1.6f, .5f, 1, 1, AMBER, 0xFFD9A0); return true; }
     const bool first_page = pages && page == HOME && !apps && !typing && !mousing; if (!first_page) homeAt = 0; else if (!homeAt) homeAt = now | 1;
-    if ((faces || company || first_page) && !board.code) { // others see the glass: Cauta's face, and nothing that is only for its owner
+    if ((faces || company || first_page) && !board.code && !(company && calls_in())) { // others see the glass: Cauta's face, and nothing that is only for its owner
       head(now, !faces && !company ? hint(now) : ago(dizzyAt, now) < DIZZY && dizzyAt ? soul().shaken : toldAt && ago(toldAt, now) < 2600 ? line_ : "", talking || mood == "listening" || mood == "speaking");
       const bool asks = !ask.empty();
-      if (asks || !note.empty()) glide_(.5f, .3f, .85f, 0, AMBER, 0xFFD9A0);
+      if (asks || !note.empty() || calls_in()) glide_(.5f, .3f, .85f, 0, AMBER, 0xFFD9A0);
       else if (talking || mood == "listening") glide_(1.1f, .25f + loud * .9f, .8f + loud * .3f, 0, soul().below, soul().second);
       else if (mood == "thinking") glide_(2.1f, .55f, 1, 1, soul().below, soul().second);
       else glide_(.35f, mood == "speaking" ? .2f + loud * .7f : .22f, .6f, 0, linked(now) ? soul().below : SOFT, linked(now) ? soul().second : SOFT);
@@ -416,19 +427,20 @@ private:
       return true;
     }
     if (pages) {
-      const bool pulls = finger.down && (finger.onArc || finger.bar || finger.winds); still = pulls;
+      if (page == TEXTS) settleTexts(now);
+      const bool pulls = (finger.down && (finger.onArc || finger.bar || finger.winds)) || (slides(now) && ((finger.down && finger.moved) || speed != 0)); still = pulls;
       first = sub ? subSheet(sub) : pageSheet(page, now, SLICES, pulls ? LIVE : NOW);
       ringOf();
       if (!finger.down) { // what may come next is made ready, a little with every picture
         if (sheets[4].key != -7 || sheets[4].stale) { shades.of_(soul().above, soul().below); sheet(4, -7, [this, now](Canvas &c) { icons(c, now); }, 4); }
         else if (page == LIGHT && !lamps.empty()) for (int one : {1, 2}) if (one != sub && (sheets[one - 1].key != -7 - one || sheets[one - 1].stale)) { subSheet(one, 4); break; }
       }
-      dots = !sub && page != MOODS;
+      dots = !sub && page != MOODS && !(page == TEXTS && !texts.open.empty());
       glide_(.35f, .22f, linked(now) ? .5f : .2f, 0, linked(now) ? tone() : SOFT, linked(now) ? LIME : SOFT);
       return true;
     }
     const bool hears = talking || mood == "listening";
-    if (!board.code && ask.empty() && note.empty() && (linked(now) || memo) && (hears || mood == "thinking" || voiced())) { // it listens, thinks and speaks with its face
+    if (!board.code && ask.empty() && note.empty() && !calls_in() && !mail.at && (linked(now) || memo) && (hears || mood == "thinking" || voiced())) { // it listens, thinks and speaks with its face
       offers = voiced(); head(now, hears ? (heard.empty() ? "Listening" : heard) : mood == "thinking" ? doing : offers ? board_(now) : "", hears || (offers && !plush() && mood == "speaking")); offers = false;
       if (hears) glide_(1.1f, .25f + loud * .9f, .8f + loud * .3f, 0, soul().below, soul().second); else if (voiced()) glide_(.6f, .2f + loud * .7f, .8f, 0, soul().below, soul().second); else glide_(2.1f, .55f, 1, 1, soul().below, soul().second);
       return true;
@@ -438,16 +450,18 @@ private:
     still = scrolls;
     first = sheet(3, -1, [this, now](Canvas &c) {
       if (board.code) code(c);
+      else if (calls_in()) ringing_(c);
       else if (!ask.empty()) question(c);
       else if (talking || mood == "listening") listening(c, now);
       else if (!note.empty()) notice(c);
+      else if (mail.at) post(c);
       else if (mood == "thinking") thinking(c, now);
       else reply(c, now);
     }, SLICES, scrolls ? LIVE : NOW);
     if (board.code) glide_(.5f, .3f, .7f, 0);
     else if (!ask.empty()) glide_(.5f, .3f, .85f, 0, AMBER, 0xFFD9A0);
     else if (talking || mood == "listening") glide_(1.1f, .25f + loud * .9f, .8f + loud * .3f, 0);
-    else if (!note.empty()) glide_(.5f, .3f, .75f, 0);
+    else if (!note.empty() || calls_in() || mail.at) glide_(.5f, .3f, .75f, 0);
     else if (mood == "thinking") glide_(2.1f, .55f, 1, 1);
     else glide_(mood == "done" ? .3f : 1.4f, mood == "speaking" ? .2f + loud * .7f : .12f, mood == "done" ? .4f : .8f, 0);
     return true;
@@ -475,7 +489,7 @@ public:
     }
   }
 
-  void show(const char *name) { tapAt = 0; choosing = false; apps = std::string(name) == "apps"; sub = std::string(name) == "colours" ? 1 : std::string(name) == "lamps" ? 2 : 0; page = sub || std::string(name) == "light" ? LIGHT : std::string(name) == "music" ? MUSIC : std::string(name) == "today" ? TODAY  : std::string(name) == "settings" ? SETTINGS : std::string(name) == "timer" ? TIMER : std::string(name) == "breathe" ? BREATHE : std::string(name) == "moods" ? MOODS : std::string(name) == "record" ? RECORD : std::string(name) == "mouse" ? MACMOUSE : std::string(name) == "claude" ? CLAUDE : HOME; fresh = true; }
+  void show(const char *name) { tapAt = 0; choosing = false; apps = std::string(name) == "apps"; sub = std::string(name) == "colours" ? 1 : std::string(name) == "lamps" ? 2 : 0; page = sub || std::string(name) == "light" ? LIGHT : std::string(name) == "music" ? MUSIC : std::string(name) == "today" ? TODAY  : std::string(name) == "settings" ? SETTINGS : std::string(name) == "timer" ? TIMER : std::string(name) == "breathe" ? BREATHE : std::string(name) == "moods" ? MOODS : std::string(name) == "record" ? RECORD : std::string(name) == "mouse" ? MACMOUSE : std::string(name) == "claude" ? CLAUDE : std::string(name) == "messages" ? TEXTS : HOME; fresh = true; }
   int64_t time(uint32_t now) const { return epoch ? epoch + int32_t(now - clockAt) / 1000 + offset : 0; }
   void setClock(int64_t utc, int away, uint32_t now) { if (!epoch) { epoch = utc; offset = away; clockAt = now; fresh = true; } } // from the board's own clock
   int away() const { return offset; }
@@ -532,9 +546,9 @@ private:
     if (pages >> page & 1) dirty = ALL_ROWS;
   }
   void mark(Sheet &one, Rows rows) { one.stale |= rows; dirty |= rows; }
-  void scrolled() { mark(sheets[3], rows_between(84, 381)); }
+  void scrolled() { page == TEXTS && !apps && plain(0) ? mark(sheets[TEXTS % 3], rows_between(TEXT_A, bottomText())) : mark(sheets[3], rows_between(84, 381)); }
 
-  enum { HOME, MACMOUSE, CLAUDE, TODAY, MUSIC, LIGHT, TIMER, BREATHE, RECORD, SETTINGS, MOODS, PAGES }; // what is used most lies nearest
+  enum { HOME, MACMOUSE, CLAUDE, TODAY, MUSIC, LIGHT, TIMER, BREATHE, RECORD, SETTINGS, MOODS, TEXTS, PAGES }; // what is used most lies nearest: the last one stands beside the first
   static constexpr float SPARK = 50; struct { float x = 0, y = 0, much = 0, drawn = 0; } spark;
   static constexpr int HOLD = 500; // ms until a finger that rests means talking
   static constexpr float ARC = 160;
@@ -568,6 +582,7 @@ private:
   void begin(uint32_t now) {
     if (deaf) return;
     memo = false;
+    if (inChat(now)) { if (!reaches(now)) { keyAt = 0; return; } quicks = false; speed = 0; answers(""); finger.keys = finger.down; } // in a chat it is said to that person: the words come into the keyboard, and wait for the arrow
     if (!linked(now) && !mousing && !typing) { // nobody hears it now: it is kept on the card, as a moment of the day
       if (moment || recording) { tells("I'm recording already", now); keyAt = 0; again(); return; }
       if (!keep(true)) { note = "Nobody hears me yet. Open Cauta on your iPhone"; noteAt = now; keyAt = 0; again(); return; }
@@ -664,18 +679,21 @@ private:
   }
   void tap(float x, float y, uint32_t now) {
     if (board.code) return;
-    if (!ask.empty()) {
+    if (!ask.empty() && !calls_in()) {
       if (askSent || y < 300) return;
       if (x > MIDDLE && !whole()) return;
       say(std::string(x > MIDDLE ? "yes " : "no ") + part(ask, 0)); askSent = true;
       return;
     }
+    if (calls_in()) { if (y > 280) answerCall(x > MIDDLE, now); return; }
     if (bell()) { if (y > 296) x < MIDDLE ? putOff(now) : noted(now); return; }
+    if (mail.at && note.empty()) { if (y > 280) { if (x < MIDDLE) mail = {}; else reads_(now); again(); } return; }
     if (!note.empty()) { note.clear(); say("seen"); return; }
     if (page == TODAY && sub) { if (y > 296) x < MIDDLE ? moves(now) : does(now); return; }
     if (page == TODAY && plain(now) && !idea(now).empty() && fabsf(y - ideaY()) < 27 && fabsf(x - MIDDLE) < 170) { const std::string words = idea(now); goHome(); say("say " + words); return; }
     if (!quiet()) { if (mood == "listening") return; if (voiced()) { if (!plush() || y > BOARD - 56) { reads = true; scroll = 0; } return; } return dismiss(); }
-    if (y > 402 && fabsf(x - MIDDLE) < 75 && !sub && page != MOODS) return open();
+    if (y > 402 && fabsf(x - MIDDLE) < 75 && !sub && page != MOODS && !(page == TEXTS && !texts.open.empty())) return open();
+    if (page == TEXTS) return tapText(x, y, now);
     if (page == HOME) { // one tap opens the icons, a moment later, because two are for choosing who it is
       if (choosing) { if (fabsf(x - MIDDLE) > 118) nextOne(x > MIDDLE ? 1 : -1, now); else choosing = false; return; } if (!plush()) return open();
       if (tapAt && ago(tapAt, finger.since) < TWICE) { tapAt = 0; choosing = true; chooseAt = now | 1; buzz(FINE); return; }
@@ -825,7 +843,7 @@ private:
     picked = one; mark(on, pickRows(0));
   }
   void icons(Canvas &c, uint32_t now) const {
-    static const char *NAMES[PAGES] = {"Home", "Mouse", "Claude", "Today", "Music", "Light", "Timer", "Breathe", "Record", "Settings", "Mood"};
+    static const char *NAMES[PAGES] = {"Home", "Mouse", "Claude", "Today", "Music", "Light", "Timer", "Breathe", "Record", "Settings", "Mood", "Messages"};
     if (plush()) return thin(c);
     constexpr Colour DEEP_ = 0x08110D;
     if (picked > 0) c.centred(TEXT, MIDDLE + 9, NAMES[picked], INK);
@@ -840,6 +858,7 @@ private:
       else if (n == MUSIC) { c.disc(x - 10, y + 12, 6, INK); c.disc(x + 12, y + 8, 6, INK); c.line(x - 5.5f, y + 12, x - 5.5f, y - 13, 1.5f, INK); c.line(x + 16.5f, y + 8, x + 16.5f, y - 17, 1.5f, INK); c.line(x - 5, y - 13, x + 16, y - 17, 2.6f, MINT); }
       else if (n == LIGHT) { c.disc(x, y, 8.5f, MINT); for (int k = 0; k < 8; k++) { const float a = k * float(M_PI) / 4, s = sinf(a), o = cosf(a); c.line(x + s * 14, y + o * 14, x + s * 19, y + o * 19, 1.9f, INK); } }
       else if (n == TIMER) { c.ring(x, y + 2, 16, 1.8f, INK); c.line(x, y + 2, x, y - 7, 1.8f, MINT); c.line(x, y + 2, x + 6, y + 6, 1.8f, MINT); c.line(x - 5, y - 19, x + 5, y - 19, 2, INK); }
+      else if (n == TEXTS) { c.block(x, y - 2, 36, 27, 9, INK); c.line(x - 8, y + 10, x - 10, y + 17, 2.4f, INK); for (int k : {-1, 1}) c.line(x - 9, y - 2 + k * 5, x + 9 - (k > 0 ? 5 : 0), y - 2 + k * 5, 1.8f, DEEP_); if (unread > 0) c.disc(x + 19, y - 15, 6, AMBER); }
       else if (n == MOODS) mini(c, x, y, soul(), 1);
       else if (n == BREATHE) for (int k : {-1, 0, 1}) c.line(x - 15, y + k * 9, x + 15 - k * k * 6, y + k * 9, 2, k ? INK : MINT);
       else if (n == RECORD) { c.ring(x, y, 17, 1.6f, INK); c.disc(x, y, 10.5f, RED); }
@@ -859,6 +878,7 @@ private:
     if (tired()) return "Tired. " + std::to_string(board.battery) + "% left";
     if (timer.runs || timer.startAt) return span(left(now));
     if (const std::string is = next(now); !is.empty()) return is;
+    if (unread > 0) return unread == 1 ? "1 new message" : std::to_string(unread) + " new messages";
     return ago(homeAt, now) < 6000 ? "Hold and talk" : ""; }
 
   // ---- The figure ----
@@ -892,7 +912,7 @@ private:
   int busy_(uint32_t now) const {
     if (dizzyAt && ago(dizzyAt, now) < DIZZY && !talking) return Figure::DIZZY; if (rang) return Figure::JOY;
     if (breathes(now)) return breathDone(now) ? Figure::GLAD : Figure::REST;
-    if (talking || mood == "listening") return Figure::LISTENS; if (!ask.empty() || !note.empty()) return Figure::HELLO;
+    if (talking || mood == "listening") return Figure::LISTENS; if (!ask.empty() || !note.empty() || calls_in() || mail.at) return Figure::HELLO;
     if (mood == "thinking" && !hidden) return Figure::THINKS; if (!hidden && (mood == "speaking" || mood == "answering")) return Figure::SPEAKS;
     if (petAt && ago(petAt, now) < 1300) return Figure::JOY; if (greetAt && ago(greetAt, now) < 2300) return Figure::HELLO; if (liftAt && ago(liftAt, now) < 1200) return Figure::CURIOUS;
     return mood == "done" && !hidden && ago(moodAt, now) < 4000 ? int(Figure::GLAD) : -1; }
@@ -918,7 +938,7 @@ private:
     look.waves += ((waves ? 1 : 0) - look.waves) * .3f; if (!waves && look.waves < .03f) look.waves = 0;
     if (look.waves > 0 || stood.waves) { part.add(SWING - 23, SWING + 23, int(MIDDLE - SPAN) - 2, int(MIDDLE + SPAN) + 3); threads(now, SWING, 15); }
     const bool waved = stood.waves; stood.waves = look.waves > 0;
-    const bool amber = rang || !ask.empty() || !note.empty(); const std::string top = waves ? ending(says, 268) : time(now) && !breathes(now) ? clock(time(now)) : "", low = waves || offers ? "" : is ? ending(says, 210) : soul().name;
+    const bool amber = rang || !ask.empty() || !note.empty() || calls_in(); const std::string top = waves ? ending(says, 268) : time(now) && !breathes(now) ? clock(time(now)) : "", low = waves || offers ? "" : is ? ending(says, 210) : soul().name;
     const int cell = !waves && !top.empty() && board.battery >= 0 ? board.battery * 2 + board.charging : -1; // the battery stands beside the time
     if (const std::string board = offers ? says : ""; board != stood.board) { part.add(BOARD - 46, BOARD + 46, 74, 392); stood.board = board; }
     if (const std::string tape = taping(now); tape != stood.tape) { part.add(10, TOP + 12, 90, 376); stood.tape = tape; } taped = !stood.tape.empty();
@@ -974,7 +994,7 @@ private:
     const int name = std::max(picked, 0); const std::string low = name ? NAMES[name] : time(now) ? clock(time(now)) : ""; if (low != stood.low || named != name) part.add(NAME - 24, NAME + 12, 146, 322); stood.low = low; named = name; stood.top = "";
     const uint16_t *under = first; live = [this, under](Canvas &c) { for (int y = c.from; y < c.to; y++) memcpy(c.points + y * c.wide + c.left, under + y * SIDE + c.left, (c.right - c.left) * 2); if (figure.here()) figure.paint(c, stood.pose); c.centred(TEXT, NAME, stood.low, named > 0 ? INK : SOFT); };
     liveRows = rows_between(124, 354); dirty |= part.rows; own = others ? 0 : dirty; ownAcross = part.across(); }
-  static constexpr const char *NAMES[PAGES] = {"Home", "Mouse", "Claude", "Today", "Music", "Light", "Timer", "Breathe", "Record", "Settings", "Mood"};
+  static constexpr const char *NAMES[PAGES] = {"Home", "Mouse", "Claude", "Today", "Music", "Light", "Timer", "Breathe", "Record", "Settings", "Mood", "Messages"};
   void thin(Canvas &c) const { // icons of one thin line. What is picked lies on a full, quiet colour
     for (int n = 1; n < PAGES; n++) {
       const auto at = seat(n, WIDER); const float x = MIDDLE + at[0], y = MIDDLE + at[1]; if (!c.sees(y - 42, y + 42)) continue;
@@ -988,6 +1008,7 @@ private:
       else if (n == TIMER) { c.ring(x, y + 2, 13.5f, W, k); line({0, 2, 0, -6}); line({-4, -16, 4, -16}); }
       else if (n == BREATHE) { line({-15, -5, 3, -5}); c.arc(x + 3, y - 9.5f, 4.5f, W, -80, 180, k); line({-15, 1, 10, 1}); c.arc(x + 10, y - 3.5f, 4.5f, W, -60, 180, k); line({-10, 7, 4, 7}); c.arc(x + 4, y + 11.5f, 4.5f, W, 0, 230, k); }
       else if (n == RECORD) { c.ring(x, y, 14.5f, W, k); c.disc(x, y, 6, on ? k : RED); }
+      else if (n == TEXTS) { line({-14, -8, -11, -11, 11, -11, 14, -8, 14, 6, 11, 9, -3, 9, -9, 15, -9, 9, -11, 9, -14, 6, -14, -8}); line({-7, -4, 7, -4}); line({-7, 2, 3, 2}); if (unread > 0) { c.disc(x + 15, y - 13, 8, 0); c.disc(x + 15, y - 13, 5.5f, on ? k : AMBER); } }
       else if (n == MOODS) { c.ring(x, y, 14.5f, W, k); for (int i : {-1, 1}) c.disc(x + i * 5, y - 3.4f, 2, k); c.arc(x, y, 7.4f, W, 125, 235, k); }
       else { const float at[3] = {5, -5, 3}; for (int i = 0; i < 3; i++) { const float v = (i - 1) * 9; line({-14, v, at[i] - 5, v}); line({at[i] + 5, v, 14, v}); c.ring(x + at[i], y + v, 3.7f, W, k); } } }
   }
@@ -1066,7 +1087,7 @@ private:
       else { const std::string one(1, is == SPACE ? ' ' : char(is)); types(one); lately(one); if (layer == 1 || (is == SPACE && layer & 2)) layer = 0; }
     }
     else if (is == GO || is == DONE) {
-      if (is == GO && !typed.empty()) say("claude say " + typesTo + " " + typed);
+      if (is == GO && !typed.empty()) { if (typesTo.rfind("text:", 0) == 0) { sendsText(typed); } else say("claude say " + typesTo + " " + typed); }
       typed.clear(); typesTo.clear(); typing = false; fresh = true; }
     else if (typed.size() < MOST_TYPED) { typed += is == SPACE ? ' ' : char(is); if (layer == 1) layer = 0; if (is == SPACE && layer & 2) layer = 0; }
   }
@@ -1111,6 +1132,88 @@ public:
   // After a long stretch of work the timer offers a rest
   uint32_t restAt = 0; bool rests(uint32_t now) const { return restAt && ago(restAt, now) < 900000; }
   void stopsRinging() { rang = 0; if (restAt && page == HOME) page = TIMER, apps = false, sub = 0; renew(1 << TIMER); }
+
+  // ---- Messages: the owner's WhatsApp, which Cauta reads and writes on the Mac. A row opens a chat; there a finger that rests, or the key, says the answer
+  Texts texts; int unread = 0; bool quicks = false; std::string wanted; // quicks: the answers that are ready. wanted: whose chat opens when the list is here
+  static constexpr float TEXT_A = 92, TEXT_B = 338, QUICK = 58;
+  float bottomText() const { return texts.open.empty() || quicks ? 392 : TEXT_B; }
+  float mostText() const { return std::max(0.f, (texts.open.empty() ? texts.people.size() * Texts::ROW + 14 : quicks ? texts.quick.size() * QUICK + 10 : texts.tall) - (bottomText() - TEXT_A)); }
+  bool slides(uint32_t now) const { return page == TEXTS && !apps && !typing && !mousing && plain(now) && mostText() > 0; }
+  bool inChat(uint32_t now) const { return page == TEXTS && !apps && !typing && !mousing && !texts.open.empty() && plain(now); }
+  void settleTexts(uint32_t now) { if (hintAt && ago(hintAt, now) > 2200) hintAt = 0, renew(1 << TEXTS); if (linked(now) != wasThere) wasThere = !wasThere, renew(1 << TEXTS); if (finger.down) return; const float most = mostText(); if (scroll < 0 || scroll > most) { const float to = scroll < 0 ? 0 : most, off = scroll - to; scroll = fabsf(off) > .5f ? to + off * .7f : to; speed = 0; scrolled(); } }
+  void cameTo() { if (page != TEXTS) return; texts.open.clear(); quicks = false; scroll = speed = 0; renew(1 << TEXTS); }
+  std::string looksAt = "close"; // what Cauta was told last. Only what is really looked at counts as read: not behind another page, and not in the dark
+  std::string toldNews; void tellsWhere(uint32_t now) { const std::string is = page != TEXTS || apps || asleep(now) ? "close" : texts.open.empty() ? "list" : "open " + texts.open; if (is != looksAt) looksAt = is, say("text " + is); }
+  void opens(const std::string &id, const std::string &who, bool crowd) { if (const auto *one = texts.find_(who); one && one->unread && !crowd && unread) unread--; texts.enter(id, who, crowd); quicks = false; scroll = speed = 0; mark(sheets[4], iconRows(TEXTS)); renew(1 << TEXTS); again(); }
+  void backText() { if (quicks) quicks = false, scroll = mostText(); else { texts.open.clear(); scroll = 0; } speed = 0; buzz(TICK); renew(1 << TEXTS); again(); }
+  void answers(const std::string &words) { typing = true; typed = words; layer = 0; press = -1; typesTo = "text:" + texts.open; again(); }
+  void sendsText(const std::string &words) { say("text say " + typesTo.substr(5) + " " + words); if (typesTo.substr(5) == texts.open) { texts.mine(words); scroll = mostText(); renew(1 << TEXTS); } buzz(FINE); }
+  static constexpr float DO_X[4] = {MIDDLE - 118, MIDDLE - 40, MIDDLE + 40, MIDDLE + 118}, DO_Y[4] = {374, 408, 408, 374}; // away, speak, ready answers, keyboard: where the mouse has its tools
+  void tapText(float x, float y, uint32_t now) {
+    if (texts.open.empty()) {
+      if (y < TEXT_A) { choice.tells = !choice.tells; chosen(); renew(1 << TEXTS); return; }
+      const int n = int((y - TEXT_A - 7 + scroll) / Texts::ROW); if (y > 392 || y + scroll < TEXT_A + 7 || n >= int(texts.people.size())) return;
+      const auto one = texts.people[n]; opens(one.id, one.name, one.group); return; }
+    if (quicks) { const int n = int((y - TEXT_A - 5 + scroll) / QUICK); if (y < TEXT_A || y > 392 || n >= int(texts.quick.size())) return; const std::string words = texts.quick[n]; quicks = false; scroll = mostText(); renew(1 << TEXTS); return answers(words); }
+    int hit = -1; for (int i = 0; i < 4; i++) if (far_off(x - DO_X[i], y - DO_Y[i]) < 38) hit = i;
+    if (hit == 0) backText(); else if (hit == 1) { hintAt = now | 1; renew(1 << TEXTS); } else if (hit == 2) { if (!texts.quick.empty()) quicks = true, scroll = 0, renew(1 << TEXTS); } else if (hit == 3 && reaches(now)) answers(""); }
+  bool wasThere = false; uint32_t hintAt = 0; // the microphone was only tapped
+  template <class Draw> void within(Canvas &c, float a, float b, float most, Draw draw) const { // what is moved by the finger, between two soft edges
+    const int from = c.from, to = c.to; c.top = a; c.bottom = b; c.from = std::max(from, c.top); c.to = std::min(to, c.bottom); c.fadeTop = scroll > 2 ? 30 : 0; c.fadeBottom = scroll < most - 2 ? 34 : 0; if (c.from < c.to) draw(); c.from = from; c.to = to; c.fadeTop = c.fadeBottom = 0;
+    if (most > 0) { const float at = 78 + 24 * std::clamp(scroll / most, 0.f, 1.f); c.arc(MIDDLE, MIDDLE, 221, 2, at - 5, at + 5, SOFT, .8f); } }
+  void face_(Canvas &c, float x, float y, float r, const std::string &name) const { const Colour k = cloth(Texts::shade(name)); c.disc(x, y, r, mix(k, 0, .62f)); const std::string is = Texts::letter(name); if (r > 40) c.centred(BIG, y + 15, is, k, 1, x); else c.centred(SMALL, y + 8, is, k, 1, x); }
+  void people(Canvas &c, uint32_t now) const {
+    const float w = width_of(SMALL, "Messages") / 2; c.centred(SMALL, 72, "Messages", SOFT, 1, MIDDLE - 12); // the bell beside it: whether it tells at once
+    { const float x = MIDDLE + w + 10, y = 64; const Colour k = choice.tells ? tone() : SOFT; c.arc(x, y - 1, 6, 1.3f, -90, 90, k); c.line(x - 6, y - 1, x - 6, y + 4, 1.3f, k); c.line(x + 6, y - 1, x + 6, y + 4, 1.3f, k); c.line(x - 9, y + 5, x + 9, y + 5, 1.3f, k); c.line(x - 2, y + 9, x + 2, y + 9, 1.3f, k); if (!choice.tells) c.line(x - 9, y - 9, x + 9, y + 10, 1.5f, k); }
+    if (texts.people.empty()) return centredLines(c, SMALL, !linked(now) ? "Connecting" : texts.state == "link" ? "WhatsApp needs linking\nagain on your Mac" : texts.state == "away" ? "WhatsApp's bridge\ndoes not run on your Mac" : "One moment", 236, 330, 3, SOFT, 32);
+    within(c, TEXT_A, 392, mostText(), [&] { for (int n = 0; n < int(texts.people.size()); n++) {
+      const auto &one = texts.people[n]; const float y = TEXT_A + 7 + n * Texts::ROW + Texts::ROW / 2 - scroll; if (!c.sees(y - 34, y + 34)) continue; const bool fresh_ = one.unread > 0; const float t = width_of(SMALL, one.time.c_str());
+      face_(c, 80, y, 24, one.name); c.brief(SMALL, 116, y - 5, one.name, 288 - t, INK); c.words(SMALL, 412 - t, y - 5, one.time, fresh_ ? tone() : SOFT, fresh_ ? 1 : .75f);
+      c.brief(SMALL, 116, y + 20, one.last, fresh_ ? 250 : 290, fresh_ ? INK : SOFT, fresh_ ? .9f : .8f);
+      if (fresh_) { const std::string much = one.unread > 99 ? "99" : std::to_string(one.unread); c.block(400, y + 13, std::max(24.f, width_of(SMALL, much.c_str()) + 12), 24, 12, tone()); c.centred(SMALL, y + 21, much, 0x131512, 1, 400); } } }); }
+  void chatting(Canvas &c, uint32_t now) const {
+    { const std::string name = shortened(SMALL, texts.name, 190); const float w = width_of(SMALL, name.c_str()) / 2; face_(c, MIDDLE - w - 6, 58, 17, texts.name); c.centred(SMALL, 66, name, INK, 1, MIDDLE + 18); }
+    if (!texts.came && texts.said.empty()) centredLines(c, SMALL, linked(now) ? "One moment" : "Connecting", 220, 330, 1, SOFT, 32);
+    else within(c, TEXT_A, TEXT_B, mostText(), [&] { const float room = std::max(0.f, TEXT_B - TEXT_A - texts.tall); for (auto &one : texts.said) { // a short chat stands at the bottom, as everywhere
+      const float y = TEXT_A + room + one.y - scroll; if (!c.sees(y - 34, y + one.tall)) continue; if (!one.time.empty()) c.centred(SMALL, y - 12, one.time, SOFT, .6f);
+      const float x = one.mine ? 418 - one.wide / 2 : 48 + one.wide / 2; c.block(x, y + one.tall / 2, one.wide, one.tall, std::min(20.f, one.tall / 2), one.mine ? mix(tone(), 0, .66f) : 0x242322, one.waits ? .55f : 1); float base = y + Texts::PAD + 17;
+      if (!one.who.empty()) { c.brief(SMALL, x - one.wide / 2 + Texts::PAD + 3, base, one.who, Texts::WIDE, cloth(Texts::shade(one.who))); base += Texts::STEP; } for (auto &line : one.lines) { c.words(SMALL, x - one.wide / 2 + Texts::PAD + 3, base, line, INK, one.waits ? .6f : 1); base += Texts::STEP; } } });
+    if (hintAt) { c.block(MIDDLE, 312, 210, 44, 22, DISC); c.centred(SMALL, 320, "Hold, and speak", tone()); }
+    for (int i = 0; i < 4; i++) { const float x = DO_X[i], y = DO_Y[i]; if (!c.sees(y - 31, y + 31)) continue; c.glass(x, y, 58, 58, 29, i == 1 ? tone() : GLASS, i == 1 ? 2.4f : 1.2f);
+      if (i == 0) { c.line(x + 4, y - 9, x - 5, y, 2.4f, INK); c.line(x - 5, y, x + 4, y + 9, 2.4f, INK); }
+      else if (i == 1) { c.block(x, y - 5, 12, 22, 6, INK); c.arc(x, y - 4, 11, 1.5f, 95, 265, INK); c.line(x, y + 8, x, y + 13, 1.5f, INK); }
+      else if (i == 2) { c.line(x + 3, y - 13, x - 7, y + 2, 2, INK); c.line(x - 7, y + 2, x + 6, y - 1, 2, INK); c.line(x + 6, y - 1, x - 3, y + 13, 2, INK); }
+      else { c.block(x, y, 34, 24, 6, INK); c.block(x, y, 30, 20, 4, 0x07100C); for (int k = 0; k < 6; k++) c.disc(x - 9 + k % 3 * 9, y - 5 + k / 3 * 5, 1.6f, INK); c.line(x - 6, y + 6, x + 6, y + 6, 1.3f, INK); } } }
+  void quickly(Canvas &c) const { c.centredBrief(SMALL, 72, "To " + texts.name, 260, SOFT); within(c, TEXT_A, 392, mostText(), [&] { for (int n = 0; n < int(texts.quick.size()); n++) { const float y = TEXT_A + 5 + n * QUICK + QUICK / 2 - scroll; if (!c.sees(y - 28, y + 28)) continue; c.glass(MIDDLE, y, 310, 50, 25); c.centredBrief(SMALL, y + 8, texts.quick[n], 280, INK); } }); }
+
+  // Somebody has written. It says who, never what: others see the glass too. Over a page in use it only buzzes
+  struct Mail { std::string app, id, name, words; uint32_t at = 0; } mail; bool byPhone = false; // the iPhone tells itself who writes
+  void wrote(const std::string &app, const std::string &id, const std::string &who, const std::string &words, uint32_t now) {
+    if (id.size() && looksAt == "open " + id) return; if (app == "whatsapp" && id.empty()) if (const auto *one = texts.find_(who); one && one->group) return;
+    if (!choice.tells || slumber.sleeps || calls_in()) return; if (mail.at && mail.name == who) { if (!id.empty()) mail.id = id; if (!words.empty()) mail.words = words; return; } if (byPhone && !id.empty()) return; // the phone has told it before Cauta
+    buzz(FINE); const bool uses = !asleep(now) && (page != HOME || apps); if (!quiet() || talking || typing || mousing || uses || board.code || !ask.empty() || !note.empty() || rang) return;
+    if (asleep(now) && page != HOME) page = HOME, sub = 0, apps = false; mail = {app, id, who, words, now | 1}; choosing = false; wake(now); again(); }
+  void reads_(uint32_t now) {
+    const auto one = mail; mail = {}; if (one.app == "whatsapp" && linked(now)) { page = TEXTS; sub = 0; apps = false; quicks = false; texts.open.clear(); if (!one.id.empty()) opens(one.id, one.name, false); else { wanted = one.name; cameTo(); } return; }
+    answer = one.name + "\n" + (one.words.empty() ? "Your iPhone does not show me the words" : one.words); wrapped.clear(); mood = "done"; now_ = false; reads = true; moodAt = now; hidden = false; scroll = 0; }
+  void post(Canvas &c) const { face_(c, MIDDLE, 118, 46, mail.name); c.centredBrief(TEXT, 214, width_of(TEXT, mail.name.c_str()) > 4 ? mail.name : "Somebody", 340, INK); c.centred(SMALL, 250, mail.app == "whatsapp" ? "wrote to you" : "sent a text", SOFT); two(c, "Later", "Read"); }
+
+  // The iPhone rings. Its own sound goes on there; here it can be answered or declined
+  struct Call { uint32_t id = 0, at = 0, buzzAt = 0; std::string name; bool yes = false, no = false; } call; std::function<bool(uint32_t, bool)> picksUp = [](uint32_t, bool) { return false; };
+  bool calls_in() const { return call.id; }
+  void callComes(uint32_t id, const std::string &who, bool yes, bool no, uint32_t now) {
+    if (id == call.id || (id && slumber.sleeps)) return; if (!id) { call = {}; again(); return; }
+    call.id = id; call.at = now; call.name = who; call.yes = yes; call.no = no; call.buzzAt = now | 1; mail = {}; if (talking) end(now); if (!quiet()) dismiss(); wake(now); buzz(CALL); again(); }
+  void answerCall(bool yes, uint32_t now) { if (!(yes ? call.yes : call.no)) return; const bool went = picksUp(call.id, yes); call = {}; buzz(FINE); tells(!went ? "That did not reach it" : yes ? "Speak on your iPhone" : "Declined", now); again(); }
+  void callsOut(uint32_t now) {
+    if (calls_in()) { if (ago(call.at, now) > 90000) { call = {}; again(); } else if (ago(call.buzzAt, now) > 2200 && !finger.down) { call.buzzAt = now | 1; buzz(CALL); wake(now); } }
+    else if (mail.at && !finger.down) { if (faces && ago(mail.at, now) < 30000) mailSeen = now | 1; else if (ago(std::max(mail.at, mailSeen), now) > 9000) { mail = {}; again(); } } }
+  uint32_t mailSeen = 0; // while it hangs its owner does not see the card: it waits a little longer
+  void ringing_(Canvas &c) const { face_(c, MIDDLE, 118, 50, call.name); c.centredBrief(TEXT, 218, width_of(TEXT, call.name.c_str()) > 4 ? call.name : "Somebody", 340, INK); c.centred(SMALL, 254, "is calling", SOFT);
+    auto button = [&](float x, Colour k, float turn, bool can) { const float s = sinf(turn / 57.2958f), o = cosf(turn / 57.2958f), y = 340; c.disc(x, y, 42, k, can ? 1 : .25f); auto at = [&](float a, float b) { return std::array<float, 2>{x + a * o - b * s, y + a * s + b * o}; }; // a handset, lying or lifted
+      const auto m = at(0, 13); c.arc(m[0], m[1], 19, 4.2f, turn - 54, turn + 54, 0x131512); for (int i : {-1, 1}) { const auto p = at(i * 15.5f, 2), q = at(i * 14.5f, 7); c.line(p[0], p[1], q[0], q[1], 5.4f, 0x131512); } };
+    button(146, RED, 0, call.no); button(320, 0x8FD6A0, 225, call.yes); }
+
   uint32_t callAt = 0; bool gaveUp(uint32_t now) const { return callAt && ago(callAt, now) > 20000; } // it was called, and did not come
   bool mousing = false; int pressed_ = 0; // pressed_: Pad::looks()
   void leave() { mousing = false; pressed_ = 0; }
@@ -1144,7 +1247,9 @@ private:
   void keyboard(Canvas &c) const {
     c.glass(MIDDLE, 113, 330, 50, 25, talking ? tone() : GLASS, talking ? 2 : press == FIELD ? 1.6f : 1);
     if (talking) c.centred(SMALL, 121, "Speak, I write it", tone());
-    else if (typed.empty()) c.centred(SMALL, 121, "Type, or hold to speak", SOFT, .8f);
+    else if (typed.empty()) c.centredBrief(SMALL, 121, typesTo.rfind("text:", 0) == 0 ? "To " + texts.name : "Type, or hold to speak", 280, SOFT, .8f);
+    else if (typesTo.rfind("text:", 0) == 0 && width_of(TEXT, typed.c_str()) > 286) { // a long one in two small lines, so that it can be read before it goes
+      const auto all = lines_of(SMALL, typed, 292); const size_t from = all.size() > 2 ? all.size() - 2 : 0; for (size_t i = from; i < all.size(); i++) c.words(SMALL, 86, 109 + (i - from) * 23, (i == from && from ? "…" : "") + all[i], INK); }
     else { // its end is always in view
       size_t at = 0; while (at < typed.size() && width_of(TEXT, typed.c_str() + at) > 286) { at++; while (at < typed.size() && (typed[at] & 0xC0) == 0x80) at++; }
       const float end = c.words(TEXT, 88, 123, typed.substr(at), INK); const float cursor = end + (typed.back() == ' ' ? 8 : 0) + 3; c.line(cursor, 101, cursor, 125, 1.4f, tone());
@@ -1312,6 +1417,7 @@ private:
         if (!row) centredLines(c, SMALL, linked(now) ? "No chats of Claude Code\non your Mac" : "Connecting", 236, 330, 3, SOFT, 32);
         break;
       }
+      case TEXTS: if (texts.open.empty()) people(c, now); else quicks ? quickly(c) : chatting(c, now); break;
       case MACMOUSE: {
         c.centred(SMALL, 78, "Mouse", SOFT);
         c.block(MIDDLE, 146, 58, 86, 29, INK); c.block(MIDDLE, 146, 52, 80, 26, 0x07100C); c.line(MIDDLE, 122, MIDDLE, 136, 2.4f, tone());
