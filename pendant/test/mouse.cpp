@@ -11,17 +11,18 @@ void is(bool fine, const char *what) { if (!fine) { printf("wrong: %s\n", what);
 int main(int count, char **a) {
   { // a turn to the right is one to the right, however it is held; and up is up
     struct { const char *how; float sky[3]; bool over; } HOLDS[] = {{"flat", {0, 0, -1}, false}, {"tilted to the eyes", {.6f, 0, -.8f}, false}, {"upright", {1, 0, 0}, false}, {"rolled to the right", {0, -.7f, -.7f}, false}, {"over, flat", {0, 0, -1}, true}};
-    for (auto &hold : HOLDS) {
+    for (int top : {0, 1, 3}) for (auto &hold : HOLDS) { // top: which side of the board is up in its case
+      auto feel = [&](Air &air, const float *t, const float *s, float &yaw, float &pitch) { const float k = top == 1 ? 1 : -1; const float a[3] = {top ? k * t[1] : t[0], top ? -k * t[0] : t[1], t[2]}, b[3] = {top ? k * s[1] : s[0], top ? -k * s[0] : s[1], s[2]}; air.feel(a, b, hold.over, yaw, pitch, top); };
       Air air; float yaw = 0, pitch = 0;
       float right[3]; for (int i = 0; i < 3; i++) right[i] = -30 * hold.sky[i]; // from above, clockwise
-      air.feel(right, hold.sky, hold.over, yaw, pitch);
+      feel(air, right, hold.sky, yaw, pitch);
       if (std::fabs(yaw - 30) > .5f || std::fabs(pitch) > .5f) { printf("%s: right is %.1f %.1f\n", hold.how, yaw, pitch); wrong++; }
       const bool upright = std::fabs(hold.sky[0]) > .75f; const float p[3] = {upright ? 0.f : hold.over ? -1.f : 1.f, 0, upright ? 1.f : 0.f}, *g = hold.sky;
       float axis[3] = {p[1] * g[2] - p[2] * g[1], p[2] * g[0] - p[0] * g[2], p[0] * g[1] - p[1] * g[0]}; const float n = std::sqrt(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]);
       float up[3]; for (int i = 0; i < 3; i++) up[i] = 20 * axis[i] / n;
       // the pointing side must rise: its speed is turn x p, and the sky's part of that is above 0
       const float rises = (up[1] * p[2] - up[2] * p[1]) * g[0] + (up[2] * p[0] - up[0] * p[2]) * g[1] + (up[0] * p[1] - up[1] * p[0]) * g[2];
-      air.feel(up, hold.sky, hold.over, yaw, pitch);
+      feel(air, up, hold.sky, yaw, pitch);
       if (rises <= 0 || std::fabs(pitch - 20) > .5f || std::fabs(yaw) > .5f) { printf("%s: up is %.1f %.1f, rises %.1f\n", hold.how, yaw, pitch, rises); wrong++; }
     }
   }

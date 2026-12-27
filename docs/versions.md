@@ -94,6 +94,12 @@ A pendant should be small and light. What could go: the cap, the connector, four
 
 Better, and its owner's idea: the loudspeaker lies on the board between its sockets, and the battery sits below the screen, where there is depth for a thick one. Three batteries, at one scale.
 
+## Version 7: the drop
+
+![Beside the river stone, from the side, and what goes where](../case/drop.png)
+
+53 x 83 x 20 mm, [28](../case/print/28-drop.3mf), after a photo of its author: the USB port above, the loudspeaker behind the screen, the battery upright below it. 6 mm shorter than version 6 with 6 g less plastic, narrow below and round all over. The picture turns a quarter with it, by itself. Checked by the program, not printed yet.
+
 ## Version 6: the battery below the screen
 
 ![Beside the river stone, from the side, and what goes where](../case/chin.png)

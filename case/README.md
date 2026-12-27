@@ -8,6 +8,7 @@ Six designs: **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is th
 
 | You want | Print | Thick | Time, plastic |
 | --- | --- | --- | --- |
+| **The drop** (`drop.py`), 53 x 83 mm: round all over, USB port above, loudspeaker, an upright battery of 8 x 29 x 41 mm, no magnets | `print/28-drop.3mf` | 20 mm | 132 min, 23 g |
 | **Battery below the screen** (`chin.py`), 54 x 89 mm: with loudspeaker and the 1100 mAh battery, no magnets | `print/27-battery-below.3mf` | 20 mm | 163 min, 31 g |
 | **The slimmest** (`thin.py`), 54 x 61 mm: no loudspeaker, a thin battery, no magnets | `print/26-slimmest.3mf` | 19.5 mm | 99 min, 17 g |
 | **The smallest, with the loudspeaker** (`small.py`), 56 x 73 mm | `print/23-small-with-speaker.3mf` | 24.6 mm | 149 min, 26 g |
@@ -46,7 +47,23 @@ The smallest pendant (`blades.py`) has keys of one piece with a thin blade that 
 
 ## First: which board do you have?
 
-Waveshare gives two depths for the same board: from the front of the glass to the back of the circuit board **6.90 mm** on the [shop page](https://www.waveshare.com/esp32-s3-touch-amoled-1.75.htm), **7.65 mm** in the [drawing and 3D model of August 2026](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75/Resources-And-Documents). Measure from the front of the glass to the end of the three brass posts: **10.4 or 11.15 mm**. Only `chin` (27) takes both. All other cases here are made for 6.90; with the deeper board the slimmest one does not close (its tray stands 0.35 mm too high), and the keys' tips may meet the board's edge instead of the button.
+Waveshare gives two depths for the same board: from the front of the glass to the back of the circuit board **6.90 mm** on the [shop page](https://www.waveshare.com/esp32-s3-touch-amoled-1.75.htm), **7.65 mm** in the [drawing and 3D model of August 2026](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75/Resources-And-Documents). Measure from the front of the glass to the end of the three brass posts: **10.4 or 11.15 mm**. `chin` (27) takes both, `drop` (28) is made for 7.65: the author measured 11.15 on the board that is worn here. All other cases are made for 6.90; with the deeper board the slimmest one does not close (its tray stands 0.35 mm too high), and the keys' tips may meet the board's edge instead of the button.
+
+## The drop (`drop`)
+
+![Beside the river stone, from the side, and what goes where](drop.png)
+
+53 x 83 x 20 mm, 17 g of plastic when worn; the river stone is 64 x 78 x 24.6 mm. The board stands with its **USB port above**, so the loudspeaker lies between its sockets and posts and the battery stands upright below it. That makes the lower half narrow, and because nothing lies in front of the battery there, it is round like a pebble. The picture turns with it: hung up like this for five seconds, the pendant notices by itself which side is up, and remembers it.
+
+**You need** a board with 11.15 mm from the glass to the end of its brass posts (see above), a battery of at most **8 x 29 x 41 mm** with its circuit, and the loudspeaker (30.3 x 20.3 x 7 mm). No magnets.
+
+1. The memory card goes in first: its slot is inside. The board from behind, glass first, USB port to the hole above.
+2. The two **keys**: the short arm points to the board's button, the thick end goes onto the small bar in the wall. Four pairs, one to four dots: take the first one that clicks and does not click by itself.
+3. The **holder** onto the three brass posts, then the loudspeaker into it, open side to you, its plug into SPK.
+4. The battery below, wires down; its upper edge lies on the holder. The wire goes up on the left, over the key, to BAT. Spare wire and a round motor of 10 x 3 mm have room under the battery. Nothing may press on it.
+5. The back: its hooks below first, then press above until it clicks. Then the chain through both. While it is on the chain, the back cannot come off. To open: chain out, a fingernail into the slot above the USB port.
+
+The program checked it. Nobody has printed it yet, and nobody has heard how the loudspeaker sounds through the side slots.
 
 ## Battery below the screen (`chin`)
 

@@ -18,7 +18,7 @@ public:
   bool rests = false; // nobody moves it
   float zero[3] = {}; bool known = false, learnt = false; // what the chip says when nothing turns: up to 15 degrees a second. learnt: just now, so that it can be kept
   // yaw: to the right. pitch: up. Both in degrees a second, however it is held: flat like a remote, or upright. over: it stands on its head
-  void feel(const float turn[3], const float held[3], bool over, float &yaw, float &pitch) {
+  void feel(const float turn[3], const float held[3], bool over, float &yaw, float &pitch, int top = 0) { // top: which side of the board is up, see Face
     if (!count) for (int i = 0; i < 3; i++) { low[i] = 1e9f; high[i] = -1e9f; sum[i] = 0; }
     for (int i = 0; i < 3; i++) { low[i] = std::min(low[i], turn[i]); high[i] = std::max(high[i], turn[i]); sum[i] += turn[i]; }
     if (++count >= 60) { // the chip never says quite 0. A hand always trembles, so what does not change at all is its error
@@ -30,6 +30,7 @@ public:
     }
     float w[3], g[3]; const float long_ = std::max(std::sqrt(held[0] * held[0] + held[1] * held[1] + held[2] * held[2]), .1f);
     for (int i = 0; i < 3; i++) { w[i] = turn[i] - zero[i]; g[i] = held[i] / long_; }
+    if (top) for (float *v : {w, g}) { const float a = v[0], s = top == 1 ? 1 : -1; v[0] = -s * v[1]; v[1] = s * a; }
     // where it points: its top, or, held upright, the side away from the eyes
     const bool upright = std::fabs(g[0]) > .75f; const float s = over && !upright ? -1 : 1;
     const float p[3] = {upright ? 0 : s, 0, upright ? 1.f : 0};

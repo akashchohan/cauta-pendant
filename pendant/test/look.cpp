@@ -34,6 +34,17 @@ static void sent(const Ring &ring, const Face &f, bool all) {
   }
   f.paint(ring, full, 0, SIDE);
   for (int i = 0; i < SIDE * SIDE; i++) { const float x = i % SIDE - MIDDLE + .5f, y = i / SIDE - MIDDLE + .5f; if (x * x + y * y < 233.5f * 233.5f && glass[i] != full[i]) wrong++; }
+  static uint16_t aside[2][SIDE * SIDE]; alignas(4) static uint16_t other[SIDE * 10]; // the same on a glass that hangs a quarter turned, either way
+  for (int over = 0; over < 2; over++) {
+    tiles(edge, all ? ALL_ROWS : f.changed, f.ringMoved, over, some, all ? Across{} : f.across, SIDE * 10);
+    for (const Piece &p : some) {
+      if (p.y % 2 || p.rows % 2 || p.x0 % 2 || p.x1 % 2 || p.rows <= 0 || p.x1 <= p.x0 || p.x0 < 0 || p.x1 > SIDE || p.y < 0 || p.y + p.rows > SIDE || p.rows * (p.x1 - p.x0) > SIDE * 10) { wrong++; continue; }
+      const Piece q = turned(p, over); f.paint(ring, part, q.y, q.rows, q.x0, q.x1); turn(part, other, p, over);
+      for (int y = 0; y < p.rows; y++) memcpy(aside[over] + (p.y + y) * SIDE + p.x0, other + y * (p.x1 - p.x0), (p.x1 - p.x0) * 2);
+    }
+    for (int i = 0; i < SIDE * SIDE; i++) { const int gx = i % SIDE, gy = i / SIDE; const float x = gx - MIDDLE + .5f, y = gy - MIDDLE + .5f; if (x * x + y * y >= 233.5f * 233.5f) continue;
+      const int px = over ? gy : SIDE - 1 - gy, py = over ? SIDE - 1 - gx : gx; if (aside[over][i] != full[py * SIDE + px]) wrong++; }
+  }
 }
 static std::vector<uint8_t> movements; // the album of figures, if FIGURE names it: the board reads it from beside the program
 static const std::vector<uint8_t> &unpacked(const Album &album, int n) { static std::map<int, std::vector<uint8_t>> all; auto &one = all[n]; if (one.empty()) { const auto &is = album.one(n); one.resize(is.whole); uLongf size = is.whole; if (uncompress(one.data(), &size, album.data(n), is.packed) != Z_OK || size != is.whole || crc32(0, one.data(), size) != is.check) one.assign(1, 0); } return one; }
@@ -74,12 +85,13 @@ int main(int, char **argv) {
     { // writing never crosses the line that the glass reads: whatever part goes out, whenever it may begin
       const std::vector<Piece> whole = pieces(false, SIDE * SLICE), edge = pieces(true, SIDE * SLICE); std::vector<Piece> some; int seen = 0, none = 0;
       for (int k = 0; k < 400; k++) {
-        const int a = rand() % 400, b = rand() % 400; const bool over = k & 1; some.resize(choose(whole, edge, rows_between(a, a + 20 + rand() % 60) | rows_between(b, b + 30), k & 2, some, k & 4 ? Across{60, 406} : Across{}));
-        float all = 0; for (auto &p : some) all += p.rows * (p.x1 - p.x0);
+        const int a = rand() % 400, b = rand() % 400; some.resize(choose(whole, edge, rows_between(a, a + 20 + rand() % 60) | rows_between(b, b + 30), k & 2, some, k & 4 ? Across{60, 406} : Across{}));
+        const bool side = k % 3 == 2; if (side) some.resize(tiles(edge, k % 9 == 2 ? ALL_ROWS : rows_between(a, a + 20 + rand() % 60) | rows_between(b, b + 30), true, k & 1, some, k & 4 ? Across{60, 406} : Across{}, SIDE * SLICE));
+        const bool over = !side && k & 1; float all = 0; for (auto &p : some) all += p.rows * (p.x1 - p.x0);
         const float took = all * .1f / 16667 * (1 + (k % 5) * .1f); const Race safe = race(some, took, over); if (safe.to <= safe.from) { none++; continue; }
         for (float at = safe.from + 1e-3f; at < safe.to - 1e-3f; at += .02f) { float sent = 0; int lap = 99;
           for (size_t n = 0; n < some.size(); n++) { const Piece &p = some[over ? some.size() - 1 - n : n]; const float more = p.rows * (p.x1 - p.x0); const int y = over ? SIDE - p.y - p.rows : p.y;
-            if (p.x0 < MIDDLE && p.x1 > MIDDLE) for (int i = 0; i <= p.rows; i++) { const int is = int(floorf(at + (sent + more * i / p.rows) / all * took - float(y + i) / SIDE)); if (lap == 99) lap = is; if (is != lap) seen++; }
+            for (int i = 0; i <= p.rows; i++) { const int is = int(floorf(at + (sent + more * i / p.rows) / all * took - float(y + i) / SIDE)); if (lap == 99) lap = is; if (is != lap) seen++; }
             sent += more; } } }
       if (seen || none > 40) { printf("the glass shows a picture half written: %d times, no room %d\n", seen, none); wrong++; }
     }
@@ -182,6 +194,15 @@ int main(int, char **argv) {
     hold(.1f, 0, .98f, 800); is("over ", "lifted flat"); if (!f.brightness(now)) { printf("lifting does not wake it\n"); wrong++; } hold(-.6f, 0, .75f, 1000); is("over ", "lifted to the face");
     hold(.98f, 0, .1f, 1500); is("hangs ", "let go"); f.board.power = true; f.wake(now); hold(.98f, 0, .1f, 25000); is("hangs faces ", "hanging on the cable");
     f.touch(233, 222, true, now += 20); f.touch(233, 222, false, now += 60); hold(.98f, 0, .1f, 200); is("hangs ", "touched"); if (!said.empty()) { printf("a touch on the eyes pressed something: %s\n", said.c_str()); wrong++; }
+    { // hung with another side up it turns its picture, after a while, and only then
+      Face h = face({}); int told = -1, n = 0; h.topped = [&](int one) { told = one; n++; }; auto hold = [&](float up, float right, float front, int ms) { for (int i = 0; i < ms; i += 40) { h.tilt(up, right, front, now += 40); h.draw(ring, now); } };
+      auto must = [&](int top, const char *held, const char *what) { if (h.top != top || h.held() != held) { printf("%s: top %d, %s\n", what, h.top, h.held().c_str()); wrong++; } };
+      hold(.98f, 0, .1f, 7000); must(0, "hangs faces ", "hung as always"); hold(0, -.98f, .1f, 3000); if (h.top) { printf("it turns too early\n"); wrong++; } hold(.98f, 0, .1f, 1000); hold(0, -.98f, .1f, 3000); if (h.top) { printf("it adds up what is not one\n"); wrong++; }
+      hold(0, -.98f, .1f, 9000); must(1, "side hangs faces ", "the USB port up"); if (told != 1 || n != 1) { printf("it does not keep that\n"); wrong++; } h.take("clock 1790000000\t0", now); shot(h, "22-side");
+      for (auto &at : {std::array<float, 4>{0, 232, 233, 0}, {232, 0, 465, 232}, {465, 232, 232, 465}, {100, 30, 435, 100}}) { float x = at[0], y = at[1]; h.spot(x, y); if (fabsf(x - at[2]) > 1 || fabsf(y - at[3]) > 1) { printf("a finger at %.0f %.0f lands at %.0f %.0f\n", at[0], at[1], x, y); wrong++; } }
+      hold(0, .6f, .75f, 1000); must(1, "side over ", "lifted to the face"); { float x = 0, y = 232; h.spot(x, y); if (fabsf(x - 232) > 1 || y < 464) { printf("over, a finger at the top lands at %.0f %.0f\n", x, y); wrong++; } }
+      hold(0, -.98f, .1f, 4000); must(1, "side hangs faces ", "let go again"); hold(0, 0, 1, 20000); if (h.top != 1) { printf("flat it forgets\n"); wrong++; }
+      hold(0, .98f, .1f, 9000); must(3, "side3 hangs faces ", "the other side up"); if (!h.flips()) { printf("that one is not flipped\n"); wrong++; } h.turnsItself = false; hold(.98f, 0, .1f, 9000); if (h.top != 3) { printf("told to stay, it turns\n"); wrong++; } h.turnsItself = true; hold(.98f, 0, .1f, 9000); must(0, "hangs faces ", "back to the first case"); }
     Face g = face({}); g.board.power = true; for (int i = 0; i < 2000; i++) g.tilt(.5f * sinf(i / 9.f) * .4f - .2f, .1f, .95f, now += 40); if (g.held() != "") { printf("on the desk it became: %s\n", g.held().c_str()); wrong++; }
     hold(.98f, 0, .1f, 25000); f.take("ask 12\tDelete 3 files?\tDraft.pages", now); shot(f, "17-asks"); f.take("ask ", now); f.take("mood listening", now); f.board.loud = .05f; shot(f, "17-listens"); f.board.loud = 0; f.take("mood thinking", now); shot(f, "17-thinks");
     f.take("answer Something private", now); f.take("mood speaking", now); f.board.loud = .03f; shot(f, "17-speaks"); f.board.loud = 0; f.take("mood done", now); shot(f, "17-done"); f.take("mood rest", now); shot(f, "17-rest"); now += 2600 - now % 2600 + 1200; for (int i = 0; i < 60; i++) f.draw(ring, now += 33); shot(f, "17-looks"); }

@@ -116,6 +116,7 @@ public:
   void sleepNow(uint32_t now) { if (asleep(now)) wake(now); else awakeUntil = dimUntil = now; fresh = true; }
   // How it is held. 1: the top of the glass, its right side, or the glass itself points to the sky
   void tilt(float up, float right, float front, uint32_t now) {
+    hang(up, right, front, now); if (side()) { const float a = up, s = top == 1 ? 1 : -1; up = -s * right; right = s * a; }
     const float k = lean.at ? .3f : 1; lean.up += (up - lean.up) * k; lean.right += (right - lean.right) * k; lean.front += (front - lean.front) * k; lean.at = now | 1;
     if (mousing) { // in the hand, not on the chain. Held by its other side it turns over; flat it stays as it was
       lean.hangs = faces = false; const bool want = over ? lean.up < .42f : lean.up < -.42f;
@@ -141,7 +142,7 @@ public:
   std::string over_() const { return (board.code ? "code " : "") + std::string(ask.empty() ? "" : "question ") + (note.empty() ? "" : "note ") + (talking ? "talks " : "") + (hidden ? "hidden " : "") + (apps ? "icons " : "") + mood + " page " + std::to_string(page) + " " + held(); } // for !glass: what lies on the glass, without its words
   int stands() const { return stood.pose.frame; } // for the test
   bool seen() const { return faced; } // the figure, or the old face, is on the glass
-  std::string held() const { return std::string(over ? "over " : "") + (lean.hangs ? "hangs " : "") + (faces ? "faces " : "") + (company ? "company " : "") + (mousing ? "mouse " : "") + (typing ? "typing" : ""); }
+  std::string held() const { return std::string(side() ? top == 1 ? "side " : "side3 " : "") + (over ? "over " : "") + (lean.hangs ? "hangs " : "") + (faces ? "faces " : "") + (company ? "company " : "") + (mousing ? "mouse " : "") + (typing ? "typing" : ""); }
   void shaken(uint32_t now) { // it gets dizzy. What rings or speaks is silent
     if (finger.down || typing || mousing) return;
     dizzyAt = now | 1; wake(now); buzz(FINE); if (rang) rang = 0; else if (!quiet() && !talking) dismiss(); again(); }
@@ -152,6 +153,18 @@ public:
   static uint32_t ago(uint32_t at, uint32_t now) { return std::max<int32_t>(int32_t(now - at), 0); } // at may be a millisecond ahead: 0 means never
   bool covered() const { return faces || company; } // the face is on the glass: a touch is for the face, never for the mouse
   bool over = false; // the picture stands on its head, because its owner looks down on it
+  // Which side of the board is up in its case: 0 its own top, 1 the USB port, 3 the side across from that. It feels that by itself when it hangs still
+  int top = 0; bool turnsItself = true; static constexpr uint32_t SURE = 5000; std::function<void(int)> topped;
+  bool side() const { return top & 1; }
+  bool flips() const { return over != (top == 3); }
+  void spot(float &x, float &y) const { if (side()) { const float a = x; x = SIDE - 1 - y; y = a; } if (flips()) x = SIDE - 1 - x, y = SIDE - 1 - y; } // from the glass to the picture
+  void stand(int one) { if (one == top || one < 0 || one == 2 || one > 3) return; top = one; over = false; lean.at = 0; was_[3] = 0; jolt = 0; again(); if (topped) topped(top); }
+  void hang(float up, float right, float front, uint32_t now) { // as the board itself feels it
+    const int one = front > .45f || front < -.45f ? -1 : up > .85f ? 0 : right < -.85f ? 1 : right > .85f ? 3 : -1;
+    if (one < 0 || one == top || !turnsItself || mousing || place == 2 || finger.down || talking) { sureFrom = 0; return; }
+    if (one != sure || !sureFrom) { sure = one; sureFrom = now | 1; } else if (now - sureFrom > SURE) { sureFrom = 0; stand(one); if (!asleep(now)) buzz(FINE); }
+  }
+  int sure = 0; uint32_t sureFrom = 0;
 
   void touch(float x, float y, bool down, uint32_t now) {
     if (down && !finger.down) {

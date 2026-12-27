@@ -227,7 +227,7 @@ struct Canvas {
         const float light = std::min(in, 1.f) * d * (.17f + (lit > 0 ? .62f * lit * lit : .26f * lit * lit)) * strong, white = lit > 0 ? .55f * lit : 0;
         Light(y, (red + (255 - red) * white) * light, (green + (255 - green) * white) * light, (blue + (255 - blue) * white) * light).on(row[x], x);
       };
-      const int a = std::max(left, int(cx - w / 2) - 1), b = std::min(right - 1, int(cx + w / 2) + 1), in0 = clear < 0 ? b + 1 : std::max(a, int(ceilf(cx - clear))), in1 = clear < 0 ? b : std::min(b, int(floorf(cx + clear)));
+      const int a = std::max(left, int(cx - w / 2) - 1), b = std::min(right - 1, int(cx + w / 2) + 1), in0 = clear < 0 ? b + 1 : std::clamp(int(ceilf(cx - clear)), a, std::max(a, b + 1)), in1 = clear < 0 ? b : std::clamp(int(floorf(cx + clear)), std::min(a - 1, b), b); // never beyond this piece
       if (clear < 0 && b >= a) { // along the straight upper and lower edge all points are alike
         const int s0 = std::max(a, int(ceilf(cx - w / 2 + r)) + 1), s1 = std::min(b, int(floorf(cx + w / 2 - r)) - 1);
         for (int x = a; x < std::min(s0, b + 1); x++) rim(x);
@@ -301,7 +301,7 @@ struct Canvas {
       auto edge = [&](int i, int end) { while (i < end) {
         const Column &at = all[i]; const float dy = bend == 0 ? up : fabsf(row + at.sag - y) - tall, far = (at.dx <= 0 || dy <= 0 ? std::max(at.dx, dy) : far_off(at.dx, dy)) - r;
         if (far >= SEEN) { i++; continue; }
-        if (far >= 2) { const uint32_t much = light[int(far * 4 + 2)]; shades.halo.on(line[i], much); if (++i < end && far < SEEN - 1) shades.halo.on(line[i], much), i++; continue; } // the glow is soft: two at a time
+        if (far >= 2) { const uint32_t much = light[int(far * 4 + 2)]; shades.halo.on(line[i], much); if (++i < end && far < SEEN - 1 && (a + i) & 1) shades.halo.on(line[i], much), i++; continue; } // the glow is soft: two at a time, and always the same two, however wide the piece is
         if (far > -.5f) { shades.halo.on(line[i], light[int(far * 4 + 2)]); if (far >= .5f) { i++; continue; } }
         int dark = base + (at.side * deeper >> 8) + turn[(a + i) & 1]; if (far > -3.2f) dark -= int(.24f * SHADES * FINE * (1 - fabsf(far + 1.6f) * .625f));
         shades.of[std::clamp(dark / FINE, 0, SHADES - 1)].on(line[i], far <= -.5f ? 256 : uint32_t(256 * std::min(.5f - far, 1.f))); i++;
@@ -584,6 +584,29 @@ inline size_t choose(const std::vector<Piece> &whole, const std::vector<Piece> &
   if (ring) for (auto &p : edge) if (std::find(there + p.y, there + p.y + p.rows, false) != there + p.y + p.rows) out.push_back(p);
   return first;
 }
+// The pendant may hang with another side up. Then the picture is a quarter turned: a piece of the glass is a piece of the picture whose rows are
+// its columns. over: turned the other way. Without it the top of the picture lies at the left side of the glass
+inline Piece turned(const Piece &g, bool over) {
+  return over ? Piece{int16_t(SIDE - g.x1), int16_t(g.x1 - g.x0), g.y, int16_t(g.y + g.rows)} : Piece{g.x0, int16_t(g.x1 - g.x0), int16_t(SIDE - g.y - g.rows), int16_t(SIDE - g.y)};
+}
+inline void turn(const uint16_t *in, uint16_t *out, const Piece &g, bool over) { // in: that piece of the picture
+  const int wide = g.x1 - g.x0, high = g.rows;
+  for (int y = 0; y < high; y++) { const uint16_t *from = over ? in + (wide - 1) * high + y : in + high - 1 - y; const int step = over ? -high : high; for (int x = 0; x < wide; x++, from += step) *out++ = *from; }
+}
+// As choose(), for a turned picture: pieces of the glass, from its top to its bottom, so that inStep() can still keep clear of what the glass reads
+inline size_t tiles(const std::vector<Piece> &edge, Rows changed, bool ring, bool over, std::vector<Piece> &out, Across across, int most) {
+  out.clear(); struct Run { int a, b; } runs[SLICES / 2 + 1]; int many = 0, widest = 0;
+  for (int a = 0; a < SLICES; a++) if (changed >> a & 1) { int b = a; while (b + 1 < SLICES && changed >> (b + 1) & 1) b++; const int from = a * SLICE, to = std::min((b + 1) * SLICE, SIDE); runs[many++] = over ? Run{SIDE - to, SIDE - from} : Run{from, to}; widest = std::max(widest, to - from); a = b; }
+  const int y0 = over ? across.x0 : SIDE - across.x1, y1 = over ? across.x1 : SIDE - across.x0, high = std::clamp(most / std::max(std::min(widest, SIDE / 2 + 1), 1) & ~1, 2, 40);
+  for (int y = std::max(y0, 0); many && y < std::min(y1, SIDE); y += high) {
+    const int rows = std::min(high, std::min(y1, SIDE) - y); const float dy = y > MIDDLE ? y - MIDDLE : y + rows < MIDDLE ? MIDDLE - y - rows : 0; const int far = int(sqrtf(std::max(235.f * 235.f - dy * dy, 0.f))) + 1;
+    for (int n = 0; n < many; n++) { const Run &r = runs[over ? many - 1 - n : n]; const int a = std::max(r.a, int(MIDDLE) - far) & ~1, b = std::min(r.b, (int(MIDDLE) + far + 1) & ~1); if (a >= b) continue;
+      const int parts = ((b - a) * rows + most - 1) / most; for (int k = 0; k < parts; k++) out.push_back({int16_t(y), int16_t(rows), int16_t(a + ((b - a) * k / parts & ~1)), int16_t(k + 1 < parts ? a + ((b - a) * (k + 1) / parts & ~1) : b)}); }
+  }
+  const size_t first = out.size();
+  if (ring) for (auto &p : edge) { bool there = false; for (int n = 0; n < many; n++) there |= p.x0 >= runs[n].a && p.x1 <= runs[n].b && p.y >= y0 && p.y + p.rows <= y1; if (!there) out.push_back(p); }
+  return first;
+}
 // The glass reads its picture from top to bottom, once a round, while we write into it. Our writing must never cross that line, or half of the
 // old picture stands beside half of the new. at: where in its round the glass may be when we begin (0 to 1, it goes on after 1). took: rounds for all of it
 struct Race { float from = 0, to = 1; bool holds(float at) const { return (at >= from && at <= to) || (at + 1 >= from && at + 1 <= to) || (at - 1 >= from && at - 1 <= to); } };
@@ -592,8 +615,7 @@ inline Race race(const std::vector<Piece> &all, float took, bool over = false) {
   for (auto &p : all) points += p.rows * (p.x1 - p.x0);
   for (size_t n = 0; n < all.size(); n++) {
     const Piece &p = all[over ? all.size() - 1 - n : n]; const float more = p.rows * (p.x1 - p.x0), y = over ? SIDE - p.y - p.rows : p.y;
-    if (p.x0 < MIDDLE && p.x1 > MIDDLE) // the ring by itself moves too little to be seen torn
-      for (const float ahead : {y / SIDE - sent / points * took, (y + p.rows) / SIDE - (sent + more) / points * took}) most = std::max(most, ahead), least = std::min(least, ahead);
+    for (const float ahead : {y / SIDE - sent / points * took, (y + p.rows) / SIDE - (sent + more) / points * took}) most = std::max(most, ahead), least = std::min(least, ahead);
     sent += more;
   }
   return {most, 1 + least};

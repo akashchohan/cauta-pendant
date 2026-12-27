@@ -95,6 +95,7 @@ On the cable, lines that begin with `!`.
 | --- | --- |
 | `!show NAME` | Opens a page; `apps` are the icons |
 | `!shake 0` to `3` | The motor: a tick, listening, done, a call |
+| `!top`, `!top 0`, `1` or `3`, `!top fixed`, `!top auto` | Which side of the board is up: 0 its own top, 1 the USB port, 3 the side across from it; and whether it may find out by itself |
 | `!seat` | Is GPIO 17 joined to ground, and where it takes itself to be |
 | `!listen`, `!quiet`, `!tone`, `!chime`, `!echo` | Microphones and loudspeaker |
 | `!glass`, `!lane`, `!watch`, `!speed` | Screen, radio and the iPhone's music (3: it answers), the fast lane, what pictures cost |

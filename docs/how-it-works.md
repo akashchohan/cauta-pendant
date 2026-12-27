@@ -98,6 +98,8 @@ The quick memory is small. With the mouse and the card there are about 27 KB lef
 
 `tilt()` in `face.h`: hanging, the top points up and the glass forward, and only the face shows. Lifted within 5 seconds, or tilted 30 degrees beyond flat, the picture stands on its head, which is upright for the one who looks down on it. Lying on a desk changes nothing.
 
+**Which side is up.** A case may hold the board with another side up. Hung still for five seconds that way, `hang()` in `face.h` turns the picture a quarter, and it is remembered (`!top` shows it, `!top fixed` keeps it as it is, `!top auto` lets it turn again). The known drivers of the screen's chip have no order that swaps rows and columns, so each piece of the glass is painted as a narrow, tall piece of the picture and turned on its way out (`tiles()`, `turned()` and `turn()` in `paint.h`). The pieces still go out from the top of the glass to its bottom, so nothing tears. Finger and mouse turn with it.
+
 On a cable the glass stays bright for 2 minutes and half bright until 15. On the battery it is dark after 1 minute (15 seconds to 5 minutes in the settings), and recording goes on.
 
 ## Battery

@@ -496,7 +496,7 @@ void feeling(void *) {
       if (felts && (fingers.down || is == Fingers::LIFTED)) { Felt &one = felts[feltAt++ % FELTS]; one = {now, int8_t(said), uint8_t(is | edge << 4), int16_t(x), int16_t(y), {}}; memcpy(one.raw, glass.last, 7); }
       if (is != Fingers::NOTHING) {
         Felt_ one = {now, int8_t(is == Fingers::TOUCHES ? said : 0), x, y, x2, y2};
-        if (face.over) { one.x = SIDE - 1 - x; one.y = SIDE - 1 - y; one.x2 = SIDE - 1 - x2; one.y2 = SIDE - 1 - y2; }
+        face.spot(one.x, one.y); face.spot(one.x2, one.y2);
         if (padOn) { xSemaphoreTake(remotes, portMAX_DELAY); const int held_ = pad.down; pad.touch(one.fingers, one.x, one.y, one.x2, one.y2, now); xSemaphoreGive(remotes); if (pad.down && !held_ && face.choice.buzz) shaker.go(Face::TICK); if (one.fingers) padMoves = true; }
         else { xQueueSend(touches, &one, 0); Nap::stir(); }
       }
@@ -509,7 +509,7 @@ void feeling(void *) {
         if (knob) { const float by = turn[2] - air.zero[2]; if (fabsf(by) > 4) knobbed = knobbed + by * seconds; for (int i = 0; i < 3; i++) held[i] = i < 2 ? sky[i] : -sky[i]; continue; }
         for (int i = 0; i < 3; i++) lies[i] += (sky[i] - lies[i]) * .12f;
         if (!pretend) held[0] = lies[0], held[1] = lies[1], held[2] = -lies[2]; // so that the picture turns over here, too
-        air.feel(turn, lies, face.over, yaw, pitch);
+        air.feel(turn, lies, face.over, yaw, pitch, face.top);
         if (hands) { Hand &one = hands[handAt++ % HANDS]; one.at = now; for (int i = 0; i < 3; i++) { one.sky[i] = sky[i] * 8192; one.turn[i] = turn[i] * 64; } }
         xSemaphoreTake(remotes, portMAX_DELAY); if (pad.wave(yaw, pitch, seconds, now)) padMoves = true; xSemaphoreGive(remotes);
       }
@@ -575,6 +575,7 @@ void setup() {
   face.callMac = [] { callsFrom = millis() | 1; again = true; };
   face.findMac = [] { kept.putBool("find", true); delay(100); ESP.restart(); }; // the radio learns to be a mouse only when it starts
   face.sings = [](int one) { return songs.press(one); }; face.picksUp = [](uint32_t id, bool yes) { return calls.act(id, yes); }; face.choice.tells = kept.getBool("tells", true);
+  face.stand(kept.getInt("top", 0)); face.turnsItself = kept.getBool("turns", true); face.topped = [](int one) { kept.putInt("top", one); };
   face.louder = [] { sounds.volume(face.choice.loud * 82 / 100); }; // at most 9 dB more than the chip plays by itself: more would sound pressed
   face.sound = [](int what) { if (what == 1) chime = CHIME; else if (!echo && echoed && !open_) echo = 1; };
   face.say = tell;
@@ -735,6 +736,7 @@ void own(const std::string &order) { // from try_board.py: to try the board
   else if (order.rfind("!soul ", 0) == 0) { face.choice.soul = constrain(atoi(order.c_str() + 6), 0, SOULS - 1); face.fresh = true; } // only shown, not kept
   else if (order == "!watch") watched = !watched;
   else if (order.rfind("!tilt ", 0) == 0) pretend = sscanf(order.c_str() + 6, "%f %f %f", &held[0], &held[1], &held[2]) == 3; // "!tilt off": the chip again
+  else if (order.rfind("!top", 0) == 0) { const std::string how = order.size() > 5 ? order.substr(5) : ""; if (how == "auto" || how == "fixed") kept.putBool("turns", face.turnsItself = how == "auto"); else if (how.size()) face.stand(atoi(how.c_str())); char words[80]; snprintf(words, sizeof words, "top=%d %s\n", face.top, face.turnsItself ? "auto" : "fixed"); write((const uint8_t *)words, strlen(words)); }
   else if (order == "!up") face.touch(0, 0, false, millis());
   else if (order.rfind("!finger ", 0) == 0) { float x = 0, y = 0; sscanf(order.c_str() + 8, "%f %f", &x, &y); face.deaf = true; face.touch(x, y, true, millis()); } // deaf until a real finger or the key comes
   else if (order.rfind("!light ", 0) == 0) { face.choice.light = constrain(atoi(order.c_str() + 7), 10, 255); kept.putInt("light", face.choice.light); }
@@ -854,7 +856,7 @@ void loop() {
   static uint32_t before = 0; const uint32_t began = micros();
   if (face.draw(ring, now)) {
     const uint32_t from = micros();
-    screen.show([](uint16_t *out, const Piece &p) { face.paint(ring, out, p.y, p.rows, p.x0, p.x1); }, face.changed, face.ringMoved, face.over, face.across);
+    screen.show([](uint16_t *out, const Piece &p) { face.paint(ring, out, p.y, p.rows, p.x0, p.x1); }, face.changed, face.ringMoved, face.flips(), face.across, face.side());
     spent = micros() - from; drew = max<uint32_t>(drew, millis() - now); frames++;
     if (watched) { char words[150]; snprintf(words, sizeof words, "picture rows=%d ring=%d compose=%lu show=%lu since=%lu waited=%lu torn=%d part=%lu\n", __builtin_popcountll(face.changed), face.ringMoved, (unsigned long)(from - began), (unsigned long)spent, (unsigned long)(began - before), (unsigned long)(face.changed ? screen.waited : 0), face.changed && screen.crossed, (unsigned long)(face.changed ? screen.spent : 0)); write((const uint8_t *)words, strlen(words)); }
     before = began;

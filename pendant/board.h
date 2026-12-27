@@ -126,28 +126,28 @@ public:
     if (!helper) return;
     work = &what; lends = lend; xTaskNotifyGive(helper); does(what, lend); ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
   }
-  void show(Paint paint, Rows changed = ALL_ROWS, bool ring = true, bool over = false, Across across = {}) { // paint(out, piece) makes a piece, on either core. over: upside down
+  void show(Paint paint, Rows changed = ALL_ROWS, bool ring = true, bool over = false, Across across = {}, bool side = false) { // paint(out, piece) makes a piece, on either core. over: upside down. side: a quarter turned, see turned()
     if (!helper) return;
-    if (changed == ALL_ROWS) return part(paint, whole, true, over);
-    const size_t first = choose(whole, edge, changed, ring, some, across); rest.assign(some.begin() + first, some.end()); some.resize(first);
-    if (first) part(paint, some, true, over);
-    if (rest.size()) part(paint, rest, false, over); // the ring alone moves too little to be seen torn, so it waits for nobody and nobody for it
+    if (changed == ALL_ROWS && !side) return part(paint, whole, true, over);
+    const size_t first = side ? tiles(edge, changed, ring && changed != ALL_ROWS, over, some, across, MOST) : choose(whole, edge, changed, ring, some, across); rest.assign(some.begin() + first, some.end()); some.resize(first);
+    if (first) part(paint, some, true, over, side);
+    if (rest.size()) part(paint, rest, false, over, side); // the ring alone moves too little to be seen torn, so it waits for nobody and nobody for it
     else if (!first) crossed = false;
   }
-  void part(Paint paint, const std::vector<Piece> &all, bool timed, bool over) {
-    const float many = points(all); float &each = eachs[many > 25000]; if (timed) inStep(race(all, many * each / ROUND, over));
+  void part(Paint paint, const std::vector<Piece> &all, bool timed, bool over, bool side = false) {
+    const bool back = over && !side; const float many = points(all); float &each = eachs[many > 25000]; if (timed) inStep(race(all, many * each / ROUND, back));
     const uint32_t from = micros(); const float at = place();
     std::atomic<size_t> next{0};
-    share([&](uint16_t *) {
+    share([&](uint16_t *mine) {
       for (size_t n; (n = next++) < all.size();) {
         Buffer *one; xQueueReceive(free_, &one, portMAX_DELAY);
-        Piece p = all[over ? all.size() - 1 - n : n]; // always from the top of the glass to its bottom, see inStep()
-        paint(one->points, p);
-        if (over) { std::reverse(one->points, one->points + p.rows * (p.x1 - p.x0)); p = {int16_t(SIDE - p.y - p.rows), p.rows, int16_t(SIDE - p.x1), int16_t(SIDE - p.x0)}; }
+        Piece p = all[back ? all.size() - 1 - n : n]; // always from the top of the glass to its bottom, see inStep()
+        if (side) { paint(mine, turned(p, over)); turn(mine, one->points, p, over); } else paint(one->points, p);
+        if (back) { std::reverse(one->points, one->points + p.rows * (p.x1 - p.x0)); p = {int16_t(SIDE - p.y - p.rows), p.rows, int16_t(SIDE - p.x1), int16_t(SIDE - p.x0)}; }
         send(*one, p);
       }
-    }, false);
-    if (timed) { const float took = micros() - from; crossed = !race(all, took / ROUND, over).holds(at); spent = took; each += (std::clamp(took / many, .05f, .3f) - each) * .5f; }
+    }, side);
+    if (timed) { const float took = micros() - from; crossed = !race(all, took / ROUND, back).holds(at); spent = took; each += (std::clamp(took / many, .05f, .3f) - each) * .5f; }
   }
   unsigned spare() const { return uxTaskGetStackHighWaterMark(helper); } // of the helper's stack, in bytes
   bool sun = false; int refused = 0, why = 0; // orders that did not go out
