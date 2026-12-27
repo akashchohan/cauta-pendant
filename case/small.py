@@ -11,6 +11,7 @@ import sys
 import numpy as np
 import make as m
 import necklace as k
+import blades
 import pebble as p
 import stone as s
 from make import both, cut, join, hyp, between, rect
@@ -30,7 +31,7 @@ def use(which):
     p.LOUD, p.PINS, p.HANGS = which == 'small', False, 27.4
     p.EDGE_F, p.EDGE_B, p.DEEP, p.END = 5.0, EDGE, deep, deep + 1.4
     p.A, p.TOP, p.FOOT = A, TOP, LOW - 1.5
-    p.pebble, p.front, p.back = pebble, front, back
+    p.pebble, p.front, p.back, p.LOOSE = pebble, front, back, False
 
 def pebble(x, y, z):                       # as in pebble.py, but its back runs in further above and below
     d = s.outline(x, y); fore, aft = -p.w.LIP - z, z - p.END
@@ -45,7 +46,7 @@ def front(x, y, z):
     whole = p.capped; p.capped = lambda x, y, by=0.0: np.full(np.broadcast(x, y).shape, 99.); d = inside(x, y, z); p.capped = whole; out = s.outline(x, y)
     if p.LOUD:
         mid = p.SP_Z + p.SPEAKER[2] / 2; d = cut(d, both(np.abs(x) - 11.3, np.abs(z - mid) - 6.3, y - p.SP_Y - 1, out + 1.8))
-    d = cut(join(d, crown(x, y, z)), eye(x, y, z))
+    d = cut(join(d, crown(x, y, z)), eye(x, y, z), blades.room(x, y, z))
     return cut(d, both(np.abs(x - 1) - 5, p.DEEP - .9 - z, -out - 1.2))
 plain = s.plain
 def back(x, y, z): return cut(plain(x, y, z), both(np.minimum(s.under(x, y, 0), s.under(x, y, 1)), p.END - .45 - z))
@@ -53,13 +54,13 @@ def back(x, y, z): return cut(plain(x, y, z), both(np.minimum(s.under(x, y, 0), 
 PARTS = lambda n: {
     n + '_front': (front, (-A, LOW, -p.w.LIP), (A, TOP, p.END), .29, m.KEEP),
     n + '_back': (back, (-A, LOW, p.DEEP - 4), (A, 27, p.END), .22, m.FLIP),
-    n + '_keys': (p.keys_to_try, (-37, -27, 5), (21, 27, 10.5), .17, m.KEEP),
+    n + '_keys': blades.PART,
     n + '_tray': (p.tray, (-26, -26, p.TRAY[0]), (26, 26, p.DEEP), .265, m.KEEP),
-    n + '_stops': (p.stops, (-29, -20, 7), (-17, 20, p.DEEP), .16, [[0, 0, 1], [0, 1, 0], [-1, 0, 0]]),
 }
-NOT = ('in cap', 'cap against', 'chain', 'dock', 'taken off', 'stand', 'connector', 'magnets, cap', 'magnets, pendant top', 'battery against speaker')
+NOT = ('in cap', 'cap against', 'chain', 'dock', 'taken off', 'stand', 'connector', 'magnets, cap', 'magnets, pendant top', 'battery against speaker', 'keys', 'strips')
 def fits():
     p.fits(NOT + (() if p.LOUD else ('speaker',)))
+    blades.fits(front, back, p.m.points(-p.q.BAT[0] / 2, p.q.BAT[0] / 2, p.q.MID - p.q.BAT[1] / 2, p.q.MID + p.q.BAT[1] / 2, p.TRAY[1] + .1, p.TRAY[1] + .1 + p.q.BAT[2]))
     ring = np.arange(60) / 9.55; n = 47
     print(f'  chain with a 3.8 mm ring   {front(np.repeat(np.linspace(-23, 23, n), 60), np.tile(EYE_Y + 1.9 * np.cos(ring), n), np.tile(EYE_Z + 1.9 * np.sin(ring), n)).min():.2f}')
     x, z = np.meshgrid(np.arange(-7, 7.1, .5), np.arange(EYE_Z - 2, EYE_Z + 2.1, .5)); y = np.linspace(EYE_Y, TOP + 1, 200)

@@ -87,7 +87,7 @@ PARTS = lambda n: {
     n + '_front': (front, (-A, LOW, -p.w.LIP), (A, TOP, p.DEEP), .29, m.KEEP),
     n + '_back': (back, (-A, LOW, p.DEEP - 4), (A, 27, p.END), .22, m.FLIP),
     n + '_cap': (cap, (-A, 16, p.HOLD_Z - p.UP_H), (A, TOP, p.END), .22, m.FLIP),
-    n + '_keys': (p.keys_to_try, (-37, -27, 5), (21, 27, 10.5), .17, m.KEEP),
+    n + '_keys': (p.keys_to_try, (-37, -27, 5), (37, 27, 10.5), .17, m.KEEP),
     **({'lock_hook': (hook, (-HALF, BLOCK[0], 5), (HALF, HOOK_Y + 4, BLOCK[2]), .13, [[0, 0, 1], [0, 1, 0], [-1, 0, 0]]),
         'lock_trial': (trial, (-A, 15.8, 4.4), (A, TOP, 15), .21, m.KEEP),
         'lock_stand': (stand, (-o.BOX[0], o.BOX[1], o.SPLIT), (o.BOX[0], o.BOX[2], 68), .32, m.KEEP)} if n == 'lock' else {}),

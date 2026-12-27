@@ -42,7 +42,7 @@ PARTS = {
     'stone_front': (front, (-A, LOW, -p.w.LIP), (A, TOP, p.DEEP), .3, m.KEEP),
     'stone_back': (back, (-A, LOW, p.DEEP - 4), (A, 27, p.END), .22, m.FLIP),
     'stone_cap': (p.cap, (-A, 16, p.HOLD_Z - p.UP_H), (A, TOP, p.END), .22, m.FLIP),
-    'stone_keys': (p.keys_to_try, (-37, -27, 5), (21, 27, 10.5), .17, m.KEEP),
+    'stone_keys': (p.keys_to_try, (-37, -27, 5), (37, 27, 10.5), .17, m.KEEP),
     'stone_stand': (p.stand, (-o.BOX[0], o.BOX[1], o.SPLIT), (o.BOX[0], o.BOX[2], 68), .32, m.KEEP),
 }
 m.PARTS.update(PARTS)

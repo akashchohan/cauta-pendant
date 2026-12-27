@@ -72,6 +72,7 @@ Life life; // what a day without the cable costs, a line for every quarter of an
 std::string runWords();
 bool power_ = true; // a cable is in, whatever is pretended
 volatile uint32_t spoken = 0; // the recorder heard a voice then
+volatile uint32_t talked_ = 0; // the same while somebody talks to Cauta
 uint32_t dayRests = 0; // since then the day pauses, because its owner sleeps
 volatile bool inMoment = false, turnFile = false; // a moment its owner wants by itself; it is over, so its file may go to Cauta now
 uint32_t napUntil = 0; // !nap: it sleeps although the cable is in, to measure that. The cable is dead meanwhile
@@ -142,6 +143,8 @@ void sounding(void *) {
       if (heard >= ECHO) { heard = 0; echo = 2; }
     }
     if (open_) {
+      static uint64_t hums = 0; const float now_ = sqrtf(sum / FRAME); if (!writes) voice_.takes(frame); // a voice hums; a table and a sleeve do not
+      hums = hums << 1 | (now_ > 60 && voice_.hums() > .74f); if (__builtin_popcountll(hums & ((uint64_t(1) << 50) - 1)) >= 5) talked_ = millis();
       if (toPhone()) { uint8_t packet[PACKET]; packer.pack(frame, packet); goes(false, packet, PACKET); }
       else { static uint8_t piece[PIECE]; framed(frame, piece); write(piece, sizeof piece); }
     }
@@ -770,6 +773,7 @@ void loop() {
     if (one.fingers) face.deaf = false;
     face.touch(one.x, one.y, one.fingers, then);
   }
+  if (const uint32_t at = talked_) face.voiceCame = at;
   const bool key = digitalRead(KEY) == LOW;
   if (key != keyWas) { keyWas = key; if (key) face.deaf = false; face.key(key, now); delay(15); }
 
@@ -841,7 +845,7 @@ void loop() {
 
   { // the app sleeps in a pocket: a finger wakes it, and it stays awake as long as something goes on
     static uint32_t called = 0, still = 0;
-    if (pocket && toPhone()) { if ((face.touched() || key) && (!called || now - called > 15000)) { called = now | 1; tell("wake"); } if (face.busy() && now - still > 4000) { still = now; tell("here"); } } }
+    if (pocket && toPhone()) { if ((face.touched() || face.keyed()) && (!called || now - called > 15000)) { called = now | 1; tell("wake"); } if (face.busy() && now - still > 4000) { still = now; tell("here"); } } }
   const bool wants = face.talking && !face.memo;
   static bool wanted = false;
   if (wants != wanted) { wanted = wants; open_ = wants; }

@@ -90,6 +90,8 @@ public:
   }
 
   // ---- The finger, and the key ----
+  uint32_t voiceCame = 0; // somebody spoke then
+  bool keyed() const { return keyAt; } // the key is down, and means it
   void key(bool down, uint32_t now) {
     // held: talk. Pressed: home. Pressed twice: a moment begins or ends, without looking
     if (down) { slumber.wakes(now); wake(now); if (rang) { stopsRinging(); again(); return; } keyAt = now | 1; return; }
@@ -334,7 +336,8 @@ private:
     if (bell()) { if (rung < 2 && ago(noteAt, now) > (rung ? 300000u : 60000u)) { rung++; wake(now); buzz(CALL); } } // nobody saw it: once more, and then it waits
     else if (!note.empty() && now - noteAt > 8000) { note.clear(); say("seen"); again(); }
     if (mood == "done" && !hidden && now - moodAt > 60000 && asleep(now)) dismiss();
-    if (talking && now - talkFrom > 60000) end(now); // a finger that forgot itself
+    if (talking && now - talkFrom > 60000) forgotten(now); // a finger that forgot itself
+    else if (talking && keyAt && int32_t(now - std::max(talkFrom, voiceCame)) > 12000) forgotten(now); // the key is down and nobody speaks: it is stuck, or something leans on it
     const bool dark = asleep(now), pages = plain(now), moves = !dark && (busy() || finger.down || speed != 0 || spark.much > 0 || rolling);
     if (dark && !board.power) { // black costs nothing on this glass. While it records, a red point says so
       const bool points = records(), stays = wasDark && pointed == points; wasDark = true; pointed = points;
@@ -593,6 +596,11 @@ private:
     if (mousing && !linked(now)) { note = "Speaking needs Cauta: the cable, or your iPhone"; noteAt = now; keyAt = 0; again(); return; }
     if ((typing || mousing) && plain(now)) { hush(); talking = dictates = true; buzz(TALK); talkFrom = now; press = -1; mark(sheets[3], ALL_ROWS); say("talk type"); return; }
     typing = false; leave(); hush(); buzz(TALK); choosing = false; tapAt = 0; talking = true; talkFrom = now; heard.clear(); note.clear(); hidden = aside = false; mood = "listening"; moodAt = now; again(); say("talk 1"); }
+  // The microphones close, and stay closed until finger or key have been lifted. Before, a stuck key opened them again at once
+  void forgotten(uint32_t now) {
+    const bool key_ = keyAt; end(now); keyAt = 0; finger.strayed = true;
+    if (key_) { note = "Is the button stuck? Hold the glass to talk"; noteAt = now; again(); }
+  }
   void end(uint32_t now) {
     if (memo) { memo = talking = false; moment = keep(false); mood = "rest"; moodAt = now; hidden = true; heard.clear(); buzz(FINE); tells("Kept for later", now); again(); return; }
     if (dictates) { talking = dictates = false; mark(sheets[3], ALL_ROWS); say("talk 0"); return; }

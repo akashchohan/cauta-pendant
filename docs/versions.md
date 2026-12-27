@@ -74,11 +74,21 @@ Worn for a day, the river stone below fell off its chain: two small magnets are 
 
 **The voice** sounded like a robot. Part of that was the program: it made 48,000 samples a second into 16,000 by simple averages, so the sharp part of every "s" came back as a tone that was never there, and at high volume the chip cut the tops off. Now a real filter does it, deep sounds that so small a loudspeaker only rattles with are left out, and nothing is louder than it can be. And with earphones joined to the iPhone the voice comes out there.
 
+**The keys** sank in and stayed there, and the pendant went on listening. Nothing had stopped them on their way in. Now a prong does ([25](../case/print/25-new-keys-for-the-stone.3mf) for a stone that is printed already), the smallest pendant has keys that spring back, and the program closes the microphones by itself when a key is down and nobody speaks for 12 seconds, or after a minute in any case. They stay closed until the key was let go.
+
 ## Version 4: the smallest
 
 ![The stone before and the two small ones at the same scale](../case/small.png)
 
 A pendant should be small and light. What could go: the cap, the connector, four magnets and the second wall around them. Now the chain runs through the pendant itself. 56 x 73 mm with the loudspeaker ([23](../case/print/23-small-with-speaker.3mf)), 57 x 66 without ([24](../case/print/24-small-without-speaker.3mf)). What it costs: it comes off by the chain's clasp only, and charges by cable. Checked by the program, not printed yet.
+
+## Version 5: the slimmest
+
+![Beside the river stone, from the side, and how the chain keeps it shut](../case/thin.png)
+
+54 x 61 x 19.5 mm, [26](../case/print/26-slimmest.3mf). No loudspeaker, a battery of 5 mm instead of 9.4, and no magnets: the chain goes through the back too and keeps it shut. The voice comes from earphones. What it costs: about half the battery. Checked by the program, not printed yet.
+
+[Other places for battery and loudspeaker](../case/ideas/layouts.png), at the same scale: the battery above the screen instead of behind it makes the pendant 3 mm thinner and much longer, because the plugs on the board still need their height.
 
 ## The river stone
 

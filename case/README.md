@@ -2,23 +2,25 @@
 
 For the Waveshare ESP32-S3-Touch-AMOLED-1.75. Every shape is made by Python with numpy, with its checks for walls and collisions, so other sizes are a number away.
 
-Four designs: **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is the pebble (13, 14, 15) and the river stone (17, 18), **version 3** is the stone that locks on its chain (19 to 22), **version 4** is the smallest one, without a cap (23, 24). What each taught: [How it came about](../docs/versions.md).
+Five designs: **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is the pebble (13, 14, 15) and the river stone (17, 18), **version 3** is the stone that locks on its chain (19 to 22), **version 4** is the smallest one, without a cap (23, 24), **version 5** the slimmest, without loudspeaker and magnets (26). What each taught: [How it came about](../docs/versions.md).
 
 ## Which one
 
 | You want | Print | Thick | Time, plastic |
 | --- | --- | --- | --- |
-| **The smallest, with the loudspeaker** (`small.py`), 56 x 73 mm | `print/23-small-with-speaker.3mf` | 24.6 mm | 133 min, 24 g |
-| **The smallest, without it**, 57 x 66 mm | `print/24-small-without-speaker.3mf` | 23.8 mm | 113 min, 21 g |
+| **The slimmest** (`thin.py`), 54 x 61 mm: no loudspeaker, a thin battery, no magnets | `print/26-slimmest.3mf` | 19.5 mm | 99 min, 17 g |
+| **The smallest, with the loudspeaker** (`small.py`), 56 x 73 mm | `print/23-small-with-speaker.3mf` | 24.6 mm | 149 min, 26 g |
+| **The smallest, without it**, 57 x 66 mm | `print/24-small-without-speaker.3mf` | 23.8 mm | 129 min, 23 g |
 | **Print this first: the lock alone**, the pendant's top with cap and hook | `print/19-lock-first.3mf` | | 39 min, 9 g |
-| **The stone that locks** (`lock.py`), layers 0.12 | `print/20-stone-with-lock.3mf` | 24.6 mm | 174 min, 31 g |
-| **The same without a loudspeaker**, 8 mm shorter, for a voice in your earphones | `print/21-stone-without-loudspeaker.3mf` | 24.6 mm | 157 min, 29 g |
+| **The stone that locks** (`lock.py`), layers 0.12 | `print/20-stone-with-lock.3mf` | 24.6 mm | 175 min, 31 g |
+| **The same without a loudspeaker**, 8 mm shorter, for a voice in your earphones | `print/21-stone-without-loudspeaker.3mf` | 24.6 mm | 158 min, 29 g |
 | Its stand for the dock, for both. The box is `dock_base.stl` as before | `print/22-lock-dock.3mf` | | 63 min, 23 g |
+| **A key sinks in and stays there? New keys and strips** for a river stone that is printed already (17, 18) | `print/25-new-keys-for-the-stone.3mf` | | 18 min, 2.5 g |
 | **Before the pebble: your magnets and loudspeaker** | `print/13-magnet-and-speaker-test-first.3mf` | | 15 min, 3 g |
-| **The pebble: battery, loudspeaker, keys, magnets** | `print/14-pebble.3mf` | 24.6 mm | 103 min, 30 g |
-| **Print this first: three lengths of the keys, and the pebble's lower end** | `print/16-keys-and-click-first.3mf` | | 36 min, 6 g |
-| The river stone, the same inside in another outside (`stone.py`, `stone.png`). Print 16 first | `print/17-river-stone.3mf` | 24.6 mm | 116 min, 35 g |
-| The same stone with a finer surface: layers 0.12, slow outer walls, a seam that fades out. For matte PLA | `print/18-river-stone-fine.3mf` | 24.6 mm | 175 min, 34 g |
+| **The pebble: battery, loudspeaker, keys, magnets** | `print/14-pebble.3mf` | 24.6 mm | 105 min, 30 g |
+| **Print this first: four lengths of the keys, and the pebble's lower end** | `print/16-keys-and-click-first.3mf` | | 39 min, 7 g |
+| The river stone, the same inside in another outside (`stone.py`, `stone.png`). Print 16 first | `print/17-river-stone.3mf` | 24.6 mm | 120 min, 36 g |
+| The same stone with a finer surface: layers 0.12, slow outer walls, a seam that fades out. For matte PLA | `print/18-river-stone-fine.3mf` | 24.6 mm | 179 min, 34 g |
 | **Its dock** (the box below is the old one: if you have it, print `pebble_stand.stl` alone) | `print/15-pebble-dock.3mf` | | 94 min, 37 g |
 | **To try the board in your hand** | `print/1-ring-first.3mf` | | 20 min, 4 g |
 | **To wear it without a battery** | `print/3-wear-now.3mf` | 16.6 mm | 32 min, 9 g |
@@ -33,13 +35,36 @@ The projects are for Bambu Studio (Bambu Lab A1, 0.4 nozzle, PLA, layers 0.16, n
 
 **Printed so far:** the first ring; the board fits. Both pin tests; the slot with two dots holds the connector. The test of magnets and loudspeaker: three dots hold the magnets, the loudspeaker was a little loose and has less room now. The pegs of the holder and the dock and the back's latches broke in use; the pebble has neither. All others are checked by the program only.
 
+## Keys that stick
+
+In the first stones nothing stopped a key on its way in: it could sink until it met the board, and hold the board's button down. The pendant then went on listening. Now the strip behind each key has a second prong, which stands in a notch of the key: it goes in 0.65 mm and no further. The fronts did not change, so **new keys and strips are enough** (`25`). Do not mix them with the old ones: the new strip does not go past an old key.
+
+![The new key with its strip, and the key with a spring for the smallest pendant](keys.png)
+
+The smallest pendant (`blades.py`) has keys of one piece with a thin blade that springs back by itself, and walls that stop it both ways. All of this was checked by the program; nobody has pressed them yet.
+
+## The slimmest (`thin`)
+
+![Beside the river stone, from the side, and how the chain keeps it shut](thin.png)
+
+54 x 61 x 19.5 mm. Three things made the others thick and wide: the battery of 9.4 mm, the loudspeaker, and the magnets with the walls around them. Here the battery is a thin one, the voice comes from the earphones of the iPhone, and **the chain itself is the lock**: the back hangs on two hooks below, and above it has a tab with a hole. The chain goes through front and tab. While it is on the chain, the back cannot come off.
+
+**You need** one lithium cell **503040** (5 x 30 x 40 mm, about 500 to 600 mAh) with its own protection and a two-pin MX1.25 plug, no longer than 42 mm with its circuit. **Compare plus and minus with the board before you plug it in**: sellers wire that plug both ways. No magnets, no connector, no loudspeaker.
+
+1. The board from behind, glass first. Then each key into its slot from behind: the thin tip first, until its foot is level. Four lengths, one to four lines: take the first one that clicks and does not click by itself.
+2. The tray, the motor in its hole, the battery with its plug in BAT. Do not squeeze it.
+3. The back: its two hooks below first, then press the tab into its place above until it clicks.
+4. The chain through the hole. Done. To open it: chain out, two fingernails into the pockets beside the tab.
+
+It charges through its USB-C port. The program checked it; nobody has printed it yet, and the 503040 was not measured, its size comes from its name.
+
 ## The smallest (`small`)
 
 ![The stone before and the two small ones at the same scale, and three ways to colour them](small.png)
 
 No cap, no connector, no magnets above: the chain goes straight through the pendant. So nothing can come off, and it is lighter: 23 g of plastic when worn, 20 without the loudspeaker; the stone had 32. It is taken off by the chain's clasp and charged through its USB-C port; it does not fit any of the docks here.
 
-**You need** four round magnets of 6 mm for the back. Inside, everything is put together as in the pebble, from step 3. The tray and the strips are its own: do not mix them with older ones.
+**You need** four round magnets of 6 mm for the back. Inside, everything is put together as in the pebble, from step 3, but its keys go in **after** the board: each slides into its slot from behind, foot last, and needs no strip. There are four lengths (one to four lines); take the first one that clicks and does not click by itself. The tray is its own: do not mix it with older ones.
 
 **It looks smaller still in black**, because glass and case become one. Or print the front in two colours: put it on a plate of its own and add a filament change at 9 mm; print the back and the keys in the second colour.
 
@@ -70,8 +95,8 @@ A soft stone, 55.8 x 73.4 x 24.6 mm. On its back stands who made it (`UNDER` in 
 
 1. **Magnets first, and mind their sides.** Put them all in one row, so that they hold each other, and mark the upper face of each with a pen. In the pendant every mark looks out, in back, cap and dock every mark looks in. A drop of glue, level with the plastic, then let it dry with the parts away from each other. Thinner ones: something flat below.
 2. The connector's half into the top, its wires through the slot to the inside.
-3. Both keys from inside into their holes, the one with the dot above. There are three lengths, with one, two or three lines on them: begin with one line. Push them out as far as they go, or the glass does not pass.
-4. The board from behind, glass first. Then push the keys in and feel their click. No click: take the next length. Then a small L-shaped strip goes into the slot behind each key and keeps it in.
+3. Both keys from inside into their holes, the one with the dot above. There are four lengths, with one to four lines on them: begin with one line. Push them out as far as they go, or the glass does not pass.
+4. The board from behind, glass first. Then push the keys in and feel their click. No click: take the next length. Then a small strip with two prongs goes into the slot behind each key: the long one behind its shoulder, the short one into its notch. If the key is pressed all the way and does not come back by itself, it is too long.
 5. The loudspeaker into the foot, its open side to the slots. A strip of thin foam behind it stops rattling. Its wire goes past the battery's end to SPK.
 6. The tray with its walls to you, the motor in its hole, then the battery. **Check plus and minus.** Do not squeeze it.
 7. The back: hooks first, then let it fall shut. To open it: a fingernail in the notch of the foot.

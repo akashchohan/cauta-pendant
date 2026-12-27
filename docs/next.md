@@ -30,6 +30,8 @@ So it becomes **a small second board with its own chip** that knows one thing: t
 
 A board of the size of a [XIAO ESP32-S3 Sense](https://wiki.seeedstudio.com/xiao_esp32s3_getting_started) (21 × 17.5 mm, 15 mm high with its camera) fits a thicker lid, not today's stone. The case gets a window near the top and **a slide that covers the lens**.
 
+A whole camera board with sound and a plug for a screen, such as [this one with an OV3660](https://docs.waveshare.com/ESP32-S3-CAM-OVxxxx), is 37 × 37 mm. It would be a second layer as wide as the pendant's own board, and its microphones, card slot and charger would all be there twice.
+
 How it should behave:
 
 1. Hold the key and ask "what is this?". The slide must be open. One picture, a sound, a light, and the camera is off again.

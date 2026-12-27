@@ -22,9 +22,9 @@ grab = lambda f, lo, hi: part((f, lo, hi, .3))
 kinds = {'before': dict(low=[grab(lambda x, y, z: np.minimum(np.minimum(stone.front(x, y, z), stone.back(x, y, z)), p.cap(x, y, z)), (-34, -41, -1), (34, 38, 24))], chain=chain(p.CONN_Y + .1, p.TUNNEL_Z, 19), keys=part((p.keys, (-37, -27, 5), (-16, 27, 10.5), .2)))}
 import small as w
 for n in w.SHAPES:
-    w.use(n); lo, hi = (-w.A - .5, w.LOW - .5, -1), (w.A + .5, w.TOP + .5, p.END + .2); f = lambda x, y, z: np.minimum(w.front(x, y, z), w.back(x, y, z)); kk = p.keys
+    w.use(n); lo, hi = (-w.A - .5, w.LOW - .5, -1), (w.A + .5, w.TOP + .5, p.END + .2); f = lambda x, y, z: np.minimum(w.front(x, y, z), w.back(x, y, z))
     whole = part((f, lo, hi, .3))
-    kinds[n] = dict(low=[part((lambda x, y, z: m.both(f(x, y, z), z - CUT), lo, hi, .3)), part((lambda x, y, z: m.both(f(x, y, z), CUT - z), lo, hi, .3))], whole=whole, chain=chain(w.EYE_Y + .1, w.EYE_Z, 12), short=chain(w.EYE_Y + .1, w.EYE_Z, 12, 14), keys=part((lambda x, y, z: kk(x, y, z), (-37, -27, 5), (-16, 27, 10.5), .2)))
+    kinds[n] = dict(low=[part((lambda x, y, z: m.both(f(x, y, z), z - CUT), lo, hi, .3)), part((lambda x, y, z: m.both(f(x, y, z), CUT - z), lo, hi, .3))], whole=whole, chain=chain(w.EYE_Y + .1, w.EYE_Z, 12), short=chain(w.EYE_Y + .1, w.EYE_Z, 12, 14), keys=part((w.blades.worn, (-37, -27, 4), (-14, 27, 24), .2)))
 def show(img, n, R, at, scale, one=SAND, two=None, with_face=True):
     d = kinds[n]; shell = [(d.get('whole') or d['low'][0], one)] if two in (None, one) else list(zip(d['low'], (one, two)))
     items = [(q, O, c, .12) for q, c in shell] + [(d['keys'], O, two or one, .12), (d['short' if two else 'chain'], O, SILVER, .6), (GLASS, O, DARK, .5)]
