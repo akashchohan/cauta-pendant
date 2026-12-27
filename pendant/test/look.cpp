@@ -48,7 +48,7 @@ int main(int, char **argv) {
   uint32_t now = 1000;
   auto face = [&](std::initializer_list<const char *> lines) {
     Face f; dress(f); f.keepIn(malloc); f.board.battery = 80; f.board.card = 29000; f.board.cable = true;
-    for (auto line : {"clock 1766591040\t0", "mood rest", "weather 9\tCloudy", "today 18:00\tCall the workshop about the hinge\\n19:30\tDinner\\n21:00\tCharge the glasses", "light 1\t62\tBedroom", "music 1\tClair de lune\tClaude Debussy", "devices iPhone\t82\t0\t\\nGlasses\t58\t0\t\\nMac\t\t0\thelps\\nRaspberry Pi\t\t0\t51 °C"}) f.take(line, now);
+    for (auto line : {"clock 1766591040\t0", "mood rest", "weather 9\tCloudy", "today 18:00\tCall the workshop about the hinge\\n19:30\tDinner\\n21:00\tCharge the glasses", "light 1\t62\tBedroom", "music 1\tA slow morning\tSomebody", "devices iPhone\t82\t0\t\\nGlasses\t58\t0\t\\nMac\t\t0\thelps\\nRaspberry Pi\t\t0\t51 °C"}) f.take(line, now);
     for (auto line : lines) f.take(line, now);
     f.wake(now); f.show("home");
     return f;
@@ -380,7 +380,7 @@ int main(int, char **argv) {
       static Ring own[2]; own[anew].begin(malloc);
       Face f; dress(f); f.keepIn(malloc); f.board.battery = 80; f.board.card = 29000; f.board.cable = true; now = 5000; memset(glass, 0, sizeof glass);
       auto news = [&](std::initializer_list<const char *> lines) { for (auto line : lines) f.take(line, now); };
-      news({"clock 1766591040\t0", "mood rest", "weather 9\tCloudy", "today 18:00\tCall the workshop", "light 1\t62\tBedroom", "music 1\tClair de lune\tClaude Debussy"});
+      news({"clock 1766591040\t0", "mood rest", "weather 9\tCloudy", "today 18:00\tCall the workshop", "light 1\t62\tBedroom", "music 1\tA slow morning\tSomebody"});
       float x = 0, y = 0;
       auto finger = [&](float a, float b) { f.touch(x = a, y = b, true, now); };
       for (int i = 0; i < 2300; i++) {
