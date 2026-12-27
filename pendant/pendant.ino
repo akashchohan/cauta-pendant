@@ -667,11 +667,16 @@ void own(const std::string &order) { // from try_board.py: to try the board
   else if (order == "!mouse") { face.show("mouse"); face.wake(millis()); face.mac = 3; face.mousing = true; face.fresh = true; }
   else if (order.rfind("!clicks ", 0) == 0) { int much = 1, many = 1, apart = 50; sscanf(order.c_str() + 8, "%d %d %d", &much, &many, &apart); for (int i = 0; i < many; i++) { xSemaphoreTake(remotes, portMAX_DELAY); remote.wheel(much); xSemaphoreGive(remotes); delay(apart); } } // the wheel itself, to see what the computer makes of it
   else if (order.rfind("!roll ", 0) == 0) { // "!roll 100 320": two fingers (in the air: one on the wheel) slide 100 points in 320 ms
-    float far = 0; int ms = 320; sscanf(order.c_str() + 6, "%f %d", &far, &ms); const int steps = std::max(2, ms / 16); const float x = pad.air ? MIDDLE : 200, y = MIDDLE - 20 - far / 2;
+    float far = 0; int ms = 320; sscanf(order.c_str() + 6, "%f %d", &far, &ms); const int steps = std::max(2, ms / 16); const float x = pad.air ? 386 : 200, y = MIDDLE - 20 - far / 2;
     for (int i = 0; i <= steps; i++) { xSemaphoreTake(remotes, portMAX_DELAY); pad.touch(pad.air ? 1 : 2, x, y + far * i / steps, x + 70, y + far * i / steps, millis()); xSemaphoreGive(remotes); delay(16); }
     xSemaphoreTake(remotes, portMAX_DELAY); pad.touch(0, 0, 0, 0, 0, millis()); xSemaphoreGive(remotes);
   }
   else if (order == "!leave") face.leave();
+  else if (order.rfind("!press ", 0) == 0) { // "!press 233 215 600": a finger lies there on the mouse's page for 600 ms. What it takes hold of (see Pad), and whether the hand moves the pointer then
+    float x = 0, y = 0; int ms = 300; sscanf(order.c_str() + 7, "%f %f %d", &x, &y, &ms); int held_ = 0, moves = 0; const uint32_t from = millis();
+    while (millis() - from < uint32_t(ms)) { xSemaphoreTake(remotes, portMAX_DELAY); pad.touch(1, x, y, 0, 0, millis()); if (const int one = pad.zone) held_ = one; xSemaphoreGive(remotes); delay(16); }
+    xSemaphoreTake(remotes, portMAX_DELAY); moves = pad.wave(20, 0, .008f, millis()); pad.touch(0, 0, 0, 0, 0, millis()); const int after = pad.wave(20, 0, .008f, millis()); xSemaphoreGive(remotes);
+    char words[80]; snprintf(words, sizeof words, "press zone=%d moves=%d after=%d open=%d over=%d wish=%d\n", held_, moves, after, int(padOn), int(face.over), int(pad.wish)); write((const uint8_t *)words, strlen(words)); }
   else if (order == "!hand") for (int i = std::max(0, handAt - HANDS); i < handAt; i++) { const Hand &one = hands[i % HANDS]; char words[96]; snprintf(words, sizeof words, "hand %lu %d,%d,%d %d,%d,%d\n", (unsigned long)one.at, one.sky[0], one.sky[1], one.sky[2], one.turn[0], one.turn[1], one.turn[2]); write((const uint8_t *)words, strlen(words)); if (i % 40 == 0) delay(20); }
   else if (order == "!touches") for (int i = std::max(0, feltAt - FELTS); i < feltAt; i++) {
     const Felt &one = felts[i % FELTS]; char words[96];
