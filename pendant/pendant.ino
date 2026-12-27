@@ -332,6 +332,27 @@ bool isMac(const BLEConnInfo &who) {
   if (macIs.length() && one == macIs) return true;
   return macFrom && std::find(knew_.begin(), knew_.end(), one) == knew_.end();
 }
+// The Bluetooth library keeps only 8 subscriptions (which news a device wants) for all devices together. A phone and a computer want
+// more, and to make room it would throw out the other device, with its key: whoever was paired last had pushed out the first.
+// So the pendant makes room itself, and never by forgetting a device
+String nameOf(const ble_addr_t &one) { return BTAddress(one.val, static_cast<BTAddress::Type>(one.type)).toString(); }
+int worth(const ble_store_value_cccd &one) { // 0: of a stranger. 1: the mouse's news for a phone, which gets none. 2: the phone's, whose app asks anew each time. 3: the computer's
+  const String who = nameOf(one.peer_addr); if (macIs.length() && who == macIs) return 3;
+  if (isMouse) for (int i = 1; i <= 3; i++) if (reports[i].getHandle() == one.chr_val_handle) return 1;
+  return phoneIs.length() && who == phoneIs ? 2 : 0;
+}
+int makesRoom(ble_store_status_event *is, void *) {
+  if (is->event_code != BLE_STORE_EVENT_OVERFLOW) return 0;
+  const int kind = is->overflow.obj_type;
+  if (kind == BLE_STORE_OBJ_TYPE_CCCD) {
+    const auto &wanted = is->overflow.value->cccd; ble_store_value_cccd least = {}; int low = 9;
+    for (uint8_t i = 0; i < 40; i++) { ble_store_key_cccd key = {}; key.idx = i; ble_store_value_cccd one = {}; if (ble_store_read_cccd(&key, &one)) break; if (const int is_ = worth(one); is_ < low) low = is_, least = one; }
+    if (low < 3 && low <= worth(wanted)) { ble_store_key_cccd key; ble_store_key_from_value_cccd(&key, &least); if (!ble_store_delete_cccd(&key)) { lineSays('O', kind * 10 + low); return 0; } }
+  } else if (kind == BLE_STORE_OBJ_TYPE_OUR_SEC || kind == BLE_STORE_OBJ_TYPE_PEER_SEC || kind == BLE_STORE_OBJ_TYPE_PEER_ADDR) { // a third device: neither the phone nor the computer goes for it
+    for (auto &one : BLE.getSecurity().getBondedDevices()) if (const String who = one.toString(); who != phoneIs && who != macIs) { lineSays('O', kind * 10); BLE.getSecurity().deleteBond(one); return 0; }
+  }
+  lineSays('O', kind * 10 + 9); return BLE_HS_ENOMEM; // this one is not kept, but nobody is thrown out
+}
 void openMouse() {
   BLEService about = server.createService(BLEUUID::from16(0x180A));
   const uint8_t made[7] = {0x02, 0x3A, 0x30, 0x01, 0x80, 0x00, 0x01}; // the maker of the chip
@@ -394,6 +415,7 @@ void openAir() {
     if (size == PACKET && Unpacker::unpack(in, frame)) { heard(frame); spokenAir = spokenAir + 1; }
   });
   if (macFrom || macIs.length()) openMouse(); // after the others, so that their places stay the ones the phone knows
+  ble_hs_cfg.store_status_cb = makesRoom;
   server.start();
   songs.begin(); { static ble_gap_event_listener ear = {}; ble_gap_event_listener_register(&ear, lineEvent, nullptr); }
   // It says that it would like the phone's music. iOS then offers it in its own Bluetooth settings, and comes back to it by itself, also without Cauta's app
@@ -597,6 +619,10 @@ void own(const std::string &order) { // from try_board.py: to try the board
   else if (order == "!quiet") open_ = false;
   else if (order == "!files") { auto *one = new std::string("files"); cableAt = millis() | 1; if (xQueueSend(wishes, &one, 0) != pdTRUE) delete one; }
   else if (order == "!wipe the card") cardWipe = cardFree < 0; // only one it cannot read. The owner has to say so first
+  else if (order == "!room") { // what is kept, by worth (see worth()), and whether room is made without throwing out a device: ten subscriptions of a device that does not exist
+    auto many = [] { std::string says; int n[4] = {}; for (uint8_t i = 0; i < 40; i++) { ble_store_key_cccd key = {}; key.idx = i; ble_store_value_cccd one = {}; if (ble_store_read_cccd(&key, &one)) break; n[worth(one)]++; } for (int one : n) says += std::to_string(one) + " "; return says + "bonds " + std::to_string(BLE.getSecurity().getBondedDevices().size()); };
+    std::string says = "room before " + many(); ble_store_value_cccd one = {}; one.peer_addr.type = 1; memset(one.peer_addr.val, 0xC5, 6); int fine = 0; for (int i = 0; i < 10; i++) { one.chr_val_handle = 900 + i; one.flags = 1; fine += !ble_store_write_cccd(&one); }
+    says += ", full " + many() + ", written " + std::to_string(fine); ble_store_util_delete_peer(&one.peer_addr); says += ", after " + many() + "\n"; write((const uint8_t *)says.data(), says.size()); }
   else if (order == "!mac") face.findMac();
   else if (order == "!mic 1" || order == "!mic 0") { asMic = order[5] == '1'; face.take(asMic ? "mood listening" : "mood thinking", millis()); tell(asMic ? "talk 1" : "talk 0"); }
   else if (order.rfind("!say ", 0) == 0) { face.take("mood thinking", millis()); tell(order.substr(1)); } // as if a finger had asked it

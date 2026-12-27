@@ -72,7 +72,7 @@ A host on a phone cannot run all day. So it may say `pocket 1`: it sleeps now, b
 
 A computer that was paired is never forgotten before another one is really there. If it does not come within twenty seconds after it was called, its owner may pair it anew, and has to remove the pendant from the computer's list first: only one side had lost the key.
 
-The phone with Cauta's app and the computer are connected at the same time. Whoever writes to the app's own service is the phone; its address is kept, so that it is never taken for the computer that is being looked for, and never deleted in place of an old one. Without that, a phone that answered first during the search could lose its key. iOS then keeps its half and does not even try to connect any more: the pendant has to be forgotten once in the iPhone's Bluetooth settings.
+The phone with Cauta's app and the computer are connected at the same time. The Bluetooth library has room for only 8 subscriptions of all devices together; an iPhone takes 6, a Mac wants more than the 2 that are left. By itself the library then throws out the other device with its key, so whoever was paired last had pushed out the first. `makesRoom` decides instead: it lets go of what a stranger or a phone wanted of the mouse, then of what the phone's app asks anew at every connection, and never of a device. `!room` overfills the list on purpose and tells what stayed. The phone's address is also kept, so that it is never taken for the computer that is being looked for.
 
 ## The iPhone's music
 

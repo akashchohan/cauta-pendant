@@ -92,6 +92,7 @@ On the cable, lines that begin with `!`.
 | `!air` | The line to the phone: its speed, what waits, what was lost, how much of a voice came. Without holding anything up, which `!glass` does |
 | `!say WORDS` | Asks that, as if a finger had tapped a suggestion |
 | `!mic 1`, `!mic 0` | Sound on the cable between them is passed on as if it came from the microphone, which stays closed: to try talking with a computer's voice |
+| `!room` | Overfills the list of Bluetooth subscriptions for a moment and tells whether every device stayed |
 | `!later SECONDS ORDER` | An order that waits. 25 seconds after the last word on the cable it uses Bluetooth, and can be tried that way |
 | `!forget` | Forgets every paired phone and computer |
 | `!wipe the card` | Only for a card it cannot read: **erases all of it** and makes it FAT32 |
