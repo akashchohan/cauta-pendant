@@ -19,18 +19,18 @@ public:
   struct Pose { float hole = .39f, away = .195f, turn = UP, corona = 0, warm = 0, loud = 0, flash = 0, size = 1; bool swings = false; float bends = 0; const float *wave = nullptr, *streak = nullptr; const uint16_t *metal = nullptr, *light = nullptr; }; // wave: how the voice bends the edge, by its angle, and bends the most of it; streak: how far the light reaches there. warm: 0 silver, 1 gold, 2 amber. metal, light: their colours, ready for the glass
 
   void wake() { now.hole = .605f; now.away = .012f; fast[0] = fast[1] = 0; now.flash = 1; } // totality, one diamond of light, then the moon moves off
-  // look: where the moon turns to. air: how full a breath is, or less than 0. True: it looks different now
-  bool go(float passed, Mood mood, float voice, float look, float size, float air = -1) {
+  // look: where the moon turns to. True: it looks different now
+  bool go(float passed, Mood mood, float voice, float look, float size) {
     static constexpr struct { float hole, away, corona, speed, spin, warm; } ALL[] = {{.39f, .195f, 0, .4f, 0, 0}, {.5f, .06f, .42f, 1, 0, 1}, {.43f, .155f, .12f, 1, -2.8f, 0}, {.475f, 0, 1, 1, 0, 1}, {.44f, .12f, .5f, .6f, 0, 2}, {.575f, .035f, 0, .2f, 0, 0}, {.45f, .14f, .3f, 1, -11, 0}, {.42f, .165f, .45f, 1, 0, 0}};
     const auto &to = ALL[mood]; const float all = std::clamp(passed, 0.f, 200.f) / 1000; const bool rests = mood == REST || mood == SLEEPS;
     for (float left = all; left > 0; left -= .02f) { const float d = std::min(left, .02f), pull = now.flash > .12f ? 34 : 70, damp = 1.9f * sqrtf(pull), slow = rests ? .010f * sinf(time * 3.3f) : 0; // at rest it breathes a little
       fast[0] += ((to.hole + slow - now.hole) * pull - fast[0] * damp) * d; now.hole += fast[0] * d; fast[1] += ((to.away - slow * 1.4f - now.away) * pull - fast[1] * damp) * d; now.away += fast[1] * d;
       now.flash *= expf(-d * 1.9f); const float soft = 1 - expf(-d * 5); speed += (to.speed - speed) * soft; time += d * speed; spin += (to.spin - spin) * soft; hears += ((mood == LISTENS) - hears) * soft; // nothing begins or ends with a jerk
       now.turn += d * spin * (1 + .45f * sinf(now.turn - .6f)); if (to.spin == 0) { grip += (1 - grip) * soft; now.turn += near(look - now.turn) * (1 - expf(-d * 6 * grip)); } else grip = 0; }
-    const float soon = 1 - expf(-all * 5), slowly = 1 - expf(-all * 3.5f); now.corona += ((air >= 0 ? .1f + .7f * air : to.corona) - now.corona) * soon; now.warm += (to.warm - now.warm) * slowly; if (fabsf(now.warm - to.warm) < .01f) now.warm = to.warm; now.turn = near(now.turn);
+    const float soon = 1 - expf(-all * 5), slowly = 1 - expf(-all * 3.5f); now.corona += (to.corona - now.corona) * soon; now.warm += (to.warm - now.warm) * slowly; if (fabsf(now.warm - to.warm) < .01f) now.warm = to.warm; now.turn = near(now.turn);
     now.loud += (voice - now.loud) * (1 - expf(-all * (voice > now.loud ? 26 : 9))); now.size = size;
     for (int i = 0; i < 4; i++) band[i] += (now.loud * (.55f + .45f * sinf(time * (3.1f + i * 1.7f) + i * 2)) - band[i]) * (1 - expf(-all * 20));
-    if (now.corona < .01f && to.corona == 0 && air < 0) now.corona = 0; if (now.flash < .01f) now.flash = 0; if (now.loud < .01f) now.loud = 0;
+    if (now.corona < .01f && to.corona == 0) now.corona = 0; if (now.flash < .01f) now.flash = 0; if (now.loud < .01f) now.loud = 0;
     Pose one; one.hole = now.hole; one.away = now.away; one.turn = now.turn; one.corona = now.corona; one.warm = now.warm; one.loud = now.loud; one.flash = now.flash; one.size = size;
     one.hole += hears * now.loud * .055f; one.away *= 1 - hears * now.loud * .5f; one.hole = std::clamp(one.hole, .2f, .6f); one.away = std::clamp(one.away, 0.f, .24f); // the moon never leaves the disc by much
     auto fine = [](float x) { return int(lroundf(x)); }; const std::array<int, 8> is = {fine(one.hole * 700), fine(one.away * cosf(one.turn) * 700), fine(one.away * sinf(one.turn) * 700), fine(one.corona * 64), fine(one.warm * 32), fine(one.loud * 64), fine(one.flash * 64), fine(size * 400)};

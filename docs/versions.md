@@ -63,7 +63,7 @@ How to put either together: [case/README.md](../case/README.md). The Python that
 - **Music** of a paired iPhone, a timer that is twisted, colours for each lamp, a vivid screen.
 - What is said when nobody is near is kept on the card, for later.
 - **Cauta's eclipse** is a ninth look beside the characters: [what it does](eclipse.png).
-- **Another character rolls in** with the finger instead of jumping, and all pages take its colour. Reminders can be finished or put off, the timer knows work and rest, and there is a page to breathe.
+- **Another character rolls in** with the finger instead of jumping, and all pages take its colour. Reminders can be finished or put off, the timer knows work and rest, and there was a page to breathe.
 
 How all of it works inside: [how-it-works.md](how-it-works.md). What was never tried: [What is not done](../README.md#what-is-not-done).
 
@@ -99,7 +99,11 @@ Better, and its owner's idea: the loudspeaker lies on the board between its sock
 
 ![Beside the river stone, from the side, and what goes where](../case/drop.png)
 
-53 x 83 x 20 mm, [28](../case/print/28-drop.3mf), after a photo of its author: the USB port above, the loudspeaker behind the screen, the battery upright below it. 6 mm shorter than version 6 with 6 g less plastic, narrow below and round all over. The picture turns a quarter with it, by itself. Checked by the program, not printed yet.
+53 x 83 x 20 mm, [28](../case/print/28-drop.3mf), after a photo of its author: the USB port above, the loudspeaker behind the screen, the battery upright below it. 6 mm shorter than version 6 with 6 g less plastic, narrow below and round all over. The picture stands with the USB port up from the start. Checked by the program.
+
+**What it can show since then.** Ask for places, things or a way, and a card comes while it speaks: photo, rating with its source, distance, a map with the way. The page Maps took the place of Breathe. The two ratings in this picture are made up, the photos are left out.
+
+![The map around you, a place, the way there](maps.png)
 
 ## Version 6: the battery below the screen
 

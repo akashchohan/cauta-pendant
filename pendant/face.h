@@ -3,18 +3,20 @@
 //
 // From Cauta, one fact a line:   name, a space, the words (\n for a new line, a tab between parts)
 // To Cauta:                      talk 1, talk 0, yes 12, no 12, stop, light on|off|60, music toggle|next|previous|louder|quieter,
-//                                talk type (what is said comes back as: typed words)
+//                                talk type (what is said comes back as: typed words), find map|see 1|way 1|again|near food
 #pragma once
 #include <array>
 #include <atomic>
 #include <cstring>
 #include <functional>
+#include <thread>
 #include "paint.h"
 #include "souls.h"
 #include "figure.h"
 #include "eclipse.h"
 #include "slumber.h"
 #include "texts.h"
+#include "maps.h"
 
 class Face {
 public:
@@ -84,6 +86,8 @@ public:
     else if (name == "text") { const bool low = scroll >= mostText() - 30 || !texts.came; if (texts.chat(words)) { if (low && page == TEXTS && !finger.down) scroll = mostText(), speed = 0; renew(1 << TEXTS); } return; }
     else if (name == "unread") { const int n = atoi(words.c_str()); if (n != unread) { unread = n; mark(sheets[4], iconRows(TEXTS)); renew(1 << HOME); } return; }
     else if (name == "quick") { texts.quick = words.empty() ? std::vector<std::string>{} : Texts::cut(words, '\n'); if (quicks) renew(1 << TEXTS); return; }
+    else if (name == "finds") { halt(); const bool fresh_ = maps.found(words); if (fresh_) finds(now); renew(1 << MAPS); if (page == MAPS) wake(now); return; }
+    else if (name == "pic") { halt(); if (maps.piece(words) >= 0) renew(1 << MAPS); return; }
     else if (name == "elsewhere") { const bool is = words == "1"; if (is != elsewhere) elsewhere = is, elsewhereAt = now; return; } // its voice comes out of the earphones that are joined to the iPhone
     else if (name == "arrived") { if (const std::string n = part(words, 2); n.empty() || n != toldNews) toldNews = n, wrote("whatsapp", part(words, 0), part(words, 1), "", now); return; } // id, name, number: both lines may tell it
     else return; // a fact this version does not show
@@ -140,7 +144,7 @@ public:
     const bool was = faces; faces = lean.hangs && page == HOME && !apps && !typing && int32_t(now - openUntil) >= 0; // never over a page that is in use: that stays until the glass sleeps
     if (was != faces) again();
   }
-  std::string over_() const { return (board.code ? "code " : "") + std::string(ask.empty() ? "" : "question ") + (note.empty() ? "" : "note ") + (talking ? "talks " : "") + (hidden ? "hidden " : "") + (apps ? "icons " : "") + mood + " page " + std::to_string(page) + " " + held(); } // for !glass: what lies on the glass, without its words
+  std::string over_() const { return (board.code ? "code " : "") + std::string(ask.empty() ? "" : "question ") + (note.empty() ? "" : "note ") + (calls_in() ? "call " : "") + (mail.at ? "mail " : "") + (rang ? "rings " : "") + (typing ? "types " : "") + (talking ? "talks " : "") + (hidden ? "hidden " : "") + (apps ? "icons " : "") + mood + " page " + std::to_string(page) + " " + held(); } // for !glass: what lies on the glass, without its words
   int stands() const { return stood.pose.frame; } // for the test
   bool seen() const { return faced; } // the figure, or the old face, is on the glass
   std::string held() const { return std::string(side() ? top == 1 ? "side " : "side3 " : "") + (over ? "over " : "") + (lean.hangs ? "hangs " : "") + (faces ? "faces " : "") + (company ? "company " : "") + (mousing ? "mouse " : "") + (typing ? "typing" : ""); }
@@ -280,7 +284,7 @@ public:
   // ---- All pages at once: icons of glass around Cauta's eyes. A tap opens one; a finger that glides round the circle reads their names
   int seconds(uint32_t now) const { return left(now); } bool ringing() const { return rang; } const std::string &note_() const { return note; } const std::string &day_() const { return today; } // for tests
   size_t heardSoFar() const { return heard.size(); } // for tests: how many letters, not which
-  auto peek() const { struct { const Texts &texts; const Mail &mail; const Call &call; float scroll; const std::string &typed; int unread; } is{texts, mail, call, scroll, typed, unread}; return is; }
+  auto peek() const { struct { const Maps &maps; bool pictured; int wanted, done, going, sheet; const Texts &texts; const Mail &mail; const Call &call; float scroll; const std::string &typed; int unread; } is{maps, pictured(), maps.id(maps.wants()), unpacked_, unpacking_, sheets[0].key, texts, mail, call, scroll, typed, unread}; return is; }
   int where() const { return page; } int points() const { return picked; } bool touched() const { return finger.down; }
   bool deaf = false; // the finger comes from a test, not from a hand: it never opens the microphone
   int lit() const { if (first == black()) return SIDE; int n = 0; for (int i = 0; first && i < SIDE * SIDE; i++) n += first[i] != 0; return n; } // for !speed: a page that is empty is quick, too
@@ -294,7 +298,6 @@ public:
   int fed = -1;
   void moments(uint32_t now) { // what waits for its time
     alone_(now);
-    if (page != BREATHE || apps || !plain(now)) breathAt = 0; else if (!breathAt) breathAt = now | 1;
     if (fed != board.power) { if (fed == 0) { petAt = now | 1; tells(board.battery > 95 ? "I'm full, thank you" : "Mmh, energy", now); } fed = board.power; }
     if (mood == "thinking" && !talking && ago(moodAt, now) > 25000 && (!heardFrom || ago(heardFrom, now) > 25000)) { mood = "rest"; moodAt = now; note = "No answer came. Is your iPhone near, and online?"; noteAt = now; again(); }
     if (tapAt && !finger.down && ago(tapAt, now) >= TWICE) { tapAt = 0; if (page == HOME && !apps && plain(now)) open(); }
@@ -311,6 +314,7 @@ public:
     if (page == HOME && !apps) return open();
     if (page == CLAUDE && !apps && !chat.empty()) { chat.clear(); renew(1 << CLAUDE); say("claude close"); buzz(TICK); again(); return; }
     if (page == TEXTS && !apps && (quicks || !texts.open.empty())) return backText();
+    if (page == MAPS && !apps && maps.view != Maps::AROUND) return backMaps();
     apps ? goHome() : stepBack(); }
   void unpick() { mark(sheets[apps ? 4 : page == MOODS ? MOODS % 3 : 0], pickRows(picked) | pickRows(0) | ownRows()); picked = -1; }
   Rows ownRows() const { return page == MOODS && !apps ? pickRows(choice.soul % SOULS + 1) : 0; } // who it is now is bright only while nobody else is pointed at
@@ -400,7 +404,7 @@ private:
     };
     if (loudAt && ago(loudAt, now) >= 1600) { loudAt = 0; renew(1 << MUSIC); }
     if (!lamps.empty()) dial.tint(mix(lamps[who].look, 0, .55f), mix(lamps[who].look, 0xFFFFFF, .12f)); // also for the menu, which makes that page ready before it is opened
-    dots = lively = faced = false; first = nullptr; airs = -1;
+    dots = lively = faced = false; first = nullptr;
     if (dark && plush()) { slumbers(now); ring.none(); way.at = 0; return true; }
     if (dark) { first = sheet(3, -1, [](Canvas &) {}); glide_(.05f, .3f, .34f, 0); return true; } // only the ring, slowly: Cauta is there
     if (!openUntil) openUntil = now + OPEN | 1;
@@ -420,8 +424,6 @@ private:
       else glide_(.35f, mood == "speaking" ? .2f + loud * .7f : .22f, .6f, 0, linked(now) ? soul().below : SOFT, linked(now) ? soul().second : SOFT);
       return true;
     }
-    if (breathes(now) && plush()) { // its glow fills and empties with the breath
-      airs = breathDone(now) ? 0 : breath(now); breathing(now); if (!breathDone(now)) lively = true, dirty |= ALL_ROWS, own = 0; ring.none(); way.at = 0; return true; }
     if (pages && typing) {
       first = sheet(3, -5, [this](Canvas &c) { keyboard(c); });
       if (talking) glide_(1.1f, .25f + loud * .9f, .8f + loud * .3f, 0); else { ring.none(); way.at = 0; }
@@ -448,6 +450,7 @@ private:
     }
     if (pages) {
       if (page == TEXTS) settleTexts(now);
+      if (page == MAPS) unpacksOne(now);
       const bool pulls = (finger.down && (finger.onArc || finger.bar || finger.winds)) || (slides(now) && ((finger.down && finger.moved) || speed != 0)); still = pulls;
       first = sub ? subSheet(sub) : pageSheet(page, now, SLICES, pulls ? LIVE : NOW);
       ringOf();
@@ -455,7 +458,7 @@ private:
         if (sheets[4].key != -7 || sheets[4].stale) { shades.of_(soul().above, soul().below); sheet(4, -7, [this, now](Canvas &c) { icons(c, now); }, 4); }
         else if (page == LIGHT && !lamps.empty()) for (int one : {1, 2}) if (one != sub && (sheets[one - 1].key != -7 - one || sheets[one - 1].stale)) { subSheet(one, 4); break; }
       }
-      dots = !sub && page != MOODS && !(page == TEXTS && !texts.open.empty());
+      dots = !sub && page != MOODS && !(page == TEXTS && !texts.open.empty()) && !(page == MAPS && maps.view != Maps::AROUND);
       glide_(.35f, .22f, linked(now) ? .5f : .2f, 0, linked(now) ? tone() : SOFT, linked(now) ? second_() : SOFT);
       return true;
     }
@@ -510,12 +513,12 @@ public:
     }
   }
 
-  void show(const char *name) { tapAt = 0; choosing = false; apps = std::string(name) == "apps"; sub = std::string(name) == "colours" ? 1 : std::string(name) == "lamps" ? 2 : 0; page = sub || std::string(name) == "light" ? LIGHT : std::string(name) == "music" ? MUSIC : std::string(name) == "today" ? TODAY  : std::string(name) == "settings" ? SETTINGS : std::string(name) == "timer" ? TIMER : std::string(name) == "breathe" ? BREATHE : std::string(name) == "moods" ? MOODS : std::string(name) == "record" ? RECORD : std::string(name) == "mouse" ? MACMOUSE : std::string(name) == "claude" ? CLAUDE : std::string(name) == "messages" ? TEXTS : HOME; fresh = true; }
+  void show(const char *name) { tapAt = 0; choosing = false; apps = std::string(name) == "apps"; sub = std::string(name) == "colours" ? 1 : std::string(name) == "lamps" ? 2 : 0; page = sub || std::string(name) == "light" ? LIGHT : std::string(name) == "music" ? MUSIC : std::string(name) == "today" ? TODAY  : std::string(name) == "settings" ? SETTINGS : std::string(name) == "timer" ? TIMER : std::string(name) == "maps" ? MAPS : std::string(name) == "moods" ? MOODS : std::string(name) == "record" ? RECORD : std::string(name) == "mouse" ? MACMOUSE : std::string(name) == "claude" ? CLAUDE : std::string(name) == "messages" ? TEXTS : HOME; fresh = true; }
   int64_t time(uint32_t now) const { return epoch ? epoch + int32_t(now - clockAt) / 1000 + offset : 0; }
   void setClock(int64_t utc, int away, uint32_t now) { if (!epoch) { epoch = utc; offset = away; clockAt = now; fresh = true; } } // from the board's own clock
   int away() const { return offset; }
   bool showsOldAnswer() const { return hidden; }
-  void wake(uint32_t now) { if (asleep(now)) { if (awakeUntil && ago(awakeUntil, now) > 4 * 3600000) longAt = now | 1; callAt = 0; if (!mousing && !typing && !timer.runs && !recording && !moment) page = HOME, sub = 0, apps = false; again(); if (quiet()) greetAt = now | 1; } awakeUntil = now + (board.power ? 900000 : choice.stay * 1000); dimUntil = now + (board.power ? 600000 : std::max(choice.stay - 6, 8) * 1000); }
+  void wake(uint32_t now) { if (asleep(now)) { if (awakeUntil && ago(awakeUntil, now) > 4 * 3600000) longAt = now | 1; callAt = 0; if (!mousing && !typing && !timer.runs && !recording && !moment && !(page == MAPS && maps.view == Maps::WAY)) page = HOME, sub = 0, apps = false; again(); if (quiet()) greetAt = now | 1; } awakeUntil = now + (board.power ? 900000 : choice.stay * 1000); dimUntil = now + (board.power ? 600000 : std::max(choice.stay - 6, 8) * 1000); }
   bool remake = false, fresh = true; // everything is drawn anew
   void again() { sheets[3].stale = dirty = ALL_ROWS; } // everything is sent anew, but the pages that are ready are kept
 
@@ -534,7 +537,7 @@ private:
   // finger, so paint() draws the rows that changed straight for the screen; the big memory is too slow for that
   enum Way { NOW, LIVE };
   template <class Draw> const uint16_t *sheet(int which, int key, Draw draw, int most = SLICES, Way way = NOW) {
-    Sheet &s = sheets[which];
+    Sheet &s = sheets[which]; if (!which && key != PHOTO) halt(); // a picture may be on its way into this one
     if (s.key != key) { s.key = key; s.stale = ALL_ROWS; s.whole = false; }
     if (s.whole && way == LIVE) { live = draw; liveRows = s.stale; }
     if (!s.stale || (s.whole && way != NOW)) return s.canvas.points;
@@ -569,7 +572,7 @@ private:
   void mark(Sheet &one, Rows rows) { one.stale |= rows; dirty |= rows; }
   void scrolled() { page == TEXTS && !apps && plain(0) ? mark(sheets[TEXTS % 3], rows_between(TEXT_A, bottomText())) : mark(sheets[3], rows_between(84, 381)); }
 
-  enum { HOME, MACMOUSE, CLAUDE, TODAY, MUSIC, LIGHT, TIMER, BREATHE, RECORD, SETTINGS, MOODS, TEXTS, PAGES }; // what is used most lies nearest: the last one stands beside the first
+  enum { HOME, MACMOUSE, CLAUDE, TODAY, MUSIC, LIGHT, TIMER, MAPS, RECORD, SETTINGS, MOODS, TEXTS, PAGES }; // what is used most lies nearest: the last one stands beside the first
   static constexpr float SPARK = 50; struct { float x = 0, y = 0, much = 0, drawn = 0; } spark;
   static constexpr int HOLD = 500; // ms until a finger that rests means talking
   static constexpr float ARC = 160;
@@ -718,7 +721,7 @@ private:
     if (page == TODAY && sub) { if (y > 296) x < MIDDLE ? moves(now) : does(now); return; }
     if (page == TODAY && plain(now) && !idea(now).empty() && fabsf(y - ideaY()) < 27 && fabsf(x - MIDDLE) < 170) { const std::string words = idea(now); goHome(); say("say " + words); return; }
     if (!quiet()) { if (mood == "listening") return; if (voiced()) { if (!plush() || y > BOARD - 56) { reads = true; scroll = 0; } return; } return dismiss(); }
-    if (y > 402 && fabsf(x - MIDDLE) < 75 && !sub && page != MOODS && !(page == TEXTS && !texts.open.empty())) return open();
+    if (y > 402 && fabsf(x - MIDDLE) < 75 && !sub && page != MOODS && !(page == TEXTS && !texts.open.empty()) && !(page == MAPS && maps.view != Maps::AROUND)) return open();
     if (page == TEXTS) return tapText(x, y, now);
     if (page == HOME) { // one tap opens the icons, a moment later, because two are for choosing who it is
       if (choosing) { if (fabsf(x - MIDDLE) > 118) nextOne(x > MIDDLE ? 1 : -1, now); else choosing = false; return; } if (!plush()) return open();
@@ -741,7 +744,7 @@ private:
     } else if (page == TODAY) {
       const int row = int(lroundf((y - 212) / 58)); const std::string one = row < 0 || row > 2 ? "" : part(today, row, '\n'); if (part(one, 2).empty() || fabsf(x - MIDDLE) > 175) return;
       opened = one; sub = 1; sheets[0].key = -2;
-    } else if (page == BREATHE) { if (breathDone(now)) breathAt = now | 1;
+    } else if (page == MAPS) { tapMaps(x, y, now);
     } else if (page == LIGHT && sub == 2) {
       const int n = int(lroundf((y - rowY(0)) / 64)); if (n >= 0 && n < int(lamps.size()) && fabsf(x - MIDDLE) < 175) { who = n; sub = 0; relight(); }
     } else if (page == LIGHT && !lamps.empty() && y > 332 && y < 402 && fabsf(x - MIDDLE) < (lamps.size() > 2 ? 84 : 40)) {
@@ -869,7 +872,7 @@ private:
     picked = one; mark(on, pickRows(0));
   }
   void icons(Canvas &c, uint32_t now) const {
-    static const char *NAMES[PAGES] = {"Home", "Mouse", "Claude", "Today", "Music", "Light", "Timer", "Breathe", "Record", "Settings", "Mood", "Messages"};
+    static const char *NAMES[PAGES] = {"Home", "Mouse", "Claude", "Today", "Music", "Light", "Timer", "Maps", "Record", "Settings", "Mood", "Messages"};
     if (plush()) return thin(c);
     constexpr Colour DEEP_ = 0x08110D;
     if (picked > 0) c.centred(TEXT, MIDDLE + 9, NAMES[picked], INK);
@@ -886,7 +889,7 @@ private:
       else if (n == TIMER) { c.ring(x, y + 2, 16, 1.8f, INK); c.line(x, y + 2, x, y - 7, 1.8f, MINT); c.line(x, y + 2, x + 6, y + 6, 1.8f, MINT); c.line(x - 5, y - 19, x + 5, y - 19, 2, INK); }
       else if (n == TEXTS) { c.block(x, y - 2, 36, 27, 9, INK); c.line(x - 8, y + 10, x - 10, y + 17, 2.4f, INK); for (int k : {-1, 1}) c.line(x - 9, y - 2 + k * 5, x + 9 - (k > 0 ? 5 : 0), y - 2 + k * 5, 1.8f, DEEP_); if (unread > 0) c.disc(x + 19, y - 15, 6, AMBER); }
       else if (n == MOODS) mini(c, x, y, soul(), 1);
-      else if (n == BREATHE) for (int k : {-1, 0, 1}) c.line(x - 15, y + k * 9, x + 15 - k * k * 6, y + k * 9, 2, k ? INK : MINT);
+      else if (n == MAPS) { pin(c, x, y - 2, 1.05f, 2, INK); c.disc(x, y - 6, 3.6f, MINT); }
       else if (n == RECORD) { c.ring(x, y, 17, 1.6f, INK); c.disc(x, y, 10.5f, RED); }
       else { for (int k : {-1, 1}) { c.line(x - 16, y + k * 8, x + 16, y + k * 8, 1.7f, INK); c.disc(x + k * 6, y + k * 8, 5.6f, DEEP_); c.ring(x + k * 6, y + k * 8, 5, 1.5f, MINT); } }
     }
@@ -939,7 +942,7 @@ private:
   bool shines(uint32_t now, float passed) { // the moon turns to a finger, and swings when the pendant is moved
     if (greetAt && greeted != greetAt) greeted = greetAt, sun.wake();
     const bool near_ = finger.down && !choosing && !talking; const float look_ = near_ ? atan2f(SUN_Y - finger.y, finger.x - MIDDLE) : Eclipse::UP - stood.lean * .04f;
-    return sun.go(passed, shows(now), loud, look_, stood.tall, breathes(now) && breathAt && !breathDone(now) ? breath(now) : -1); }
+    return sun.go(passed, shows(now), loud, look_, stood.tall); }
   uint32_t stirAt = 0; static constexpr uint32_t PATIENCE = 10000; // since when nothing has happened, and how long it waits until it sits down
   int wants(uint32_t now) { // what it does at this moment
     const int does = busy_(now); if (does >= 0 || !stirAt || finger.down || choosing) stirAt = now | 1; if (does >= 0) return does;
@@ -949,7 +952,6 @@ private:
     switch (r % 8) { case 0: return Figure::LEFT; case 1: return Figure::RIGHT; case 2: return Figure::CURIOUS; case 3: return Figure::GLAD; default: return Figure::REST; } }
   int busy_(uint32_t now) const {
     if (dizzyAt && ago(dizzyAt, now) < DIZZY && !talking) return Figure::DIZZY; if (rang) return Figure::JOY;
-    if (breathes(now)) return breathDone(now) ? Figure::GLAD : Figure::REST;
     if (talking || mood == "listening") return Figure::LISTENS; if (!ask.empty() || !note.empty() || calls_in() || mail.at) return Figure::HELLO;
     if (mood == "thinking" && !hidden) return Figure::THINKS; if (!hidden && (mood == "speaking" || mood == "answering")) return Figure::SPEAKS;
     if (petAt && ago(petAt, now) < 1300) return Figure::JOY; if (greetAt && ago(greetAt, now) < 2300) return Figure::HELLO; if (liftAt && ago(liftAt, now) < 1200) return Figure::CURIOUS;
@@ -958,8 +960,8 @@ private:
     const float dt = std::min<uint32_t>(now - stood.at, 60) / 1000.f; if (!stood.at) stood.right = lean.right, stood.up = lean.up; stood.at = now | 1;
     stood.right += (lean.right - stood.right) * std::min(1.f, dt * 1.3f); stood.up += (lean.up - stood.up) * std::min(1.f, dt * 1.3f);
     if (poked) { poked = false; stood.vt -= .85f; }
-    const bool airs = breathes(now) && breathAt; const float to = finger.down && !finger.woke && page == HOME && !apps && !choosing && !talking ? std::clamp((finger.x - MIDDLE) * .1f, -14.f, 14.f) : 0; // it bends towards the finger
-    const float aim = to - std::clamp((lean.right - stood.right) * 34, -15.f, 15.f), high = airs ? .945f + .115f * breath(now) : 1 + std::clamp((lean.up - stood.up) * .07f, -.05f, .05f);
+    const float to = finger.down && !finger.woke && page == HOME && !apps && !choosing && !talking ? std::clamp((finger.x - MIDDLE) * .1f, -14.f, 14.f) : 0; // it bends towards the finger
+    const float aim = to - std::clamp((lean.right - stood.right) * 34, -15.f, 15.f), high = 1 + std::clamp((lean.up - stood.up) * .07f, -.05f, .05f);
     for (float left = dt; left > 0; left -= .01f) { const float d = std::min(left, .01f); stood.vl += ((aim - stood.lean) * 210 - stood.vl * 9) * d; stood.lean += stood.vl * d; stood.vt += ((high - stood.tall) * 420 - stood.vt * 13) * d; stood.tall = std::clamp(stood.tall + stood.vt * d, .90f, 1.07f); }
     if (actor.seated(figure)) stood.lean = stood.vl = 0; // its chair stands still
     return fabsf(stood.lean) > .5f || fabsf(stood.vl) > 6 || fabsf(stood.tall - 1) > .004f || fabsf(stood.vt) > .05f; }
@@ -972,12 +974,12 @@ private:
     if (const int is_ = actor.plays(); is_ != played) { if (is_ == Figure::SITS && played == Figure::REST) tells(soul().sits, now); else if (is_ == Figure::SITS && played == Figure::SLEEPS) tells(soul().wakes, now); played = is_; }
     const bool rolled = rolling, turns = carousel(passed);
     const bool shone = star && shines(now, passed);
-    if (star) stood.pose = {0}; else stood.pose = {is ? actor.frame(figure) : -1, moves ? int(lroundf(stood.lean)) : 0, moves ? breathes(now) ? int(lroundf(stood.tall * 256)) : int(lroundf(stood.tall * 128)) * 2 : 256, int(lroundf(roll * BESIDE)), bodyTo()};
+    if (star) stood.pose = {0}; else stood.pose = {is ? actor.frame(figure) : -1, moves ? int(lroundf(stood.lean)) : 0, moves ? int(lroundf(stood.tall * 128)) * 2 : 256, int(lroundf(roll * BESIDE)), bodyTo()};
     Figure::Part part; if (shone) { const float r = sun.reach(SUN); part.add(SUN_Y - r, SUN_Y + r, int(MIDDLE - r), int(MIDDLE + r) + 1); } else if (is && !star) part = figure.differs(was, stood.pose); if (rolled || turns) part.add(84, 400, 0, SIDE);
     look.waves += ((waves ? 1 : 0) - look.waves) * .3f; if (!waves && look.waves < .03f) look.waves = 0;
     if (look.waves > 0 || stood.waves) { part.add(SWING - 23, SWING + 23, int(MIDDLE - SPAN) - 2, int(MIDDLE + SPAN) + 3); threads(now, SWING, 15); }
     const bool waved = stood.waves; stood.waves = look.waves > 0;
-    const bool amber = rang || !ask.empty() || !note.empty() || calls_in(); const std::string top = waves ? ending(says, 268) : time(now) && !breathes(now) ? clock(time(now)) : "", low = waves || offers ? "" : is ? ending(says, 210) : soul().name;
+    const bool amber = rang || !ask.empty() || !note.empty() || calls_in(); const std::string top = waves ? ending(says, 268) : time(now) ? clock(time(now)) : "", low = waves || offers ? "" : is ? ending(says, 210) : soul().name;
     const int cell = !waves && !top.empty() && board.battery >= 0 ? board.battery * 2 + board.charging : -1; // the battery stands beside the time
     if (const std::string board = offers ? says : ""; board != stood.board) { part.add(BOARD - 46, BOARD + 46, 74, 392); stood.board = board; }
     if (const std::string tape = taping(now); tape != stood.tape) { part.add(10, TOP + 12, 90, 376); stood.tape = tape; } taped = !stood.tape.empty();
@@ -1003,7 +1005,6 @@ private:
   std::string taping(uint32_t now) const { return recording && !moment && records() ? lasts((now - recordedFrom) / 60000) : ""; }
   static std::string lasts(int m) { char out[16]; if (m < 60) snprintf(out, sizeof out, "%d min", m); else snprintf(out, sizeof out, "%d h %02d", m / 60, m % 60); return out; }
   void standing(Canvas &c) const {
-    if (airs >= 0) petals(c);
     heads(c);
     if (!stood.board.empty() && c.sees(BOARD - 46, BOARD + 46)) { // a small board that stands before its feet
       c.block(MIDDLE, BOARD, 306, 88, 28, mix(DISC, wool(), .5f)); c.block(MIDDLE, BOARD, 302, 84, 26, DISC); const size_t gap = stood.board.find('\n');
@@ -1037,7 +1038,7 @@ private:
     const int name = std::max(picked, 0); const std::string low = name ? NAMES[name] : time(now) ? clock(time(now)) : ""; if (low != stood.low || named != name) part.add(NAME - 24, NAME + 12, 146, 322); stood.low = low; named = name; stood.top = "";
     const uint16_t *under = first; live = [this, under](Canvas &c) { for (int y = c.from; y < c.to; y++) memcpy(c.points + y * c.wide + c.left, under + y * SIDE + c.left, (c.right - c.left) * 2); if (eclipsed()) Eclipse::paint(c, sun.pose(), MIDDLE, SMALL_Y, SMALL_SUN); else if (figure.here()) figure.paint(c, stood.pose); c.centred(TEXT, NAME, stood.low, named > 0 ? INK : SOFT); };
     liveRows = rows_between(124, 354); dirty |= part.rows; own = others ? 0 : dirty; ownAcross = part.across(); }
-  static constexpr const char *NAMES[PAGES] = {"Home", "Mouse", "Claude", "Today", "Music", "Light", "Timer", "Breathe", "Record", "Settings", "Mood", "Messages"};
+  static constexpr const char *NAMES[PAGES] = {"Home", "Mouse", "Claude", "Today", "Music", "Light", "Timer", "Maps", "Record", "Settings", "Mood", "Messages"};
   void thin(Canvas &c) const { // icons of one thin line. What is picked lies on a full, quiet colour
     for (int n = 1; n < PAGES; n++) {
       const auto at = seat(n, WIDER); const float x = MIDDLE + at[0], y = MIDDLE + at[1]; if (!c.sees(y - 42, y + 42)) continue;
@@ -1049,12 +1050,81 @@ private:
       else if (n == MUSIC) { line({-5.5f, 10, -5.5f, -11, 11, -14, 11, 7}); c.ring(x - 9.5f, y + 10, 4, W, k); c.ring(x + 7, y + 7, 4, W, k); }
       else if (n == LIGHT) { c.arc(x, y - 4, 11.5f, W, -142, 142, k); line({-7, 5, -4.8f, 11, 4.8f, 11, 7, 5}); line({-3.4f, 16, 3.4f, 16}); }
       else if (n == TIMER) { c.ring(x, y + 2, 13.5f, W, k); line({0, 2, 0, -6}); line({-4, -16, 4, -16}); }
-      else if (n == BREATHE) { line({-15, -5, 3, -5}); c.arc(x + 3, y - 9.5f, 4.5f, W, -80, 180, k); line({-15, 1, 10, 1}); c.arc(x + 10, y - 3.5f, 4.5f, W, -60, 180, k); line({-10, 7, 4, 7}); c.arc(x + 4, y + 11.5f, 4.5f, W, 0, 230, k); }
+      else if (n == MAPS) { pin(c, x, y - 1, 1, W, k); c.ring(x, y - 5, 4, W, k); }
       else if (n == RECORD) { c.ring(x, y, 14.5f, W, k); c.disc(x, y, 6, on ? k : RED); }
       else if (n == TEXTS) { line({-14, -8, -11, -11, 11, -11, 14, -8, 14, 6, 11, 9, -3, 9, -9, 15, -9, 9, -11, 9, -14, 6, -14, -8}); line({-7, -4, 7, -4}); line({-7, 2, 3, 2}); if (unread > 0) { c.disc(x + 15, y - 13, 8, 0); c.disc(x + 15, y - 13, 5.5f, on ? k : AMBER); } }
       else if (n == MOODS) { c.ring(x, y, 14.5f, W, k); for (int i : {-1, 1}) c.disc(x + i * 5, y - 3.4f, 2, k); c.arc(x, y, 7.4f, W, 125, 235, k); }
       else { const float at[3] = {5, -5, 3}; for (int i = 0; i < 3; i++) { const float v = (i - 1) * 9; line({-14, v, at[i] - 5, v}); line({at[i] + 5, v, 14, v}); c.ring(x + at[i], y + v, 3.7f, W, k); } } }
   }
+
+  // ---- What was found, and the map ----
+  // The picture is unpacked into the first sheet, which no other page needs while this one is open. Whoever takes the sheet back stops that first
+public:
+  Maps maps; using Put = std::function<bool(int x, int y, int w, int h, const uint8_t *rgb)>;
+  std::function<void()> unpacks; // the board calls unpack() on its other core then. Without it, it is done at once
+  std::function<bool(const uint8_t *, size_t, const Put &)> jpeg = [](const uint8_t *, size_t, const Put &) { return false; }; std::function<void *(size_t)> gives;
+  void unpack() { // may run beside everything else: it touches only the first sheet, and says when it has finished
+    if (!unpacking_) return; const int slot = (unpacking_ - 1) % 8; uint16_t *to = sheets[0].canvas.points;
+    const bool good = jpeg(maps.data(slot), maps.slots[slot].size, [this, to](int x, int y, int w, int h, const uint8_t *in) {
+      if (stop_) return false; if (x < 0 || y < 0 || x + w > 480 || y + h > 480) return false;
+      static constexpr uint8_t GRAIN[4][4] = {{0, 4, 1, 5}, {6, 2, 7, 3}, {1, 5, 0, 4}, {7, 3, 6, 2}}; // so that a sky has no steps
+      for (int b = y; b < std::min(y + h, SIDE); b++) for (int a = x; a < std::min(x + w, SIDE); a++) { const uint8_t *p = in + ((b - y) * w + a - x) * 3; const int g = GRAIN[b & 3][a & 3];
+        to[b * SIDE + a] = __builtin_bswap16(uint16_t(std::min(p[0] + g, 255) >> 3 << 11 | std::min(p[1] + g / 2, 255) >> 2 << 5 | std::min(p[2] + g, 255) >> 3)); }
+      return true; });
+    if (!stop_) unpacked_ = good ? int(unpacking_) : -int(unpacking_); unpacking_ = 0; }
+private:
+  static constexpr int PHOTO = -20; struct Flag : std::atomic<int> { Flag() : std::atomic<int>(0) {} Flag(const Flag &o) : std::atomic<int>(o.load()) {} using std::atomic<int>::operator=; } unpacking_, unpacked_, stop_; int seenPicture = 0; // which picture is on its way, and which one is in the sheet (below 0: it is broken)
+  void halt() { if (!unpacking_) return; stop_ = 1; while (unpacking_) std::this_thread::yield(); stop_ = 0; }
+  bool pictured() const { const int id = maps.id(maps.wants()); return id && sheets[0].key == PHOTO && unpacked_ == id && !unpacking_ && !(maps.wants() == Maps::MAP && maps.around != (maps.view == Maps::AROUND)); }
+  void unpacksOne(uint32_t now) {
+    if (maps.view == Maps::AROUND && !maps.around && !maps.asked && maps.problem.empty()) asks("map", now);
+    if (maps.asked && ago(maps.asked, now) > 25000) maps.asked = 0, maps.problem = "No answer came", renew(1 << MAPS);
+    const int id = maps.id(maps.wants()); if (!unpacking_ && id && (sheets[0].key != PHOTO || std::abs(int(unpacked_)) != id)) { sheets[0].key = PHOTO; sheets[0].whole = false; sheets[0].stale = ALL_ROWS; sheets[0].black = 0; unpacked_ = 0; unpacking_ = id; if (unpacks) unpacks(); else unpack(); }
+    if (const int is = pictured() ? int(unpacked_) : 0; is != seenPicture) seenPicture = is, renew(1 << MAPS); }
+  void room_() { if (!maps.store && gives) maps.store = (uint8_t *)gives(Maps::room()); }
+  void asks(const char *what, uint32_t now) { if (!linked(now)) { maps.problem = maps.view == Maps::AROUND ? "That needs Cauta:\nthe cable, or your iPhone" : "Cauta is away"; renew(1 << MAPS); return; } room_(); maps.problem.clear(); maps.asked = now | 1; say(std::string("find ") + what); renew(1 << MAPS); }
+  void finds(uint32_t now) { // it is shown at once, over what was there. The voice goes on behind it
+    room_(); if (typing || mousing || talking) return; if (page != MAPS || apps) buzz(FINE);
+    if (finger.down) { if (finger.picks) unpick(); if (finger.winds || finger.twisted) wound(now); finger.picks = finger.onArc = finger.winds = finger.twisted = false; finger.bar = 0; finger.woke = true; } // what the finger was doing was meant for the page before
+    page = MAPS; sub = 0; apps = choosing = faces = company = false; tapAt = 0; wake(now); if (speaks() && !quiet() && mood != "listening") hidden = aside = true; again(); }
+  void backMaps() {
+    const float x = finger.x - finger.x0; const int many = int(maps.cards.size());
+    if (maps.view == Maps::CARDS && fabsf(x) > fabsf(finger.y - finger.y0)) { const int to = maps.at + (x < 0 ? 1 : -1); if (to >= many) { buzz(TICK); return; } if (to >= 0) { maps.at = to; say("find see " + std::to_string(to)); buzz(TICK); renew(1 << MAPS); return again(); } }
+    if (maps.view == Maps::WAY && many) maps.view = Maps::CARDS; else if (maps.view == Maps::CARDS && maps.kind != "places" && maps.kind != "way") return goHome(); else maps.view = Maps::AROUND, maps.problem.clear();
+    buzz(TICK); renew(1 << MAPS); again(); }
+  static constexpr float KEY_X[4] = {MIDDLE - 111, MIDDLE - 37, MIDDLE + 37, MIDDLE + 111}, KEY_Y = 346, GO_Y = 408; // food, coffee, further, nearer; the way
+  void tapMaps(float x, float y, uint32_t now) {
+    if (maps.view == Maps::WAY) return asks("again", now);
+    if (maps.view == Maps::CARDS) { if (y > GO_Y - 34 && fabsf(x - MIDDLE) < 84 && !maps.cards.empty() && !maps.cards[maps.at].far.empty()) asks(("way " + std::to_string(maps.at)).c_str(), now); return; }
+    if (fabsf(y - KEY_Y) < 40) { static constexpr const char *DOES[4] = {"near food", "near coffee", "map out", "map in"}; for (int n = 0; n < 4; n++) if (fabsf(x - KEY_X[n]) < 37) return asks(DOES[n], now); }
+    else if (y > 90 && y < 300) asks("map", now); }
+  static void pin(Canvas &c, float x, float y, float k, float w, Colour colour) { c.arc(x, y - 4 * k, 12 * k, w, -122, 122, colour); for (int side : {-1, 1}) c.line(x + side * 10.2f * k, y + 2.4f * k, x, y + 17 * k, w, colour); }
+  static void star(Canvas &c, float x, float y, float r_, Colour one) { c.shape(x - r_, y - r_, x + r_, y + r_, one, 1, [=](float a, float b) { float t = atan2f(a - x, y - b); const float fifth = 2 * float(M_PI) / 5; t = fabsf(t - fifth * roundf(t / fifth)); const float d = far_off(a - x, b - y); return (d * cosf(t) - r_ * .8f) * .55f + d * sinf(t) * .84f - r_ * .10f; }); }
+  void findings(Canvas &c, uint32_t now) const {
+    if (pictured()) for (int y = c.from; y < std::min(c.to, maps.view == Maps::CARDS ? 290 : SIDE); y++) memcpy(c.points + y * c.wide + c.left, sheets[0].canvas.points + y * SIDE + c.left, (c.right - c.left) * 2);
+    if (maps.view == Maps::CARDS && !maps.cards.empty()) {
+      const auto &one = maps.cards[maps.at]; const bool place = !one.far.empty(), none = maps.slots[maps.at].none || unpacked_ < 0; const float up = none && !pictured() ? -62 : 0;
+      if (none && !pictured() && c.sees(60, 210)) { const Colour k = mix(tone(), 0, .25f); if (maps.kind == "song") { c.ring(MIDDLE - 26, 176, 13, 3, k); c.ring(MIDDLE + 30, 166, 13, 3, k); c.line(MIDDLE - 13, 176, MIDDLE - 13, 104, 3, k); c.line(MIDDLE + 43, 166, MIDDLE + 43, 94, 3, k); c.line(MIDDLE - 13, 104, MIDDLE + 43, 94, 3, k); } else { pin(c, MIDDLE, 136, 3.1f, 3, k); c.ring(MIDDLE, 124, 12, 3, k); } }
+      c.centredBrief(TEXT, 306 + up, one.title, 350, INK);
+      if (!place) { centredLines(c, SMALL, one.about, 352 + up, 330, 2, SOFT, 29); if (!one.source.empty() && maps.kind == "thing") c.centredBrief(SMALL, 414 + up, one.source, 200, SOFT, .6f); }
+      else {
+        std::string rest = one.rating.empty() ? one.about : one.many.empty() ? one.source : "(" + one.many + ") " + one.source; const float y = 342 + up;
+        if (one.rating.empty()) c.centredBrief(SMALL, y, rest.empty() ? one.far : rest + ", " + one.far, 320, SOFT);
+        else { rest = shortened(SMALL, rest, 230); const float a = width_of(SMALL, one.rating.c_str()), wide = 24 + a + 10 + width_of(SMALL, rest.c_str()), x = MIDDLE - wide / 2; if (c.sees(y - 26, y + 10)) { star(c, x + 8, y - 8, 10, AMBER); c.words(SMALL, x + 24, y, one.rating, INK); c.words(SMALL, x + 24 + a + 10, y, rest, SOFT); } }
+        if (const std::string more = one.rating.empty() ? one.hours : one.far + (one.hours.empty() ? one.about.empty() ? "" : ", " + one.about : ", " + one.hours); !more.empty()) c.centredBrief(SMALL, 370 + up, more, 290, one.hours == "closed now" ? AMBER : SOFT);
+        c.glass(MIDDLE, GO_Y, 132, 48, 24, tone(), 1.6f); c.centred(SMALL, GO_Y + 8, maps.asked ? "Looking" : "Way", tone()); }
+      if (!maps.problem.empty()) c.centredBrief(SMALL, 80, maps.problem, 300, AMBER);
+      if (const int many = int(maps.cards.size()); many > 1) for (int n = 0; n < many; n++) c.disc(MIDDLE + (n - (many - 1) / 2.f) * 13, 446, n == maps.at ? 3.4f : 2.2f, n == maps.at ? tone() : SOFT, n == maps.at ? 1 : .6f);
+      return; }
+    if (maps.view == Maps::WAY) {
+      centredLines(c, SMALL, maps.above, 74, 270, 2, INK, 28); c.centred(TEXT, 402, maps.below, INK); c.centredBrief(SMALL, 430, maps.asked ? "Looking" : !maps.problem.empty() ? maps.problem : "Tap: from here", 236, maps.problem.empty() ? SOFT : AMBER, .8f); return; }
+    const bool here = pictured(); if (here) c.centredBrief(SMALL, 64, maps.above, 230, INK);
+    if (!maps.problem.empty()) { if (here) c.block(MIDDLE, 226, 340, 110, 30, 0x101211, .88f); centredLines(c, SMALL, maps.problem, 226, 310, 3, INK, 30); }
+    else if (maps.asked || !here) { if (here) c.centred(SMALL, 296, "Looking", tone()); else c.centred(SMALL, 226, maps.around || maps.asked ? "Looking around you" : "Maps", SOFT); }
+    for (int n = 0; n < 4; n++) { const float x = KEY_X[n], y = KEY_Y; if (!c.sees(y - 34, y + 34)) break; c.glass(x, y, 62, 62, 31, tone(), 1.4f);
+      if (n == 0) { for (int k : {-1, 0, 1}) c.line(x - 8 + k * 4, y - 13, x - 8 + k * 4, y - 5, 1.5f, INK); c.arc(x - 8, y - 5, 4, 1.5f, 90, 270, INK); c.line(x - 8, y - 1, x - 8, y + 13, 1.7f, INK); c.arc(x + 9, y - 3, 10, 1.5f, 270, 360, INK); c.line(x + 9, y - 13, x + 9, y + 13, 1.7f, INK); c.line(x - 1, y - 2, x + 9, y - 2, 1.5f, INK); }
+      else if (n == 1) { c.line(x - 11, y - 4, x + 7, y - 4, 1.6f, INK); c.arc(x - 2, y - 4, 9, 1.6f, 90, 270, INK); c.arc(x + 9, y - 1, 4.5f, 1.5f, 0, 180, INK); c.line(x - 11, y + 11, x + 7, y + 11, 1.6f, INK); for (int k : {-1, 1}) c.line(x - 2 + k * 3.5f, y - 13, x - 2 + k * 3.5f, y - 9, 1.5f, INK); }
+      else { c.line(x - 9, y, x + 9, y, 2, INK); if (n == 3) c.line(x, y - 9, x, y + 9, 2, INK); } } }
 
   // ---- The screens ----
   static std::string clock(int64_t at) { char out[8]; snprintf(out, sizeof out, "%02d:%02d", int(at / 3600 % 24), int(at / 60 % 60)); return out; }
@@ -1161,17 +1231,6 @@ public:
   float ideaY() const { return today.empty() ? 342 : 212 + 58 * (1 + std::count(today.begin(), today.end(), '\n')); }
   void two(Canvas &c, const char *left, const char *right) const { c.glass(145, 340, 160, 64, 32); c.glass(321, 340, 160, 64, 32, tone(), 2.2f); c.centred(TEXT, 350, left, INK, 1, 145); c.centred(TEXT, 350, right, tone(), 1, 321); }
   void detail(Canvas &c) const { c.centred(TEXT, 112, part(opened, 0), tone()); centredLines(c, TEXT, part(opened, 1), 208, 330, 4, INK, 37); two(c, "+ 1 hour", "Done"); }
-  // Breathing with it: five seconds in, five out, two minutes long
-  uint32_t breathAt = 0; int breathWas = -1; static constexpr uint32_t BREATH = 10000, BREATHS = 12;
-  bool breathDone(uint32_t now) const { return breathAt && ago(breathAt, now) >= BREATH * BREATHS; }
-  float breath(uint32_t now) const { return breathAt && !breathDone(now) ? .5f - .5f * cosf(ago(breathAt, now) % BREATH * 2 * float(M_PI) / BREATH) : 0; } // 0: empty, 1: full
-  void petals(Canvas &c) const { // points of light around it that go out when it breathes in
-    const float r = 158 + 56 * airs, big = 2.4f + 4.2f * airs; for (int n = -11; n <= 11; n++) { const float a = n * float(M_PI) / 15, x = MIDDLE + r * sinf(a), y = 240 - r * cosf(a); if (c.sees(y - big - 1, y + big + 1)) c.disc(x, y, big, mix(wool(), 0xFFFFFF, .25f * airs), .35f + .65f * airs); } }
-  float airs = -1; // how full it is; below 0: nobody breathes
-  bool breathes(uint32_t now) const { return page == BREATHE && !apps && plain(now); }
-  void breathing(uint32_t now) {
-    const bool done = breathDone(now); const int half = done || !breathAt ? -1 : ago(breathAt, now) / (BREATH / 2); if (half != breathWas) { breathWas = half; if (half >= 0) wake(now), buzz(half & 1 ? FINE : TICK); }
-    head(now, done ? "Tap: once more" : half & 1 ? "And out" : "Breathe in", false); }
   // After a long stretch of work the timer offers a rest
   uint32_t restAt = 0; bool rests(uint32_t now) const { return restAt && ago(restAt, now) < 900000; }
   void stopsRinging() { rang = 0; if (restAt && page == HOME) page = TIMER, apps = false, sub = 0; renew(1 << TIMER); }
@@ -1184,7 +1243,7 @@ public:
   bool slides(uint32_t now) const { return page == TEXTS && !apps && !typing && !mousing && plain(now) && mostText() > 0; }
   bool inChat(uint32_t now) const { return page == TEXTS && !apps && !typing && !mousing && !texts.open.empty() && plain(now); }
   void settleTexts(uint32_t now) { if (hintAt && ago(hintAt, now) > 2200) hintAt = 0, renew(1 << TEXTS); if (linked(now) != wasThere) wasThere = !wasThere, renew(1 << TEXTS); if (finger.down) return; const float most = mostText(); if (scroll < 0 || scroll > most) { const float to = scroll < 0 ? 0 : most, off = scroll - to; scroll = fabsf(off) > .5f ? to + off * .7f : to; speed = 0; scrolled(); } }
-  void cameTo() { if (page != TEXTS) return; texts.open.clear(); quicks = false; scroll = speed = 0; renew(1 << TEXTS); }
+  void cameTo() { if (page == MAPS) maps.view = Maps::AROUND, maps.problem.clear(), renew(1 << MAPS); if (page != TEXTS) return; texts.open.clear(); quicks = false; scroll = speed = 0; renew(1 << TEXTS); }
   std::string looksAt = "close"; // what Cauta was told last. Only what is really looked at counts as read: not behind another page, and not in the dark
   std::string toldNews; void tellsWhere(uint32_t now) { const std::string is = page != TEXTS || apps || asleep(now) ? "close" : texts.open.empty() ? "list" : "open " + texts.open; if (is != looksAt) looksAt = is, say("text " + is); }
   void opens(const std::string &id, const std::string &who, bool crowd) { if (const auto *one = texts.find_(who); one && one->unread && !crowd && unread) unread--; texts.enter(id, who, crowd); quicks = false; scroll = speed = 0; mark(sheets[4], iconRows(TEXTS)); renew(1 << TEXTS); again(); }
@@ -1519,7 +1578,7 @@ private:
         break;
       }
       case TIMER: clockwork(c, now); break;
-      case BREATHE: break; // the figure, see breathing()
+      case MAPS: findings(c, now); break;
       case MOODS: moods(c); break;
       case RECORD: {
         char out[40];

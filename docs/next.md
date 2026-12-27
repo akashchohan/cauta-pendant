@@ -13,7 +13,7 @@ Written on 27 December 2026, from tests of every page, from research, and from w
 | A small screen should be [read in two or three seconds](https://www.nngroup.com/articles/smartwatch-interactions/) | What comes in the next two hours stands below the figure |
 | Writing down [the plan of the next days](https://pmc.ncbi.nlm.nih.gov/articles/PMC5758411) let people fall asleep about nine minutes sooner (57 people, one night) | From eight in the evening the page Today offers to plan tomorrow |
 | [Short breaks](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9432722/) leave people less tired; the work itself did not get better | After 25 minutes the timer offers five of rest |
-| [Slow breathing](https://link.springer.com/article/10.1007/s12671-023-02294-2), about six breaths a minute, calms for the moment. [Another study](https://pubmed.ncbi.nlm.nih.gov/39864026/) saw a steadier heart rhythm, but no change of mood, and that some people breathe too much | The page Breathe: two minutes, five seconds in, five out. Breathe softly, and stop if you feel dizzy. It is a pause, not a treatment |
+| [Slow breathing](https://link.springer.com/article/10.1007/s12671-023-02294-2), about six breaths a minute, calms for the moment. [Another study](https://pubmed.ncbi.nlm.nih.gov/39864026/) saw a steadier heart rhythm, but no change of mood, and that some people breathe too much | There was a page for it: two minutes, five seconds in, five out. Its owner did not use it, and Maps took its place |
 
 ## A camera, later
 

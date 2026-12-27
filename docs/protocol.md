@@ -30,6 +30,8 @@ One fact a line: `name words`, ended by a new line. Inside the words `\n` is a n
 | `quick` | lines of words | Ready answers. A tap puts one into the keyboard's field, it does not send it |
 | `arrived` | id, tab, name, tab, a number that grows | Somebody has written just now |
 | `typed` | words | Spoken words for the keyboard |
+| `finds` | number, kind (`places`, `thing`, `song`, `map`, `way`, `none`), words above, words below, number of the map; then for each card a line: title, about, rating, how many rated, who says so, how far, open or closed. Tabs between all of them | What was asked for. A new number opens the page Maps by itself, the voice goes on. With `none` the words above are a problem to show |
+| `pic` | number, card, piece, pieces, the piece in base64 | A photo of 466 x 290 points, at most 15 kB, as a plain JPEG. Card 9 is the map, 466 x 466, at most 27 kB, with the number of the map. Each piece but the last has 900 bytes, and they come in order. `number card 0 0 -`: there is none |
 
 `hush` ends the sound that is still waiting.
 
@@ -54,6 +56,8 @@ Lines that begin with `> `.
 | `wake`, `here` | Only to a host that said `pocket 1`: a finger is on it; it still listens, waits or speaks |
 | `claude open id`, `claude say id words`, `claude close` | For the page Claude |
 | `text list`, `text open id`, `text close` | What of the page Messages is looked at now. In the dark and behind another page it is `text close`: then nothing counts as read |
+| `find map`, `find map in`, `find map out`, `find near food`, `find near coffee` | The page Maps: where its owner is, nearer, further, and what is around |
+| `find see 1`, `find way 1`, `find again` | This card is on the glass now, so its photo goes first; the way there; the same way from where its owner is now |
 | `text say id words` | The arrow on the keyboard was tapped: send this |
 
 Every few seconds (to a sleeping host every ten minutes; over Bluetooth in short, so that it fits into one packet) comes a line about itself: `v=1 pendant battery=80 volt=4.01 charging=0 power=1 card=59952 voice=1 link=cable parts=… touches=0 picture=19/13 lost=0 memory=24 rec=0 left=0 quiet=0 manner=cauta`. `card` is free megabytes, `left` files that wait, `manner` the character that was picked (`key` in `souls.h`): the host answers in its way and with its voice.

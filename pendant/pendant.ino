@@ -11,6 +11,7 @@
 #include <SD_MMC.h>
 #include <esp_partition.h>
 #include <miniz.h>
+#include <esp32s3/rom/tjpgd.h>
 #include "board.h"
 #include "face.h"
 #include "touch.h"
@@ -547,6 +548,16 @@ void figures() {
   if (!unpacked || xTaskCreatePinnedToCoreWithCaps(unpacking, "unpacking", 4096, nullptr, 2, &unpacker, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) { face.useAlbum(nullptr, 0); return; }
   face.shelf = unpacked; face.bring = [](int who) { wanted = who; xTaskNotifyGive(unpacker); }; }
 
+// The photo or the map that the face wants to show: unpacked by the decoder in the chip's own ROM, on the other core
+TaskHandle_t looker = nullptr; volatile uint32_t lookedIn = 0;
+struct Reads { const uint8_t *in; size_t left; const Face::Put *put; };
+bool jpeg(const uint8_t *in, size_t size, const Face::Put &put) {
+  static uint8_t *pool = (uint8_t *)heap_caps_malloc(4096, MALLOC_CAP_SPIRAM); static JDEC *is = (JDEC *)heap_caps_malloc(sizeof(JDEC), MALLOC_CAP_SPIRAM); if (!pool || !is) return false; Reads reads = {in, size, &put};
+  const auto more = [](JDEC *of, BYTE *to, UINT many) -> UINT { auto *r = (Reads *)of->device; many = std::min<size_t>(many, r->left); if (to) memcpy(to, r->in, many); r->in += many; r->left -= many; return many; };
+  if (jd_prepare(is, more, pool, 4096, &reads) != JDR_OK || is->width > 480 || is->height > 480) return false;
+  return jd_decomp(is, [](JDEC *of, void *rgb, JRECT *at) -> UINT { return (*((Reads *)of->device)->put)(at->left, at->top, at->right - at->left + 1, at->bottom - at->top + 1, (const uint8_t *)rgb); }, 0) == JDR_OK; }
+void looking(void *) { for (;;) { ulTaskNotifyTake(pdTRUE, portMAX_DELAY); const uint32_t began = millis(); face.unpack(); lookedIn = millis() - began; } }
+
 void setup() {
   heap_caps_malloc_extmem_enable(200); // what is not tiny and does not ask for quick memory goes to the big one: the radio and the picture need the quick one
   Serial.setRxBufferSize(16384); Serial.setTxBufferSize(8192);
@@ -555,7 +566,8 @@ void setup() {
   cable = xSemaphoreCreateMutex(); remotes = xSemaphoreCreateMutex(); touches = xQueueCreate(64, sizeof(Felt_));
   lines = xQueueCreate(64, sizeof(std::string *)); packets = xQueueCreateWithCaps(300, sizeof(Parcel), MALLOC_CAP_SPIRAM); /* six seconds */ wishes = xQueueCreate(16, sizeof(std::string *));
   playing = stream(RATE * 2 * 6); taping = stream(RATE * 2 * 4); xStreamBufferSetTriggerLevel(taping, PACKET * 48); // 6 and 4 seconds, at the least: packed it lasts longer
-  figures(); face.keepIn(roomy);
+  figures(); face.keepIn(roomy); face.gives = roomy; face.jpeg = jpeg;
+  if (xTaskCreatePinnedToCoreWithCaps(looking, "looking", 6144, nullptr, 2, &looker, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) == pdPASS) face.unpacks = [] { xTaskNotifyGive(looker); };
   if (!face.ready() || !playing || !taping) for (;;) { Serial.println("v=1 pendant parts=no-memory"); delay(2000); } // PSRAM is off or missing
   ring.begin(roomy);
 
@@ -576,7 +588,7 @@ void setup() {
   face.callMac = [] { callsFrom = millis() | 1; again = true; };
   face.findMac = [] { kept.putBool("find", true); delay(100); ESP.restart(); }; // the radio learns to be a mouse only when it starts
   face.sings = [](int one) { return songs.press(one); }; face.picksUp = [](uint32_t id, bool yes) { return calls.act(id, yes); }; face.choice.tells = kept.getBool("tells", true);
-  face.stand(kept.getInt("top", 0)); face.turnsItself = kept.getBool("turns", true); face.topped = [](int one) { kept.putInt("top", one); };
+  face.stand(kept.getInt("top", 1)); /* the USB port up, as in the newest case */ face.turnsItself = kept.getBool("turns", true); face.topped = [](int one) { kept.putInt("top", one); };
   face.louder = [] { sounds.volume(face.choice.loud * 82 / 100); }; // at most 9 dB more than the chip plays by itself: more would sound pressed
   face.sound = [](int what) { if (what == 1) chime = CHIME; else if (!echo && echoed && !open_) echo = 1; };
   face.say = tell;
@@ -691,7 +703,7 @@ void own(const std::string &order) { // from try_board.py: to try the board
     snprintf(words_, sizeof words_, "speed stack=%u,%u least memory=%u\n", screen.spare(), screen.spareFeeding(), unsigned(ESP.getMinFreeHeap())); write((const uint8_t *)words_, strlen(words_));
     ring.none(); const unsigned long sheet = time([&] { all([&](int y, int rows) { face.paint(ring, strip, y, rows); }); });
     char words[160]; snprintf(words, sizeof words, "speed whole=%lu sheet=%lu ring=%lu send=%lu together=%lu edge=%lu edges=%lu lay=%lu cpu=%lu\n", whole, sheet, threads, send, together, edge, edges, lay, (unsigned long)getCpuFrequencyMhz()); write((const uint8_t *)words, strlen(words)); free(strip);
-    for (const char *name : {"home", "timer", "moods", "today", "light", "music", "record", "claude", "settings", "breathe", "apps"}) { face.show(name); const unsigned long page = time([] { face.draw(ring, millis()); }); snprintf(words, sizeof words, "speed %s=%lu lit=%d\n", name, page, face.lit()); write((const uint8_t *)words, strlen(words)); }
+    for (const char *name : {"home", "timer", "moods", "today", "light", "music", "record", "claude", "settings", "maps", "apps"}) { face.show(name); const unsigned long page = time([] { face.draw(ring, millis()); }); snprintf(words, sizeof words, "speed %s=%lu lit=%d\n", name, page, face.lit()); write((const uint8_t *)words, strlen(words)); }
   }
   else if (order == "!air") { // the line to the phone, without holding anything up as !glass does
     char words[220]; snprintf(words, sizeof words, "air shows %s | pocket=%d hears=%u link=%s spoken=%lu step=%d waits=%u lost=%lu went=%lu free=%d heard=%u |", face.over_().substr(0, 40).c_str(), pocket, unsigned(state.getSubscribedCount()), byCable() ? "cable" : byAir() ? "air" : "none", (unsigned long)spokenAir, lineStep, unsigned(uxQueueMessagesWaiting(packets)), (unsigned long)lost, (unsigned long)went, os_msys_num_free(), unsigned(face.heardSoFar()));
@@ -705,6 +717,7 @@ void own(const std::string &order) { // from try_board.py: to try the board
     snprintf(words, sizeof words, "iphone paired=%d music=%d calls=%d song=%u loud=%d", phone != 0xFFFF, songs.where(), calls.where(), unsigned(face.phoneSong.size()), face.phoneLoud); line(words);
     snprintf(words, sizeof words, "radio mouse=%d mac=%d known=%d looks=%d connected=%u bonds=%u calls=%d", isMouse, mac != 0xFFFF, macIs.length() > 0, macFrom > 0, unsigned(server.getConnectedCount()), unsigned(BLE.getSecurity().getBondedDevices().size()), BLE.getAdvertising().isAdvertising()); line(words);
     snprintf(words, sizeof words, "memory inside=%u biggest=%u least=%u outside=%u", unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), unsigned(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), unsigned(heap_caps_get_free_size(MALLOC_CAP_SPIRAM))); line(words);
+    { const auto is = face.peek(); snprintf(words, sizeof words, "maps view=%d card=%d of %u picture=%d unpacked in %lu ms, came", is.maps.view, is.maps.at, unsigned(is.maps.cards.size()), is.pictured, (unsigned long)lookedIn); std::string all = words; for (auto &one : is.maps.slots) { snprintf(words, sizeof words, " %d/%d", one.came, one.many); all += words; } int rated = 0; for (auto &one : is.maps.cards) rated += !one.rating.empty(); snprintf(words, sizeof words, ", rated %d, wants %d has %d now %d in %d", rated, is.wanted, is.done, is.going, is.sheet); line(all + words); }
     { std::string all = "line"; for (int i = max(0, lineLogs - 12); i < lineLogs; i++) { const auto &one = lineLog[i % 12]; snprintf(words, sizeof words, " %.1f%c%d", one.at / 1000.f, one.what, one.why); all += words; } line(all); }
     const int awake = screen.beats(); screen.sleeps(true); const int asleep = screen.beats(); screen.sleeps(false);
     snprintf(words, sizeof words, "beats=%d asleep=%d again=%d", awake, asleep, screen.beats()); line(words);
