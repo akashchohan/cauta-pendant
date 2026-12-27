@@ -57,6 +57,8 @@ Waveshare gives two depths for the same board: from the front of the glass to th
 
 **You need** a board with 11.15 mm from the glass to the end of its brass posts (see above), a battery of at most **8 x 29 x 41 mm** with its circuit, and the loudspeaker (30.3 x 20.3 x 7 mm). No magnets.
 
+On the front is Cauta's eclipse, on the back "Cauta Labs", "Founder" and the name of its author. `LOGO` and `LINES` in `drop.py` change them.
+
 1. The memory card goes in first: its slot is inside. The board from behind, glass first, USB port to the hole above.
 2. The two **keys**: the short arm points to the board's button, the thick end goes onto the small bar in the wall. Four pairs, one to four dots: take the first one that clicks and does not click by itself.
 3. The **holder** onto the three brass posts, then the loudspeaker into it, open side to you, its plug into SPK.

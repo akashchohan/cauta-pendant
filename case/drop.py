@@ -27,7 +27,8 @@ TIP, TIPS = 22.8, (23.15, 22.95, 22.75, 22.55)            # Waveshare's 3D model
 KEY_Z, CAP = (7.95, 13.0), (-28.2, -21.8)
 EYE_Y, EYE = 19.4, (4.7, 4.2)                             # design: the chain's way behind the board
 HOOK_X = (3.0, 11.0)
-LINES = (('Cauta Labs', 30.0, -30.0, 1, .0, 12), ('Founder', 15.6, -36.0, 2, .0, 14), ('Akash Chohan', 28.0, -40.9, 3, .0, 14))
+LINES = (('Cauta Labs', 30.0, 2.4, 1, -.08, 12), ('Founder', 15.6, -4.6, 2, -.08, 14), ('Akash Chohan', 28.0, -10.2, 3, -.08, 14))      # on the back, in its middle
+LOGO = (0, -34.2, 8.2, .63, .285)                         # design: Cauta's eclipse on the front: where, how large, and in shares of that the moon and how far it stands aside. A little less than in the logo: its thin side has to be as wide as a line of the printer
 
 def S(t): t = np.clip(t, 0, 1); return t * t * (3 - 2 * t)
 def cell(x, y, more=0.0):                # the battery seen from behind, and so much around it
@@ -44,7 +45,9 @@ def body(x, y, z, d=None):               # soft all round: a little at the glass
     f, b = 2.2 + 7.8 * S((-y - 27) / 31), 6.5 - 2.2 * S((4 - y) / 40); s = np.radians(35)
     return np.maximum(np.maximum(m.round_both(d, fore, f), m.round_both(d, aft, b)), np.maximum((d + f) * np.sin(s) + (fore + f) * np.cos(s) - f, (d + b * k + aft) / 2 ** .5))      # never flatter than 35 and 45 degrees: both print without support
 def words(x, y, n):
-    text, wide, at, f, bold, apart = LINES[n]; return p.written(-x, y, at, text, wide, apart=apart, kept=p.LETTERS.with_name(f'letters_chin_{f}.npz')) - bold
+    text, wide, at, f, bold, apart = LINES[n]; return p.written(x, y, at, text, wide, apart=apart, kept=p.LETTERS.with_name(f'letters_chin_{f}.npz')) - bold
+def logo(x, y):                          # seen from the front the moon stands up and to the right
+    u, v = -(x - LOGO[0]), y - LOGO[1]; R_ = LOGO[2]; k = LOGO[4] * R_; return cut(hyp(u, v) - R_, hyp(u - k * np.cos(.82), v - k * np.sin(.82)) - LOGO[3] * R_)
 def eye(x, y, z):
     X = np.abs(x); mid = 13.95 - 2.6 * S((X - 8.5) / 8); return rect(y - EYE_Y, z - mid, EYE[0] / 2, EYE[1] / 2, 1.9) - np.minimum(.25 * np.maximum(X - 15.5, 0), .5), mid
 def plug(x, z): return rect(x, z - 9.275, 6.7, 3.6, 1.6)
@@ -77,24 +80,25 @@ def front(x, y, z):
         for w in (-7, 0, 7):
             a, e = m.turned(x, y, v + w); d = cut(d, np.maximum(hyp(e, z - 7.6) - .75, 23 - a))
     d = join(d, both(X - HOOK_X[1] - .8, y + 45, z - SEAM, -l - 2.35, b, (-l - 2.35 + 13.35 - z) / 2 ** .5))             # the back's hooks go below this ledge
-    d = cut(d, eye(x, y, z)[0], np.where(y > 0, click(r, x, z, .1), 9.))
-    return cut(d, both(np.min([words(x, y, n) for n in range(3)], 0), z + LIP - .4))
-def back(x, y, z):
+    way, mid = eye(x, y, z); d = cut(d, way, both(14 - X, np.abs(y - EYE_Y) - EYE[0] / 2, between(z, mid, 13.9)), np.where(y > 0, click(r, x, z, .1), 9.))      # its roof is flat at both ends: a sloping one would begin in the air
+    return cut(d, both(logo(x, y), z + LIP - .58))
+def back(x, y, z):                       # no flat edge lies where the slicer cuts (.26 mm from the bed and every .12 on): it would find loose crumbs there
     r, l, X = hyp(x, y), line(x, y), np.abs(x); b = body(x, y, z, l)
     shell = both(b, SEAM + .02 - z); d = cut(shell, both(b + 1.25, z - END + np.where(cell(x, y, .6) < 0, PLATE, 1.25)))
     inside = np.maximum(l + WALL + .15, np.where(y > -4, r - p.ROOM + .15, -9.))
-    lip = both(inside, -inside - 1.0, between(z, 13.3, SEAM + 2.4), b + .8); lip = cut(lip, both(X - HOOK_X[1] - 1.0, y + 45), both(between(y, -32, -16), 14 - X), both(cell(x, y, .25), z - 99))      # around the inside: it finds its place by itself
-    lip = join(lip, both(l + 1.2, -inside - 1.0, X - 30, between(z, 15.7, SEAM + 2.4), y + 4, 14 - X), both(l + 1.2, -inside - 1.0, between(z, 15.7, SEAM + 2.4), y + 36))
+    lip = both(inside, -inside - 1.0, between(z, 13.33, SEAM + 2.4), b + .8); lip = cut(lip, both(X - HOOK_X[1] - 1.0, y + 45), both(between(y, -32, -16), 14 - X), both(cell(x, y, .25), z - 99))      # around the inside: it finds its place by itself
+    lip = join(lip, both(l + 1.2, -inside - 1.0, X - 30, between(z, 15.64, SEAM + 2.4), y + 4, 14 - X), both(l + 1.2, -inside - 1.0, between(z, 15.64, SEAM + 2.4), y + 36))
     fill = both(window(y, .15), between(z, 13.15, SEAM + .1), b, -l - 2.6, 14 - X)                              # closes the keys' windows
     way, mid = eye(x, y, z)
     block = both(between(y, 15.9, 24.6), r - 24.5, mid - EYE[1] / 2 - .65 - z, z - 18.4, b + .6); block = cut(block, both(plug(x, z), 23.6 - y))
     press = both(between(l, -4.4, -3.6), between(y, -7.4, -3.0), z - 18.4, 9.9 - z, 14 - X)                     # keeps the keys' roots in their place
     peg = both(between(x, -23.0, -19.3), np.abs(y) - 1.9, z - 18.4, 13.4 - z); peg = join(peg, both(hyp(x - 14.7, y - 13.75) - 2.0, 17.1 - z, z - 18.4))
     v = np.abs(y - SP_AT[1]); ribs = both(between(v, 8.9, 9.9), np.abs(x - SP_AT[0]) - 13.5, between(z, SP_AT[2] + SP[2] + .1, 18.4))
-    low = both(between(X, *HOOK_X), y + 45); leg = both(low, between(z, 11.6, 18.4), between(l, -3.25, -2.5)); tooth = both(low, between(z, 11.6, 13.3), between(l, -3.25, -1.55), (l + 2.5 - (13.3 - z)) / 2 ** .5)
+    low = both(between(X, *HOOK_X), y + 45); leg = both(low, between(z, 11.6, 18.4), between(l, -3.25, -2.5)); tooth = both(low, between(z, 11.6, 13.33), between(l, -3.25, -1.55), (l + 2.5 - (13.33 - z)) / 2 ** .5)
     d = join(d, both(join(lip, fill, block, press, peg, ribs), b + .05), leg, tooth)
     d = cut(d, both(np.abs((y - SP_AT[1] + 1.7) % 3.4 - 1.7) - .7, v - 7, 17 - X, between(z, 15.7, 17.6)))       # the voice
     d = join(d, np.where(y > 0, click(r, x, z), 9.))
+    d = cut(d, both(np.min([words(x, y, n) for n in range(3)], 0), END - .4 - z))
     return cut(d, way, both(X - 4, z - SEAM - .8, y - 40, 24.9 - y))                                                 # and a slot for a fingernail
 def holder(x, y, z):                     # carries the loudspeaker and the battery's upper edge, stands on the three brass posts, and the back presses on it
     a, b = x - SP_AT[0], y - SP_AT[1]; X, Y = np.abs(a), np.abs(b); lo = SP_AT[2] - .65
