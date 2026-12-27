@@ -29,7 +29,7 @@ FLOOR = .8                               # design: the front below the glass is 
 POCKET = (23.4, -51.5, -20.2)            # design: the battery's room, 1.4 wider at each end for its wires
 HOOK_X, HOOK_Y = (4.5, 13.5), -51.6      # design: two hooks below
 SKIRT = ((-47, -40), (-32, -26))         # design: low ribs on the back, inside both long sides
-LINES = (('Cauta Labs', 27.0, 0.0, 19.0, 1, .0, 12), ('Founder', 15.6, 12.4, 12.4, 2, .0, 14), ('Akash Chohan', 28.0, 6.2, 7.6, 3, .0, 14))      # wide, middle seen from the front, above the lower end, file, how much bolder, how far apart
+LINES = (('Cauta Labs', 32.0, 0.0, 21.0, 1, .0, 12), ('Founder', 15.6, 0.0, 13.6, 2, .0, 14), ('Akash Chohan', 28.0, 0.0, 8.8, 3, .0, 14))      # wide, middle seen from the front, above the lower end, file, how much bolder, how far apart
 
 def wrapped(points, step=.25):           # distance to a tight skin around these points, R further out; worked out once on a grid
     P = sorted(set((round(float(x), 3), round(float(y), 3)) for x, y in points)); turn = lambda a, b, c: (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
