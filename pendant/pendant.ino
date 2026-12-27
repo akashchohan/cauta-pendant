@@ -618,7 +618,7 @@ void setup() {
   Wire.begin(BUS_DATA, BUS_CLOCK, 400000); Wire.setTimeOut(50);
   auto note = [](const char *name, bool fine) { if (fine) parts += (parts.length() ? "," : "") + String(name); return fine; };
   note("power", power.begin());
-  note("screen", screen.begin());
+  note("screen", screen.begin()); screen.ready = [](uint16_t *out, const Piece &g, bool over) { return ring.dark() && face.slidesBy(out, g, over); };
   face.share = [](const Face::Work &work) { screen.share(work); };
   note("touch", touchFine = glass.begin());
   felts = (Felt *)heap_caps_calloc(FELTS, sizeof(Felt), MALLOC_CAP_SPIRAM);

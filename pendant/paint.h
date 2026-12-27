@@ -47,29 +47,34 @@ inline const Letter *find(const Letters &set, uint32_t code) {
   }
   return nullptr; // a picture sign, or a script it cannot write: left out
 }
-inline float width_of(const Letters &set, const char *words, const char *end = nullptr) {
+inline int wide_of(const Letters &set, const char *words, const char *end = nullptr) { // in sixteenths of a point. Letters stand side by side, so widths may be added
   int sum = 0;
   while (*words && (!end || words < end)) if (const Letter *l = find(set, next_letter(words))) sum += l->wide;
-  return sum / 16.f;
+  return sum;
+}
+inline float width_of(const Letters &set, const char *words, const char *end = nullptr) { return wide_of(set, words, end) / 16.f; }
+// The longest beginning that fits, in whole letters. It is asked for each strip of a picture, so every letter is measured once
+inline size_t fitting(const Letters &set, const std::string &words, float width) {
+  int sum = 0; const char *at = words.c_str(), *all = at + words.size();
+  while (at < all) { const char *next = at; const Letter *l = find(set, next_letter(next)); if (l) sum += l->wide; if (sum / 16.f > width) break; at = next; }
+  return std::min<size_t>(at - words.c_str(), words.size());
 }
 inline std::vector<std::string> lines_of(const Letters &set, const std::string &words, float width) {
   std::vector<std::string> out;
-  std::string line;
-  auto close = [&] { while (!line.empty() && line.back() == ' ') line.pop_back(); out.push_back(line); line.clear(); };
+  std::string line; int is = 0; // how wide it is so far
+  auto close = [&] { while (!line.empty() && line.back() == ' ') line.pop_back(); out.push_back(line); line.clear(); is = 0; };
   for (size_t at = 0; at < words.size();) {
     if (words[at] == '\n') { close(); at++; continue; }
-    size_t end = words.find_first_of(" \n", at);
-    if (end == std::string::npos) end = words.size();
-    std::string word = words.substr(at, end - at);
-    if (!line.empty() && width_of(set, (line + word).c_str()) > width) close();
-    while (width_of(set, word.c_str()) > width) { // a web address: cut it
-      size_t fits = word.size();
-      while (fits > 1 && (width_of(set, word.substr(0, fits).c_str()) > width || (fits < word.size() && (word[fits] & 0xC0) == 0x80))) fits--;
-      line = word.substr(0, fits); close(); word = word.substr(fits);
+    size_t end = at; while (end < words.size() && words[end] != ' ' && words[end] != '\n') end++;
+    std::string word = words.substr(at, end - at); int more = wide_of(set, word.c_str());
+    if (!line.empty() && (is + more) / 16.f > width) close();
+    while (more / 16.f > width) { // a web address: cut it
+      size_t fits = std::max<size_t>(1, fitting(set, word, width)); while (fits < word.size() && (word[fits] & 0xC0) == 0x80) fits++;
+      line = word.substr(0, fits); close(); word = word.substr(fits); more = wide_of(set, word.c_str());
     }
-    line += word;
+    line += word; is += more;
     at = end;
-    if (at < words.size() && words[at] == ' ') { if (!line.empty()) line += ' '; at++; }
+    if (at < words.size() && words[at] == ' ') { if (!line.empty()) line += ' ', is += wide_of(set, " "); at++; }
   }
   if (!line.empty()) close();
   return out;
@@ -77,10 +82,7 @@ inline std::vector<std::string> lines_of(const Letters &set, const std::string &
 inline std::string shortened(const Letters &set, std::string words, float width) {
   std::replace(words.begin(), words.end(), '\n', ' ');
   if (width_of(set, words.c_str()) <= width) return words;
-  while (!words.empty() && width_of(set, (words + "…").c_str()) > width) {
-    do words.pop_back(); while (!words.empty() && (words.back() & 0xC0) == 0x80);
-    if (!words.empty() && uint8_t(words.back()) >= 0xC0) words.pop_back();
-  }
+  words.resize(fitting(set, words, width - width_of(set, "…")));
   while (!words.empty() && words.back() == ' ') words.pop_back();
   return words + "…";
 }
@@ -320,7 +322,7 @@ struct Canvas {
     for (const char *p = text.c_str(); *p;) {
       const Letter *l = find(set, next_letter(p));
       if (!l) continue;
-      if (at > SIDE) break;
+      if (at > right + 12) break; // nothing of what follows is in this piece
       const int x0 = int(lroundf(at)) + l->left, y0 = int(lroundf(base)) - l->top, a = std::max(0, left - x0), b = std::min<int>(l->w, right - x0);
       if (a < b) for (int y = std::max(0, from - y0), last = std::min<int>(l->h, to - y0); y < last; y++) {
         const uint32_t much = dim(y0 + y);
@@ -468,7 +470,7 @@ public:
       shine[n][i] = uint8_t(255 * std::max(body, halo) * (i >= REACH - 96 ? (REACH - i) / 96.f : 1.f));
     }
   }
-  void none() { on = false; blank = true; }
+  void none() { on = false; blank = true; } bool dark() const { return !on; }
   bool rests() const { return !on || !every; } // it is where it was in the last picture
   // How it lies in the next picture. turn: how far it has moved (1 is once around), deep: how far the threads swing (0 to 1),
   // strong: how bright, sweep: 0 even light, 1 a light that runs around. inTurns: work out only every so many rows, when it moves so

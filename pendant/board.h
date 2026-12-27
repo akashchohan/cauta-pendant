@@ -161,6 +161,7 @@ public:
     draws = micros() - began; l.all.assign(some.begin(), some.end()); if (back) { std::reverse(l.all.begin(), l.all.end()); for (auto &p : l.all) p = {int16_t(SIDE - p.y - p.rows), p.rows, int16_t(SIDE - p.x1), int16_t(SIDE - p.x0)}; }
     xSemaphoreTake(fed, portMAX_DELAY); next_ = &l; xTaskNotifyGive(feeder); }
   std::vector<int> starts;
+  bool (*ready)(uint16_t *out, const Piece &g, bool over) = nullptr; // it may have a piece of the turned glass at once
   void part(Paint paint, const std::vector<Piece> &all, bool timed, bool over, bool side = false) {
     const bool back = over && !side; const float many = points(all); float &each = eachs[many > 25000]; if (timed) inStep(race(all, many * each / ROUND, back));
     const uint32_t from = micros(); const float at = place();
@@ -169,7 +170,7 @@ public:
       for (size_t n; (n = next++) < all.size();) {
         Buffer *one; xQueueReceive(free_, &one, portMAX_DELAY);
         Piece p = all[back ? all.size() - 1 - n : n]; // always from the top of the glass to its bottom, see inStep()
-        if (side) { paint(mine, turned(p, over)); turn(mine, one->points, p, over); } else paint(one->points, p);
+        if (side) { if (!ready || !ready(one->points, p, over)) { paint(mine, turned(p, over)); turn(mine, one->points, p, over); } } else paint(one->points, p);
         if (back) { std::reverse(one->points, one->points + p.rows * (p.x1 - p.x0)); p = {int16_t(SIDE - p.y - p.rows), p.rows, int16_t(SIDE - p.x1), int16_t(SIDE - p.x0)}; }
         send(*one, p);
       }

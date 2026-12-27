@@ -3,7 +3,7 @@
 //
 // finds   number, tab, kind (places, thing, song, map, way, none), tab, words above, tab, words below, tab, number of the map, tab, what opens
 //         (list, or the number of a card), tab, a number that is new whenever it is to open; then a line for each card: title, about, rating,
-//         how many rated, who says so, how far, open or closed, its sign (food, cup, pin, thing), whose picture it is when it is only an example
+//         how many rated, who says so, how far, open or closed, its sign (food, cup, pin, thing)
 // pic     number, card (9: the map; from 10 on: the small picture of card 0, 1 ...), piece, pieces, the piece in base64. "0 0 -": there is none
 #pragma once
 #include <atomic>
@@ -14,7 +14,7 @@
 #include <vector>
 
 struct Maps {
-  struct Card { std::string title, about, rating, many, source, far, hours, sign, example; };
+  struct Card { std::string title, about, rating, many, source, far, hours, sign; };
   enum View { AROUND, CARDS, WAY, LIST };
   // There is room for a few large photos at a time, and for the small one of every card
   static constexpr int MOST = 8, PHOTOS = 4, MAP = PHOTOS, SMALL_ = MAP + 1, SLOTS = SMALL_ + MOST, PIECE = 900, ROOM = 15300, WHOLE = 27000, LITTLE = 3600, TILE = 60; // bytes in one piece, in a photo, in a map, in a small one; its points
@@ -40,7 +40,7 @@ struct Maps {
     auto lines = cut(words, '\n'); auto head = cut(lines[0], '\t'); head.resize(7); const int number_ = atoi(head[0].c_str()), map_ = atoi(head[4].c_str()), turn_ = atoi(head[6].c_str()); asked = 0;
     if (head[1] == "none") { problem = head[2]; return false; }
     const bool fresh = number_ != number, moved = map_ != map, opens = turn_ != turn; problem.clear(); kind = head[1]; turn = turn_;
-    cards.clear(); for (size_t n = 1; n < lines.size() && int(n) <= MOST; n++) { auto one = cut(lines[n], '\t'); one.resize(9); if (!one[0].empty()) cards.push_back({one[0], one[1], one[2], one[3], one[4], one[5], one[6], one[7], one[8]}); }
+    cards.clear(); for (size_t n = 1; n < lines.size() && int(n) <= MOST; n++) { auto one = cut(lines[n], '\t'); one.resize(8); if (!one[0].empty()) cards.push_back({one[0], one[1], one[2], one[3], one[4], one[5], one[6], one[7]}); }
     if (fresh) { number = number_; at = 0; slid = 0; for (int n = 0; n < SLOTS; n++) if (n != MAP) slots[n] = {}; for (int n = 0; n < MOST; n++) tiles[n] = WAITS, none[n] = false; for (auto &one : took) one = 0; }
     at = std::min(at, std::max(int(cards.size()) - 1, 0));
     if (kind == "map" || kind == "way") { above = head[2]; below = head[3]; around = kind == "map"; if (moved) map = map_, slots[MAP] = {}, view = around ? AROUND : WAY; }
