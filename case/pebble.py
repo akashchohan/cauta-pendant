@@ -17,8 +17,9 @@ import dock as o
 from make import hyp, cut, both, join, melt, round_both, between, rect
 
 SPEAKER = (30.3, 7.0, 20.3)  # measured by its owner: across, high (its thickness), deep. It lies with its face to the ground
-MAGNET = (6.0, 3.2)          # diameter measured by its owner; length assumed, MEASURE: up to 3 mm goes in, thinner ones on something flat
-MAG_R = MAGNET[0] / 2 + .05  # design: the middle size of pebble_trial
+MAGNET = (6.0, 3.2)          # diameter measured by its owner, and it fits; length assumed, MEASURE: up to 3 mm goes in, thinner ones on something flat
+MAG_R = MAGNET[0] / 2 + .05  # printed and tried by its owner: three dots hold best
+SNUG = (.1, .15)             # design: room for the loudspeaker, on each side and above it. With .2 and .3 it was a little loose
 EDGE_F, EDGE_B = 5.5, 4.5    # design: how round it is in front and behind
 A, TOP, LOW, N = 27.9, 39.0, 39.4, 2.3   # design: the outline, a soft oval
 FOOT = -34.4                 # design: cut flat here, so it stands
@@ -71,7 +72,7 @@ def front(x, y, z):
     up, down = pair(x, y, UP_AT), pair(x, y, DOWN_AT)
     d = cut(d, both(up - BOSS - .15, FACE_Z - UP_H - z), both(up - MAG_R, FACE_Z - UP_H - MAGNET[1] - z))
     d = cut(d, both(down - DOWN_R - .15, DEEP - DOWN_H - .2 - z), both(down - MAG_R, DEEP - DOWN_H - .2 - MAGNET[1] - z))
-    d = cut(d, both(np.abs(x) - SPEAKER[0] / 2 - .2, between(y, SP_Y, SP_Y + SPEAKER[1] + .3), SP_Z - z), both(np.abs(x) - 8, between(y, SP_Y, -22), SP_Z - z))
+    d = cut(d, both(np.abs(x) - SPEAKER[0] / 2 - SNUG[0], between(y, SP_Y, SP_Y + SPEAKER[1] + SNUG[1]), SP_Z - z), both(np.abs(x) - 8, between(y, SP_Y, -22), SP_Z - z))
     d = cut(d, both(between(np.abs(x), 12, DOWN_AT[0]), np.abs(y - DOWN_AT[1]) - DOWN_R - .15, DEEP - DOWN_H - .2 - z))
     mid = SP_Z + SPEAKER[2] / 2            # seven slots, and a flat channel, so that a table does not close them
     d = cut(d, both(rect(np.abs((x + 1.7) % 3.4 - 1.7), z - mid, .75, 6.5, .75), np.abs(x) - 11.5, y - SP_Y - 1), both(rect(x, z - mid, 60, 7.6), y - FOOT - .8))
@@ -138,7 +139,9 @@ def cap(x, y, z):
     d = both(pebble(x, y, z), HOLD_Z - z, capped(x, y, .2))
     d = slots(studs(d, x, y, z), x, y, z, .4)
     wide = np.minimum(.25 * np.maximum(np.abs(x) - 17, 0), .5)
-    return cut(d, rect(y - CONN_Y - .1, z - TUNNEL_Z, k.TUNNEL[0] / 2 - .1, k.TUNNEL[1] / 2, 1.8) - wide)
+    d = cut(d, rect(y - CONN_Y - .1, z - TUNNEL_Z, k.TUNNEL[0] / 2 - .1, k.TUNNEL[1] / 2, 1.8) - wide)
+    roof = TUNNEL_Z - k.TUNNEL[1] / 2 + .9     # where the chain comes out nothing carries a flat roof on the printer: there it is a gable
+    return cut(d, both((np.abs(y - CONN_Y - .1) - 2.93 + roof - z) / 2 ** .5, z - roof - 1, CONN[0] / 2 + 1.0 - np.abs(x)))
 
 # ================= the dock: its box is dock_base, as before =================
 LEAN = np.radians(20); S, C = np.sin(LEAN), np.cos(LEAN)
@@ -151,12 +154,9 @@ def stand(x, b, u):
     column = np.maximum(round_both(np.abs(x) - 24.5, -10 - y, 6.0), HOLD_Z - z)
     column = np.maximum(column, b - 34 + (u - o.SPLIT) * .1)
     column = cut(column, both(np.maximum(out, -capped(x, y)) - .4, z - REST), both(z - REST, y - 12))
-    wall = np.maximum(between(x, A + .5, A + 3.0), round_both(between(z, 2.5, REST + 3), -9.5 - y, 5.0))
-    rib = both(between(x, 15, A + 3.0), between(z, REST, REST + 3), -9.5 - y)
-    wall = cut(wall, both(between(y, 9.0, 20.0), between(z, 5.2, 12.6)))
     step = both(np.abs(x) - 12, TOP + .3 - y, 5 - z, z - 20)
     d = round_both(o.foot(x, b), u - o.SPLIT - o.PLATE, 1.4)
-    d = both(join(melt(d, column, 3.0), rib, wall, step), o.SPLIT - u, o.foot(x, b))
+    d = both(join(melt(d, column, 3.0), step), o.SPLIT - u, o.foot(x, b))
     d = cut(d, both(np.maximum(out, -capped(x, y)) - .4, between(z, -3, REST)), both(out - .4, between(z, -3, HOLD_Z)))
     d = slots(studs(d, x, y, z), x, y, z, 2.6)
     _, b0, u0 = stand_up(0, CONN_Y, HOLD_Z + CONN[2] + 1.0)
@@ -168,7 +168,7 @@ def stand(x, b, u):
 SIZES = (-.05, .0, .05, .10)               # added to the magnet's radius of 3.0 (1 to 4 dots); .05 is what the case has
 def trial(x, y, z):
     d = round_both(rect(x, y, 19.5, 11.5, 3.0), between(z, 0, 4.2), .4)
-    d = cut(d, both(np.abs(x) - SPEAKER[0] / 2 - .2, between(y, -9.6, -9.6 + SPEAKER[1] + .3)))
+    d = cut(d, both(np.abs(x) - SPEAKER[0] / 2 - SNUG[0], between(y, -9.6, -9.6 + SPEAKER[1] + SNUG[1])))
     for n, more in enumerate(SIZES):
         cx = (n - 1.5) * 9.4; d = cut(d, both(hyp(x - cx, y - 4.6) - 3.0 - more, 1.0 - z))
         for i in range(n + 1): d = cut(d, both(hyp(x - cx - (i - n / 2) * 1.7, y - 9.6) - .55, 3.4 - z))
@@ -191,7 +191,7 @@ def fits():
     case = lambda *a: join(front(*a), tray(*a), back(*a)); with_cap = lambda *a: join(case(*a), cap(*a))
     half = lambda z0, z1: p(-CONN[0] / 2 + .2, CONN[0] / 2 - .2, CONN_Y - CONN[1] / 2, CONN_Y + CONN[1] / 2, z0, z1)
     bat = p(-q.BAT[0] / 2, q.BAT[0] / 2, q.MID - q.BAT[1] / 2, q.MID + q.BAT[1] / 2, TRAY[1] + .1, TRAY[1] + .1 + q.BAT[2])
-    speaker = p(-SPEAKER[0] / 2, SPEAKER[0] / 2, SP_Y + .1, SP_Y + .1 + SPEAKER[1], SP_Z + .1, SP_Z + .1 + SPEAKER[2])
+    speaker = p(-SPEAKER[0] / 2, SPEAKER[0] / 2, SP_Y + SNUG[1] / 2, SP_Y + SNUG[1] / 2 + SPEAKER[1], SP_Z + .1, SP_Z + .1 + SPEAKER[2])
     mag = lambda at, z0: np.concatenate([d(s * at[0], at[1], MAGNET[0] / 2, z0, z0 + 3.0) for s in (-1, 1)], 1)
     pressed = lambda by: (lambda x, y, z: keys(x, y, z), None)
     key = o.skin(keys, (-31, -23, 5), (-18, 23, 10.5), .25); ang = np.where(key[1] > 0, m.BTN_ANGLE[0], m.BTN_ANGLE[1])
@@ -212,10 +212,10 @@ def fits():
         'cap against pendant': (against(case, cap), p(-29, 29, 15, 37, FACE_Z - 3, END + 1, .2)), 'back swings open, 6 deg': (swing(np.radians(-6)), o.skin(back, (-A, FOOT, DEEP - 4), (A, 27, END), .25)), 'back swings open, 12 deg': (swing(np.radians(-12)), o.skin(back, (-A, FOOT, DEEP - 4), (A, 27, END), .25)),
         'chain with a 3.8 mm ring': (cap, np.stack([np.repeat(np.linspace(-23, 23, 47), 60), np.tile(CONN_Y + .1 + 1.9 * np.cos(ring), 47), np.tile(TUNNEL_Z + 1.9 * np.sin(ring), 47)])),
         'pendant in the dock': (lambda *a: join(stand(*stand_up(*a)), o.base(*stand_up(*a))), body), 'pendant, half taken off': (lambda x, y, z: stand(*stand_up(x, y, z - 4)), body),
+        'USB-C cable while docked': (lambda *a: join(stand(*stand_up(*a)), o.base(*stand_up(*a))), p(27, 75, -6.7, 6.7, m.USB_Z - 3.9, m.USB_Z + 3.9)),
         'stand against box': (lambda *a: both(stand(*a), o.base(*a)), p(-31, 31, -17, 41, 6, 11, .4))}
     print('Smallest distance in mm (below 0 = collision):')
     for name, (f, pts) in tests.items(): print(f'  {name:26s} {f(*pts).min():6.2f}')
-    print(f'  {"a cable while docked":26s} {stand(*stand_up(*p(24, 40, -6, 6, m.USB_Z - 3.2, m.USB_Z + 3.2))).min():6.2f}   (must be below 0: the dock is in its way)')
     print(f'{2 * A:.1f} x {TOP - FOOT:.1f} x {w.LIP + END:.1f}; in the dock {stand_up(0, FOOT, 0)[2]:.0f} high')
 
 if __name__ == '__main__':

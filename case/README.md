@@ -20,7 +20,7 @@ For the Waveshare ESP32-S3-Touch-AMOLED-1.75. Every shape is made by Python with
 
 The projects are for Bambu Studio (Bambu Lab A1, 0.4 nozzle, PLA, layers 0.16, no supports). Times are its own estimates. For other printers take the `.stl` files; each lies the way it is printed. For daily wear PETG is better.
 
-**Printed so far:** the first ring; the board fits. Both pin tests; the slot with two dots holds the connector. The pegs of the holder and the dock and the back's latches broke in use; the pebble has neither. All others are checked by the program only.
+**Printed so far:** the first ring; the board fits. Both pin tests; the slot with two dots holds the connector. The test of magnets and loudspeaker: three dots hold the magnets, the loudspeaker was a little loose and has less room now. The pegs of the holder and the dock and the back's latches broke in use; the pebble has neither. All others are checked by the program only.
 
 ## The pebble (`pebble`)
 
@@ -30,7 +30,7 @@ A soft stone, 55.8 x 73.4 x 24.6 mm. The loudspeaker stands in its flat foot and
 
 **You need** ten round magnets of 6 mm, up to 3 mm long: pendant 2 + 2, back 2, cap 2, dock 2. The loudspeaker is 30.3 x 20.3 x 7 mm (`SPEAKER`).
 
-**Print the small test piece first.** The holes have one to four dots: 5.9, 6.0, 6.1 and 6.2 mm; the pebble has 6.1. The magnet should go in with light pressure. The loudspeaker should fall through its window without force. If not, change `MAG_R` or `SPEAKER` in `pebble.py` and run it again.
+**Print the small test piece first.** The holes have one to four dots: 5.9, 6.0, 6.1 and 6.2 mm; the pebble has 6.1. For its owner three dots, 6.1, hold best. The loudspeaker should go through its window with light pressure. If not, change `MAG_R` or `SNUG` in `pebble.py` and run it again.
 
 1. **Magnets first, and mind their sides.** Put them all in one row, so that they hold each other, and mark the upper face of each with a pen. In the pendant every mark looks out, in back, cap and dock every mark looks in. A drop of glue, level with the plastic, then let it dry with the parts away from each other. Thinner ones: something flat below.
 2. The connector's half into the top, its wires through the slot to the inside.
@@ -39,6 +39,8 @@ A soft stone, 55.8 x 73.4 x 24.6 mm. The loudspeaker stands in its flat foot and
 5. The loudspeaker into the foot, its open side to the slots. A strip of thin foam behind it stops rattling. Its wire goes past the battery's end to SPK.
 6. The tray with its walls to you, the motor in its hole, then the battery. **Check plus and minus.** Do not squeeze it.
 7. The back: hooks first, then let it fall shut. To open it: a fingernail in the notch of the foot.
+
+**In the dock** its own USB-C port stays free: a plug up to 13 x 7.8 mm fits while it stands there. So the dock is useful without any soldering. If the dock's pins are wired, use one of the two, never both.
 
 Keep magnets away from cards with a magnetic strip, and do not wear it with a pacemaker.
 

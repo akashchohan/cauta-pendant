@@ -25,6 +25,8 @@ One fact a line: `name words`, ended by a new line. Inside the words `\n` is a n
 
 `hush` ends the sound that is still waiting.
 
+`pocket 1`, over Bluetooth only: the host sleeps now, but holds the line and wakes for a wish. `pocket 0`: it is awake again.
+
 ## From the pendant: wishes
 
 Lines that begin with `> `.
@@ -38,9 +40,10 @@ Lines that begin with `> `.
 | `light on`, `light off`, `light 60`, `light colour name` | For all lamps. With a tab and a lamp's name behind it: only for that one |
 | `music toggle`, `next`, `previous`, `louder`, `quieter` | |
 | `voice on`, `voice off` | Whether it wants to hear answers |
+| `wake`, `here` | Only to a host that said `pocket 1`: a finger is on it; it still listens, waits or speaks |
 | `claude open id`, `claude say id words`, `claude close` | For the page Claude |
 
-Every few seconds comes a line about itself: `v=1 pendant battery=80 volt=4.01 charging=0 power=1 card=59952 voice=1 link=cable parts=… touches=0 picture=19/13 lost=0 memory=24 rec=0 left=0 quiet=0 manner=cauta`. `card` is free megabytes, `left` files that wait, `manner` the character that was picked (`key` in `souls.h`): the host answers in its way and with its voice.
+Every few seconds (to a sleeping host every ten minutes) comes a line about itself: `v=1 pendant battery=80 volt=4.01 charging=0 power=1 card=59952 voice=1 link=cable parts=… touches=0 picture=19/13 lost=0 memory=24 rec=0 left=0 quiet=0 manner=cauta`. `card` is free megabytes, `left` files that wait, `manner` the character that was picked (`key` in `souls.h`): the host answers in its way and with its voice.
 
 ## Sound
 
@@ -86,5 +89,6 @@ On the cable, lines that begin with `!`.
 | `!finger x y`, `!two x y x y`, `!up`, `!tilt up right front` | Pretended fingers, pretended position |
 | `!mouse`, `!leave`, `!glide x y`, `!roll points ms`, `!clicks size count ms`, `!type words` | The mouse, without a finger |
 | `!run`, `!unplug`, `!plug` | The last run on the battery; rehearse one |
+| `!later SECONDS ORDER` | An order that waits. 25 seconds after the last word on the cable it uses Bluetooth, and can be tried that way |
 | `!forget` | Forgets every paired phone and computer |
 | `!wipe the card` | Only for a card it cannot read: **erases all of it** and makes it FAT32 |

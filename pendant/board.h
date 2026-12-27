@@ -164,12 +164,19 @@ public:
     order(yes ? 0x10 : 0x11); delay(120);
     for (auto &one : all) xQueueSend(free_, &one, 0);
   }
+  bool deep = false; // its driver sleeps too, not only the glass
+  void deeper() { // after a while in the dark. It keeps its settings; the picture is sent anew after that
+    if (deep || lit || !line) return;
+    Buffer *all[BUFFERS]; for (auto &one : all) xQueueReceive(free_, &one, portMAX_DELAY);
+    order(0x10); deep = true; sleptAt = millis(); for (auto &one : all) xQueueSend(free_, &one, 0); }
+  uint32_t sleptAt = 0;
   void light(int much, bool vivid = false) { // 0 to 255. Vivid: the chip's bright mode, more current, and its strong colours
     if ((much == shines && vivid == sun) || !line) return;
     Buffer *all[BUFFERS];
     for (auto &one : all) xQueueReceive(free_, &one, portMAX_DELAY); // everything is out
     shines = much;
     if (!much && lit) order(0x28);
+    if (much && deep) { if (const uint32_t since = millis() - sleptAt; since < 120) delay(120 - since); order(0x11); delay(10); deep = false; }
     if (much && !lit) order(0x29);
     lit = much;
     order(0x51, {uint8_t(much)}); order(0x63, {uint8_t(vivid ? much : 255)}); // each mode has its own strength
@@ -188,7 +195,7 @@ class Glass {
   }
 
 public:
-  int chip = 0; uint8_t last[7] = {}; // last: how its latest answer began
+  int chip = 0; bool stale = false; uint8_t last[7] = {}; // last: how its latest answer began
   void reset() { digitalWrite(TOUCH_RESET, LOW); delay(10); digitalWrite(TOUCH_RESET, HIGH); delay(40); }
   bool begin() {
     pinMode(TOUCH_RESET, OUTPUT); pinMode(TOUCH_SAYS, INPUT_PULLUP);
@@ -206,7 +213,7 @@ public:
     Alone alone; uint8_t in[15]; Spot to = {x, y, x2, y2};
     if (!ask(0xD0, 0x00, in, sizeof in)) return -1;
     for (int i = 0; i < 7; i++) last[i] = in[i];
-    const int said = spots(in, to);
+    const int said = spots(in, to); stale = said > 0 && to.cut && to.x == x && to.y == y;
     if (said >= 0) { Wire.beginTransmission(TOUCH); Wire.write(0xD0); Wire.write(0x00); Wire.write(0xAB); Wire.endTransmission(); } // seen. Not after a broken answer, or the place behind it would be lost
     x = to.x; y = to.y; x2 = to.x2; y2 = to.y2;
     return said;
@@ -319,6 +326,10 @@ public:
     if (i2s_channel_init_std_mode(out, &how) != ESP_OK || i2s_channel_init_std_mode(in, &how) != ESP_OK) return false;
     i2s_channel_enable(out); i2s_channel_enable(in);
     delay(20);
+    wakes(); if (mouth) volume(60);
+    return ears && mouth;
+  }
+  void wakes() {
     ears = get(MICROPHONES, 0x3D) == 0x72;
     if (ears) {
       const uint8_t orders[][2] = {{0x00, 0xFF}, {0x00, 0x32}, {0x09, 0x30}, {0x0A, 0x30}, {0x23, 0x2A}, {0x22, 0x0A}, {0x21, 0x2A}, {0x20, 0x0A}, {0x11, 0x60}, {0x12, 0x00},
@@ -332,9 +343,15 @@ public:
       const uint8_t orders[][2] = {{0x00, 0x00}, {0x00, 0x80}, {0x01, 0x3F}, {0x02, 0x00}, {0x03, 0x10}, {0x04, 0x10}, {0x05, 0x00}, {0x06, 0x03}, {0x07, 0x00}, {0x08, 0xFF},
         {0x09, 0x0C}, {0x0A, 0x0C}, {0x0D, 0x01}, {0x0E, 0x02}, {0x12, 0x00}, {0x13, 0x10}, {0x1C, 0x6A}, {0x37, 0x08}, {0x31, 0x00}};
       for (auto &one : orders) mouth = put(SPEAKER, one[0], one[1]) && mouth;
-      volume(60);
     }
-    return ears && mouth;
   }
-  void volume(int percent) { put(SPEAKER, 0x32, percent ? percent * 256 / 100 - 1 : 0); }
+  bool rested = false; int loud = 60;
+  void rest(bool yes) { // both chips and their beat stand still while it sleeps. The task that reads them calls this, nobody else
+    if (yes == rested || !in || !out) return; rested = yes;
+    if (yes) { digitalWrite(AMPLIFIER, LOW);
+      if (ears) for (auto &one : {std::array<uint8_t, 2>{0x47, 0xFF}, {0x48, 0xFF}, {0x49, 0xFF}, {0x4A, 0xFF}, {0x4B, 0xFF}, {0x4C, 0xFF}, {0x40, 0xC0}, {0x01, 0x7F}, {0x06, 0x07}}) put(MICROPHONES, one[0], one[1]);
+      if (mouth) for (auto &one : {std::array<uint8_t, 2>{0x0E, 0xFF}, {0x12, 0x02}, {0x0D, 0xFA}}) put(SPEAKER, one[0], one[1]);
+      i2s_channel_disable(in); i2s_channel_disable(out); return; }
+    i2s_channel_enable(out); i2s_channel_enable(in); delay(5); wakes(); volume(loud); }
+  void volume(int percent) { loud = percent; put(SPEAKER, 0x32, percent ? percent * 256 / 100 - 1 : 0); }
 };

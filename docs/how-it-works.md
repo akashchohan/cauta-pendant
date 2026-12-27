@@ -34,6 +34,7 @@ An Arduino sketch without extra libraries. Everything that needs no board (scree
 `feeling()` in `pendant.ino` reads fingers and hand and moves the mouse. It is a task of its own that goes before the picture, because a whole picture takes about a tenth of a second. Its longest wait, measured with `!lane`: 8 ms.
 
 - **Touch.** The chip calls on its line when it has news. Asked in between, it often answers one byte too early; `spots()` reads that as well. `test/touches.txt` are 400 real answers with 181 fresh places. Without this, 96 of them were lost, and every gap looked like a lifted finger and became a click.
+- **Two quick taps.** A lift is said once, whole. After that the chip repeats the old place for up to 50 ms, in broken answers. Taken for a finger, they made one long touch of two quick taps. `Fingers::feel` leaves them out (`stale`).
 - **Movement.** The chip says up to 15 degrees a second when nothing turns. `Air` learns that at the start, while it lies still, and slowly in a calm hand. Without it, the pointer runs to the side of the screen.
 - **The wheel.** A Mac hardly looks at the size of a click, only at how soon the next one comes. Measured: more than 150 ms apart, a click moves a tenth of a line; 100 ms apart about 2 lines; 50 ms apart 14 and more. So `Pad::beat` turns the finger's speed into an even beat instead of counting points. The page follows the finger when “natural scrolling” is on. `!roll 100 320` slides for you.
 - `remotes` is the lock around everything that goes to the computer, `line_` the one around the chips' bus.
@@ -57,7 +58,17 @@ Measured on the board, pictures a second: at rest 30 (only the ring is sent; mor
 
 ## Brightness
 
-The glass runs in the chip's bright mode (`0x66` = 2) with its “sunlight readable enhancement” on high (`0x58` = 6: bit 2 is the switch, 2 is the level). That gives the strong, warm colours. In this mode `0x63` is the brightness, otherwise `0x51`; `light()` sets both. It is the brightness that was chosen, on the battery as well. Six seconds before the dark (on the cable: after ten minutes) it falls to three quarters, in the same mode, because leaving the mode makes the colours dull at once. The small sun in the settings switches the mode.
+The glass runs in the chip's bright mode (`0x66` = 2) with its “sunlight readable enhancement” on high (`0x58` = 6: bit 2 is the switch, 2 is the level). That gives the strong, warm colours. In this mode `0x63` is the brightness, otherwise `0x51`; `light()` sets both. It is the brightness that was chosen, on the battery as well. Six seconds before the dark (on the cable: after ten minutes) it falls to three quarters, in the same mode, because leaving the mode makes the colours dull at once. The button Vivid in the settings switches the mode.
+
+## What rests on the battery
+
+In the dark for three seconds: the two sound chips and their beat. After twenty: the driver of the glass (`0x10`), not only its light. The processor runs at 80 MHz, touch is asked five times a second (a finger calls by itself), and Bluetooth calls out once a second instead of five times. A finger brings all of it back with the first picture. While it records, the microphones stay on. How much longer the battery lasts was not measured: the board cannot measure its current.
+
+## The app sleeps, the line stays
+
+A host on a phone cannot run all day. So it may say `pocket 1`: it sleeps now, but holds the Bluetooth line. The pendant then counts as connected and tells how it is only every ten minutes. When a finger comes it says `> wake`, and while it listens, waits or speaks, `> here` every four seconds, so that iOS lets the app run on. `pocket 0` ends that.
+
+A computer that was paired is never forgotten before another one is really there. If it does not come within twenty seconds after it was called, its owner may pair it anew, and has to remove the pendant from the computer's list first: only one side had lost the key.
 
 ## The iPhone's music
 

@@ -62,6 +62,8 @@ Hold a finger on the glass and speak. The example saves what you said as a sound
 2. On the computer open the Bluetooth settings, take **Cauta Pendant**, and type the six digits from its screen.
 3. Tap **Start**.
 
+Next time **Call my Mac** is enough. If the computer does not answer within twenty seconds, the page offers **Pair again**: remove Cauta Pendant from the computer's Bluetooth list first, then connect it anew.
+
 **Air:** move your hand. The two large keys press (hold one to drag), the strip between them is the wheel. **Trackpad:** slide, tap to click, tap and slide at once to drag, two fingers tap for the right button or roll the wheel. The page follows your finger, and the button for the speed changes the wheel, too. Below: volume, keyboard, away.
 
 **Speak to it:** hold the side button and say *click*, *right click*, *double click*, *scroll down*, *copy*, *paste*, *undo*, *new tab*, *next window*, *search*, *louder*, *mute* and the like. Everything else you say is typed. Speech needs a host that writes down what it hears; the mouse itself needs none.
@@ -73,12 +75,14 @@ Hold a finger on the glass and speak. The example saves what you said as a sound
 | Hold a finger on Cauta, or hold the button on its side | It listens until you let go, and only then. Waves move with your voice, and with its own |
 | Tap while it speaks | You read the answer instead |
 | Tap Cauta, or tap the small circle below | All pages as icons in a circle; it stands in the middle, looks around and points. A tap opens one |
+| Draw a circle with the finger, there or among the characters and colours | A wheel: what lies in the finger's direction is chosen, and Cauta turns with it. Lift the finger, and it opens |
 | Tap Cauta twice | Swipe to the side: another one of the eight comes. A tap keeps it |
 | Stroke Cauta to and fro | It is happy, and says so |
 | Swipe, in any direction | One step back: from a page to the icons, from the icons home |
 | Press the side button | Home, from everywhere |
 | **Music** | A paired iPhone is led straight from here: title, play, next, louder. No app and no computer in between. Without one, the buttons go to your computer |
-| **Settings**, the small sun | Vivid: strong colours and all the light the glass can give. On from the start; a tap switches it off, which saves battery |
+| **Settings**, Vivid | Strong colours and all the light the glass can give. On from the start. Off, the glass is darker and calmer |
+| Hold and talk when nobody is near | It keeps what you say on its card, for later: an amber point shows it |
 | **Mood** | Pick who it is: Cauta, Romantic, Funny, Strict, Coach, Chill, Attitude or Wise |
 | **Timer** | Turn a finger round the circle, a turn is an hour. Or hold the middle and turn the whole pendant. It starts by itself; a tap pauses it, the X ends it |
 | **Light** | Turn the circle for how bright, tap for on and off; below: which lamp, and its colour |
@@ -109,7 +113,7 @@ The order is the same from both ends, so a connector that was turned round does 
 - Taken off the chain, with its computer near, it opens as a mouse at once.
 - Back on the chain or the dock, the mouse closes.
 
-**Before the first use** measure with a meter which wire of the cable carries 5 V, and that contacts 4 and 5 have no connection to the others. **Never feed it from its own USB-C port and from the dock at once.** The printed dock covers that port. The board charges its battery itself. A small USB-C charging module works in place of the cable, only as a socket: its IN+ and IN-, with BAT and OUT left empty; the printed box has no place for it any more.
+**Before the first use** measure with a meter which wire of the cable carries 5 V, and that contacts 4 and 5 have no connection to the others. **Never feed it from its own USB-C port and from the dock at once.** The older printed dock covers that port, the pebble's leaves it free. The board charges its battery itself. A small USB-C charging module works in place of the cable, only as a socket: its IN+ and IN-, with BAT and OUT left empty; the printed box has no place for it any more.
 
 The dock brings power only. Words still come by Bluetooth or cable.
 
@@ -142,7 +146,7 @@ Printable parts, ready projects for Bambu Studio, and the Python that makes ever
 - The page **Claude** and the voices of the characters need a host that serves them. The example does not.
 - The scripts are for macOS. The sketch, the tests and the line are not tied to it, but nobody tried them elsewhere.
 - The magnets, the ear wire and the parts behind the ear are drawn, not proven.
-- **The pebble case** is checked by the program only; its small test piece comes first. The screen was never compared outside, and nobody measured what the vivid mode costs the battery.
+- **The pebble case:** only its small test piece was tried by hand so far. Slicers may warn of a “floating cantilever” in the cap: that is the roof of the chain's tunnel, 1.6 mm wide and held on both sides. It needs no support. The screen was never compared outside, and nobody measured what the vivid mode costs the battery.
 - **The motor, the dock and the chain's holder** are written, drawn and checked by the program. Nobody has built them yet.
 
 ## Licence
