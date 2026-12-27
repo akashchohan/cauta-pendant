@@ -30,10 +30,17 @@ def front(x, y, z):
     return cut(d, both(np.abs(x - 1) - 5, p.DEEP - .9 - z, -out - 1.2))                         # to open it with a fingernail
 p.front = front
 
+UNDER = (('Founded by', 29.0, -9.0), ('Akash Chohan', 40.0, -17.5))      # who made it: words, how wide, how high. Letters well apart, or a 0.4 nozzle makes one hole of them
+def under(x, y, n):
+    words, wide, mid = UNDER[n]; return p.written(x, y, mid, words, wide, apart=12, kept=p.LETTERS.with_name(f'letters_{n + 1}.npz'))
+plain = p.back
+def back(x, y, z): return cut(plain(x, y, z), both(np.minimum(under(x, y, 0), under(x, y, 1)), p.END - .45 - z))
+p.back = back
+
 A, TOP, LOW = SIZE
 PARTS = {
     'stone_front': (front, (-A, LOW, -p.w.LIP), (A, TOP, p.DEEP), .3, m.KEEP),
-    'stone_back': (p.back, (-A, LOW, p.DEEP - 4), (A, 27, p.END), .22, m.FLIP),
+    'stone_back': (back, (-A, LOW, p.DEEP - 4), (A, 27, p.END), .22, m.FLIP),
     'stone_cap': (p.cap, (-A, 16, p.HOLD_Z - p.UP_H), (A, TOP, p.END), .22, m.FLIP),
     'stone_keys': (p.keys_to_try, (-37, -27, 5), (21, 27, 10.5), .17, m.KEEP),
     'stone_stand': (p.stand, (-o.BOX[0], o.BOX[1], o.SPLIT), (o.BOX[0], o.BOX[2], 68), .32, m.KEEP),
@@ -42,7 +49,7 @@ m.PARTS.update(PARTS)
 
 if __name__ == '__main__':
     from multiprocessing import get_context
-    p.letters()
+    p.letters(); under(np.zeros(1), np.zeros(1), 0); under(np.zeros(1), np.zeros(1), 1)
     with get_context('fork').Pool(6) as pool:
         after = pool.apply_async(p.fits)
         for line in pool.imap(m.build, [n for n in PARTS if not sys.argv[1:] or any(w in n for w in sys.argv[1:])]): print(line, flush=True)

@@ -307,6 +307,7 @@ int main(int, char **argv) {
     if (f.busy()) { printf("recording keeps the screen on\n"); wrong++; }
     now += 1000000; int drawn = 0; for (int i = 0; i < 200; i++) if (f.draw(ring, now += 40)) { paint(f); drawn++; } shot(f, "12-records-asleep");
     if (drawn != 1 || !f.asleep(now) || f.brightness(now) < 20) { printf("the sleeping screen was drawn %d times, light %d\n", drawn, f.brightness(now)); wrong++; }
+    f.slumber.sleeps = true; f.fresh = true; if (f.draw(ring, now += 40) || f.brightness(now)) { printf("while its owner sleeps the screen is not dark\n"); wrong++; } f.slumber.sleeps = false;
     f.recording = false; f.fresh = true; if (f.draw(ring, now += 40) || f.brightness(now)) { printf("without a recording the sleeping screen is not dark\n"); wrong++; }
     ring = Ring(); ring.begin(malloc); now = 1000; }
   { // a finger that rests a little before it swipes neither talks nor records; one that holds still does talk

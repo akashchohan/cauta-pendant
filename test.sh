@@ -29,6 +29,7 @@ print(f"sound: {20 * math.log10(loud / off):.0f} dB clean after packing; kept {k
 assert loud > 10 * off and kept[0] < 1 and 5.5 < kept[1] < 12
 E
 }
-look & a=$!; mouse & b=$!; sound & c=$!
-wait $a; x=$?; wait $b; y=$?; wait $c; z=$?
-[ $((x + y + z)) = 0 ] && echo "All good" || { echo "Something is wrong (screens $x, mouse $y, sound $z)"; exit 1; }
+slumber() { $C -o build/slumber pendant/test/slumber.cpp && build/slumber; }
+look & a=$!; mouse & b=$!; sound & c=$!; slumber & d=$!
+wait $a; x=$?; wait $b; y=$?; wait $c; z=$?; wait $d; s=$?
+[ $((x + y + z + s)) = 0 ] && echo "All good" || { echo "Something is wrong (screens $x, mouse $y, sound $z, slumber $s)"; exit 1; }

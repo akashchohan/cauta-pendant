@@ -101,10 +101,10 @@ def tray(x, y, z):                         # keeps board and battery apart; its 
     return join(d, both(between(r, 22.95, ROOM - .3), np.minimum(np.abs(a - 52.5) - 7.5, np.abs(a + 65) - 12) * .4, between(z, TRAY[0], DEEP - .3)))
 
 LETTERS = Path(__file__).parent / 'letters.npz'
-def letters(words='Cauta Labs', wide=35.0, step=.1):      # distance to the letters, in mm; drawn once by macOS, then kept
-    if not LETTERS.exists():
-        W, H = 900, 200
-        page = f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}"><rect width="{W}" height="{H}" fill="white"/><text x="{W // 2}" y="130" font-size="120" font-weight="500" font-family="Avenir Next" text-anchor="middle" fill="black">{words}</text></svg>'
+def letters(words='Cauta Labs', wide=35.0, step=.1, apart=0, kept=LETTERS):      # distance to the letters, in mm; drawn once by macOS, then kept
+    if not kept.exists():
+        W, H = 1200, 200
+        page = f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}"><rect width="{W}" height="{H}" fill="white"/><text x="{W // 2}" y="130" font-size="120" font-weight="500" letter-spacing="{apart}" font-family="Avenir Next" text-anchor="middle" fill="black">{words}</text></svg>'
         with tempfile.TemporaryDirectory() as t:
             (Path(t) / 'a.svg').write_text(page); subprocess.run(['sips', '-s', 'format', 'bmp', t + '/a.svg', '--out', t + '/a.bmp'], check=True, capture_output=True); b = (Path(t) / 'a.bmp').read_bytes()
         at, bw, bh, bits = (int.from_bytes(b[i:i + n], 'little', signed=True) for i, n in ((10, 4), (18, 4), (22, 4), (28, 2)))
@@ -115,10 +115,10 @@ def letters(words='Cauta Labs', wide=35.0, step=.1):      # distance to the lett
         for i, v in enumerate(gy):
             near = edge[np.abs(edge[:, 0] - v) < 2.5]; d[i] = np.sqrt(((near[None] - np.stack([np.full(len(gx), v), gx], 1)[:, None]) ** 2).sum(-1).min(1)) if len(near) else 2.5
         inside = ink[np.clip((gy / mm).round().astype(int) + 1, 0, ink.shape[0] - 1)][:, np.clip((gx / mm).round().astype(int) + 1, 0, ink.shape[1] - 1)]
-        np.savez_compressed(LETTERS, d=np.where(inside, -d, d)[::-1].astype(np.float32), step=step)      # the first row is the lowest
-    z = np.load(LETTERS); return z['d'], float(z['step'])
-def written(x, y, mid):
-    d, step = letters(); h, l = d.shape; u, v = np.clip(x / step + l / 2, 0, l - 1.001), np.clip((y - mid) / step + h / 2, 0, h - 1.001); i, j = u.astype(int), v.astype(int); a, b = u - i, v - j
+        np.savez_compressed(kept, d=np.where(inside, -d, d)[::-1].astype(np.float32), step=step)      # the first row is the lowest
+    z = np.load(kept); return z['d'], float(z['step'])
+def written(x, y, mid, *what, **how):
+    d, step = letters(*what, **how); h, l = d.shape; u, v = np.clip(x / step + l / 2, 0, l - 1.001), np.clip((y - mid) / step + h / 2, 0, h - 1.001); i, j = u.astype(int), v.astype(int); a, b = u - i, v - j
     return (d[j, i] * (1 - a) + d[j, i + 1] * a) * (1 - b) + (d[j + 1, i] * (1 - a) + d[j + 1, i + 1] * a) * b + both(np.abs(x) - l * step / 2, np.abs(y - mid) - h * step / 2).clip(0)
 
 def back(x, y, z):

@@ -12,6 +12,7 @@
 #include "paint.h"
 #include "souls.h"
 #include "figure.h"
+#include "slumber.h"
 
 class Face {
 public:
@@ -22,6 +23,7 @@ public:
   int mac = 0;
   std::function<void(const std::string &)> types = [](const std::string &) {};
   std::function<void()> callMac = [] {}, findMac = [] {}; // kept by the board. loud: 0 to 100; stay: seconds until the glass sleeps on the battery
+  Slumber slumber; bool records() const { return moment || (recording && !slumber.sleeps); } // the microphones are open for the card, and the red point says so
   bool recording = false, moment = false; uint32_t recordedFrom = 0, momentFrom = 0; 
   std::function<void(const std::string &)> say = [](const std::string &) {}; // to Cauta
   std::function<bool(bool)> record = [](bool) { return false; };              // the whole day, on the card. Tells whether it runs now
@@ -78,7 +80,7 @@ public:
   // ---- The finger, and the key ----
   void key(bool down, uint32_t now) {
     // held: talk. Pressed: home. Pressed twice: a moment begins or ends, without looking
-    if (down) { wake(now); if (rang) { rang = 0; again(); return; } keyAt = now | 1; return; }
+    if (down) { slumber.wakes(now); wake(now); if (rang) { rang = 0; again(); return; } keyAt = now | 1; return; }
     if (talking && keyAt) end(now);
     else if (keyAt) { if (pressedOnce && now - pressedOnce < 500) { pressedOnce = 0; momentNow(now); } else { pressedOnce = now | 1; if (!board.code) { if (!ask.empty() && !askSent) ask.clear(); if (!quiet()) dismiss(); goHome(); } } } // pressed shortly: home, from anywhere
     keyAt = 0;
@@ -106,6 +108,7 @@ public:
       if (want == over || pressed_ || finger.down || talking) lean.since = now; else if (now - lean.since > 300) { over = want; lean.since = now; buzz(FINE); again(); }
       return; }
     const float jump = std::min(far_off(far_off(up - was_[0], right - was_[1]), front - was_[2]), 2.f); if (was_[3]) jolt = jolt * .8f + jump; was_[0] = up; was_[1] = right; was_[2] = front; was_[3] = 1;
+    slumber.moved(jump > Slumber::MOVES, lean.hangs, now);
     if (jolt > 1.2f) { if (stirAt && ago(stirAt, now) > PATIENCE && quiet()) greetAt = now | 1; stirAt = now | 1; } // picked up: it comes, and says so
     if (jolt > SHAKEN && ago(dizzyAt, now) > 2500) shaken(now);
     if (front < -.8f) { if (!lean.down) lean.down = now | 1; else if (now - lean.down > 600 && lean.down != 1) { lean.down = 1; if (!quiet()) dismiss(); buzz(TICK); } } else if (front > -.4f) { if (lean.down == 1) dizzyAt = 0, liftAt = now | 1, wake(now); lean.down = 0; } // laid on its face: it is silent. Lifted: it is surprised
@@ -138,6 +141,7 @@ public:
 
   void touch(float x, float y, bool down, uint32_t now) {
     if (down && !finger.down) {
+      slumber.wakes(now);
       if (rang) { rang = 0; finger = {true, true, false, false, x, y, x, y, now}; finger.at = now; again(); return; } // any touch ends the ringing, and does nothing else
       if (!note.empty() && ask.empty() && !board.code) { note.clear(); say("seen"); finger = {true, true, false, false, x, y, x, y, now}; finger.at = now; wake(now); again(); return; } // so does it with a message
       stirAt = now | 1; finger = {true, asleep(now) || (swipedAt && now - swipedAt < 260), false, false, x, y, x, y, now}; if (faces || company) { faces = company = false; again(); }
@@ -235,7 +239,7 @@ public:
   bool vivid(uint32_t now) const { return choice.sun && !asleep(now); } // the glass's bright mode, with its strong colours
   int brightness(uint32_t now) const { // the same in the hand as on the cable. Shortly before the dark it is a little less, in the same colours
     const int most = choice.light;
-    return asleep(now) ? (board.power ? 110 : recording || moment ? 60 : 0) : int32_t(now - dimUntil) >= 0 && !busy() ? std::max(most * 3 / 4, 10) : most; }
+    return asleep(now) ? (board.power ? 110 : records() ? 60 : 0) : int32_t(now - dimUntil) >= 0 && !busy() ? std::max(most * 3 / 4, 10) : most; }
   bool linked(uint32_t now) const { return board.pocket || (heardFrom && int32_t(now - heardFrom) < 30000); } // pocket: the iPhone's app sleeps, and wakes when it is needed
 
   // A picture is put together from sheets. A sheet is only written again when its words change. The ring, the small circle
@@ -308,8 +312,8 @@ private:
     if (talking && now - talkFrom > 60000) end(now); // a finger that forgot itself
     const bool dark = asleep(now), pages = plain(now), moves = !dark && (busy() || finger.down || speed != 0 || spark.much > 0);
     if (dark && !board.power) { // black costs nothing on this glass. While it records, a red point says so
-      const bool records = recording || moment, stays = wasDark && pointed == records; wasDark = true; pointed = records;
-      if (stays || !records) return false;
+      const bool points = records(), stays = wasDark && pointed == points; wasDark = true; pointed = points;
+      if (stays || !points) return false;
       for (auto &one : sheets) one.stale = ALL_ROWS;
       dots = false; live = nullptr; liveRows = 0; dirty = ALL_ROWS; ring.none(); way.at = 0;
       first = sheet(3, -1, [](Canvas &) {});
@@ -451,10 +455,10 @@ public:
       Canvas over{out - y * wide - x0, y, y + rows}; over.left = x0; over.right = x1; over.wide = wide; over.shines(spark.x, spark.y, SPARK, GLASS, .34f * spark.much);
     }
     ring.add(out, y, rows, x0, x1);
-    if ((dots && y < 428 && y + rows > 396) || ((recording || moment) && y < 50)) {
+    if ((dots && y < 428 && y + rows > 396) || (records() && y < 50)) {
       Canvas over{out - y * wide - x0, y, y + rows}; over.left = x0; over.right = x1; over.wide = wide;
       if (dots) for (int n = 0; n < PAGES; n++) { const auto at = seat(n, 10.5f); over.disc(MIDDLE + at[0], 412 + at[1], n == page ? 3.2f : 2, n == page ? MINT : SOFT, n == page ? 1 : .6f); } // the same circle, small: a tap opens it
-      if (recording || moment) over.disc(MIDDLE, 25, moment ? 8 : 6, moment ? AMBER : RED);
+      if (records()) over.disc(MIDDLE, 25, moment ? 8 : 6, moment ? AMBER : RED);
     }
   }
 

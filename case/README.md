@@ -11,8 +11,8 @@ Two designs: **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is th
 | **Before the pebble: your magnets and loudspeaker** | `print/13-magnet-and-speaker-test-first.3mf` | | 15 min, 3 g |
 | **The pebble: battery, loudspeaker, keys, magnets** | `print/14-pebble.3mf` | 24.6 mm | 103 min, 30 g |
 | **Print this first: three lengths of the keys, and the pebble's lower end** | `print/16-keys-and-click-first.3mf` | | 36 min, 6 g |
-| The river stone, the same inside in another outside (`stone.py`, `stone.png`). Print 16 first | `print/17-river-stone.3mf` | 24.6 mm | 115 min, 35 g |
-| The same stone with a finer surface: layers 0.12, slow outer walls, a seam that fades out. For matte PLA | `print/18-river-stone-fine.3mf` | 24.6 mm | 172 min, 34 g |
+| The river stone, the same inside in another outside (`stone.py`, `stone.png`). Print 16 first | `print/17-river-stone.3mf` | 24.6 mm | 116 min, 35 g |
+| The same stone with a finer surface: layers 0.12, slow outer walls, a seam that fades out. For matte PLA | `print/18-river-stone-fine.3mf` | 24.6 mm | 175 min, 34 g |
 | **Its dock** (the box below is the old one: if you have it, print `pebble_stand.stl` alone) | `print/15-pebble-dock.3mf` | | 94 min, 37 g |
 | **To try the board in your hand** | `print/1-ring-first.3mf` | | 20 min, 4 g |
 | **To wear it without a battery** | `print/3-wear-now.3mf` | 16.6 mm | 32 min, 9 g |
@@ -31,7 +31,7 @@ The projects are for Bambu Studio (Bambu Lab A1, 0.4 nozzle, PLA, layers 0.16, n
 
 ![Worn, from behind, open, in the dock, and its inside](pebble.png)
 
-A soft stone, 55.8 x 73.4 x 24.6 mm. The loudspeaker stands in its flat foot and sounds to the ground, through seven slots; a flat channel keeps a table from closing them. No latch and no peg: the back hangs on two stiff hooks above and is held by magnets below, the cap on the chain by two more.
+A soft stone, 55.8 x 73.4 x 24.6 mm. On its back stands who made it (`UNDER` in `stone.py`: write your own; delete `letters_1.npz` and `letters_2.npz` then, they keep the drawn words). The loudspeaker stands in its flat foot and sounds to the ground, through seven slots; a flat channel keeps a table from closing them. No latch and no peg: the back hangs on two stiff hooks above and is held by magnets below, the cap on the chain by two more.
 
 **You need** ten round magnets of 6 mm, up to 3 mm long: pendant 2 + 2, back 2, cap 2, dock 2. The loudspeaker is 30.3 x 20.3 x 7 mm (`SPEAKER`).
 

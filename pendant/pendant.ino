@@ -69,6 +69,8 @@ uint8_t startedBy = 0, powerOn = 0, powerOff = 0; uint32_t aloneUntil = 0; int a
 Life life; // what a day without the cable costs, a line for every quarter of an hour
 std::string runWords();
 bool power_ = true; // a cable is in, whatever is pretended
+volatile uint32_t spoken = 0; // the recorder heard a voice then
+uint32_t dayRests = 0; // since then the day pauses, because its owner sleeps
 volatile bool inMoment = false, turnFile = false; // a moment its owner wants by itself; it is over, so its file may go to Cauta now
 uint32_t napUntil = 0; // !nap: it sleeps although the cable is in, to measure that. The cable is dead meanwhile
 volatile bool soundRests = false; volatile int volts = 0; volatile float hush = 0; // of the battery; how quiet the room is
@@ -148,7 +150,7 @@ void sounding(void *) {
       voice_.takes(frame); if (cardWanted) gate.add(packet, sqrtf(sum / FRAME), [&] { return voice_.hums(); }, moment, [&](int before) { stamp((before + 1) * 20); }, keep);
       if (!gate.flows && millis() - marked > 60000) stamp(0);
     } else { marked = 0; moment = 0; }
-    hush = std::min(gate.quiet(), 9999.f);
+    if (writes && gate.flows) spoken = millis(); hush = std::min(gate.quiet(), 9999.f);
 
     if (beep) { for (int i = 0; i < FRAME; i++) { play[i] = 5000 * sinf(turn); turn += 2 * float(M_PI) * 660 / RATE; } beep = beep - 1; got = sizeof play; }
     else if (chime) { // four notes that ring out
@@ -650,6 +652,7 @@ void own(const std::string &order) { // from try_board.py: to try the board
   else if (order == "!listen") { cableAt = millis() | 1; open_ = true; }
   else if (order == "!fall") { char words[360]; int n = fall.magic != 0xFA11FA11 ? snprintf(words, sizeof words, "fall none") : snprintf(words, sizeof words, "fall after=%lus core=%d in=%s why=%s at=%08lx way=", (unsigned long)fall.up, fall.core, fall.who, fall.why, (unsigned long)fall.at);
     if (fall.magic == 0xFA11FA11) for (int i = 0; i < fall.long_; i++) n += snprintf(words + n, sizeof words - n, "%08lx ", (unsigned long)fall.way[i]); snprintf(words + n, sizeof words - n, "\n"); write((const uint8_t *)words, strlen(words)); }
+  else if (order == "!slumber") face.slumber.hurry(millis()); // as if nobody had moved or spoken for half an hour
   else if (order == "!quiet") open_ = false;
   else if (order == "!files") { auto *one = new std::string("files"); cableAt = millis() | 1; if (xQueueSend(wishes, &one, 0) != pdTRUE) delete one; }
   else if (order == "!wipe the card") cardWipe = cardFree < 0; // only one it cannot read. The owner has to say so first
@@ -805,10 +808,16 @@ void loop() {
     if (turn++ % 8 == 0) {
       face.board.battery = power.percent(); face.board.charging = power.charging(); face.board.power = power_ && !unplugged; face.board.card = cardFree; face.board.unsent = unsent; volts = power.millivolts();
       if (face.moment && !cardWanted) { inMoment = face.moment = false; face.fresh = true; }
-      if (face.recording && !cardWanted) { kept.putBool("day", false); face.recording = false; face.fresh = true; } // the card was full or pulled out
+      if (face.recording && !cardWanted && !dayRests) { kept.putBool("day", false); face.recording = false; face.fresh = true; } // the card was full or pulled out
     }
     face.board.cable = byCable(); face.board.air = byAir(); if (const bool is = pocket && phone != 0xFFFF; is != face.board.pocket) { face.board.pocket = is; face.fresh = true; }
   }
+  { // while its owner sleeps, the day pauses: see slumber.h
+    static uint32_t heard_ = 0; if (heard_ != spoken) { heard_ = spoken; face.slumber.sign(now); }
+    if (const bool sleeps = face.slumber.look(face.recording && !face.moment && !face.board.power, now); sleeps != (dayRests != 0)) {
+      if (sleeps) cardWanted = false, dayRests = now | 1;
+      else { if (face.recording) { face.recordedFrom += now - dayRests; if (cardFree >= 0) cardWanted = true; } dayRests = 0; }
+      face.fresh = tellNow = true; } }
   if (aloneUntil && int32_t(now - aloneUntil) >= 0) { aloneUntil = 0; unplugged = false; put(POWER, 0x15, aloneWas & 255); put(POWER, 0x16, aloneWas >> 8); }
   { // on the battery it writes down now and then how it is, so that after a sudden end somebody can tell why
     static uint32_t since = 0, wrote = 0;
@@ -821,7 +830,7 @@ void loop() {
   }
   if (!face.board.power && !unplugged && face.board.battery >= 0) {
     static uint32_t from = 0, step = 0; static float lit = 0, talked = 0, recorded = 0; if (!from || now - step > 2000) from = now | 1, lit = talked = recorded = 0; // it has just come off the cable
-    const float passed = (now - step) / 5000.f; if (from != (now | 1)) lit += face.asleep(now) ? 0 : passed, talked += open_ || level > .002f ? passed : 0, recorded += face.recording ? passed : 0; step = now;
+    const float passed = (now - step) / 5000.f; if (from != (now | 1)) lit += face.asleep(now) ? 0 : passed, talked += open_ || level > .002f ? passed : 0, recorded += face.records() ? passed : 0; step = now;
     if (int32_t(now - from) > 900000) { life.add({uint16_t(volts), uint8_t(face.board.battery), uint8_t(lit), uint8_t(talked), uint8_t(recorded)}); kept.putBytes("life", &life, sizeof life); from = now | 1; lit = talked = recorded = 0; }
   }
   face.board.echo = echo;
@@ -855,18 +864,18 @@ void loop() {
     told = now; tellNow = false;
     char words[280];
     snprintf(words, sizeof words, "v=1 pendant battery=%d volt=%.2f charging=%d power=%d card=%d voice=%d link=%s parts=%s touches=%d picture=%lu/%lu frames=%lu lost=%lu memory=%u rec=%d left=%d quiet=%d manner=%s\n", face.board.battery, power.millivolts() / 1000.f, face.board.charging, face.board.power, int(cardFree),
-             face.speaks(), byCable() ? "cable" : byAir() ? "air" : "none", parts.c_str(), fingers.count, (unsigned long)drew, (unsigned long)spent / 1000, (unsigned long)frames, (unsigned long)lost, unsigned(ESP.getFreeHeap() / 1024), face.recording, int(unsent), int(hush), ALL_SOULS[face.choice.soul].key);
+             face.speaks(), byCable() ? "cable" : byAir() ? "air" : "none", parts.c_str(), fingers.count, (unsigned long)drew, (unsigned long)spent / 1000, (unsigned long)frames, (unsigned long)lost, unsigned(ESP.getFreeHeap() / 1024), face.records(), int(unsent), int(hush), ALL_SOULS[face.choice.soul].key);
     drew = 0; // the slowest picture since the last line
     write((const uint8_t *)words, strlen(words));
     if (airDue && state.getSubscribedCount()) { // short: it has to fit into one packet, or its end is lost. Before the phone listens it is not said, and stays due
-      toldAir = now; snprintf(words, sizeof words, "v=1 pendant battery=%d charging=%d voice=%d link=%s manner=%s card=%d rec=%d left=%d parts=%s\n", face.board.battery, face.board.charging, face.speaks(), byCable() ? "cable" : "air", ALL_SOULS[face.choice.soul].key, int(cardFree), face.recording, int(unsent), parts.c_str());
+      toldAir = now; snprintf(words, sizeof words, "v=1 pendant battery=%d charging=%d voice=%d link=%s manner=%s card=%d rec=%d left=%d parts=%s\n", face.board.battery, face.board.charging, face.speaks(), byCable() ? "cable" : "air", ALL_SOULS[face.choice.soul].key, int(cardFree), face.records(), int(unsent), parts.c_str());
       state.notify(phone, (const uint8_t *)words, strlen(words)); }
   }
   const bool rests = face.asleep(now) && !face.board.power && !open_ && !inMoment; // it can record like this too
   static uint32_t darkFrom = 0; static uint32_t restsFrom = 0; if (!rests) restsFrom = now; if (!rests || face.brightness(now)) darkFrom = now; // while it records, the red point stays on the glass
   if (now - darkFrom > 20000 && !screen.deep) screen.deeper();
   soundRests = rests && now - restsFrom > 3000;
-  const bool naps = rests && soundRests && (face.recording ? writes : screen.deep && sounds.rested && !writes) && !macFrom && (!power_ || napUntil);
+  const bool naps = rests && soundRests && (face.records() ? writes : screen.deep && sounds.rested && !writes) && !macFrom && (!power_ || napUntil);
   if (static bool napped = false; rests != slow || naps != napped) { slow = rests; slowly = rests; if (naps != napped) screen.counts(!naps); napped = naps; Nap::speed(rests ? 80 : 240, naps); }
   if (napUntil && int32_t(now - napUntil) >= 0) { napUntil = 0; unplugged = false; Nap::speed(240, false); slow = false; cableAgain(); }
   Nap::wait(naps ? 200 : rests ? 40 : 1);
