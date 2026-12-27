@@ -149,7 +149,7 @@ public:
     if (timed) { const float took = micros() - from; crossed = !race(all, took / ROUND, over).holds(at); spent = took; each += (std::clamp(took / many, .05f, .3f) - each) * .5f; }
   }
   unsigned spare() const { return uxTaskGetStackHighWaterMark(helper); } // of the helper's stack, in bytes
-  int refused = 0, why = 0; // orders that did not go out
+  bool sun = false; int refused = 0, why = 0; // orders that did not go out
   uint32_t waited = 0;      // for the glass, last time
   uint32_t spent = 0;       // for the part that must not be seen half done
   bool crossed = false;     // the last picture was seen half done
@@ -164,15 +164,16 @@ public:
     order(yes ? 0x10 : 0x11); delay(120);
     for (auto &one : all) xQueueSend(free_, &one, 0);
   }
-  void light(int much) {
-    if (much == shines || !line) return;
+  void light(int much, bool vivid = false) { // 0 to 255. Vivid: the chip's bright mode, more current, and its strong colours
+    if ((much == shines && vivid == sun) || !line) return;
     Buffer *all[BUFFERS];
     for (auto &one : all) xQueueReceive(free_, &one, portMAX_DELAY); // everything is out
     shines = much;
     if (!much && lit) order(0x28);
     if (much && !lit) order(0x29);
     lit = much;
-    order(0x51, {uint8_t(much)});
+    order(0x51, {uint8_t(much)}); order(0x63, {uint8_t(vivid ? much : 255)}); // each mode has its own strength
+    if (vivid != sun) { sun = vivid; order(0x66, {uint8_t(sun ? 2 : 0)}); order(0x58, {uint8_t(sun ? 6 : 0)}); }
     for (auto &one : all) xQueueSend(free_, &one, 0);
   }
 };

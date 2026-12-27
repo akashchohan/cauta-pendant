@@ -6,6 +6,9 @@ For the Waveshare ESP32-S3-Touch-AMOLED-1.75. Every shape is made by Python with
 
 | You want | Print | Thick | Time, plastic |
 | --- | --- | --- | --- |
+| **Before the pebble: your magnets and loudspeaker** | `print/13-magnet-and-speaker-test-first.3mf` | | 15 min, 3 g |
+| **The pebble: battery, loudspeaker, keys, magnets** | `print/14-pebble.3mf` | 24.6 mm | 95 min, 29 g |
+| **Its dock** (the box below is the old one: if you have it, print `pebble_stand.stl` alone) | `print/15-pebble-dock.3mf` | | 94 min, 37 g |
 | **To try the board in your hand** | `print/1-ring-first.3mf` | | 20 min, 4 g |
 | **To wear it without a battery** | `print/3-wear-now.3mf` | 16.6 mm | 32 min, 9 g |
 | **To wear it with 1100 mAh** | `print/5-with-battery.3mf` | 23.8 mm | 49 min, 15 g |
@@ -17,7 +20,27 @@ For the Waveshare ESP32-S3-Touch-AMOLED-1.75. Every shape is made by Python with
 
 The projects are for Bambu Studio (Bambu Lab A1, 0.4 nozzle, PLA, layers 0.16, no supports). Times are its own estimates. For other printers take the `.stl` files; each lies the way it is printed. For daily wear PETG is better.
 
-**Printed so far:** the first ring; the board fits. Both pin tests; the slot with two dots holds the connector. All others are checked by the program only.
+**Printed so far:** the first ring; the board fits. Both pin tests; the slot with two dots holds the connector. The pegs of the holder and the dock and the back's latches broke in use; the pebble has neither. All others are checked by the program only.
+
+## The pebble (`pebble`)
+
+![Worn, from behind, open, in the dock, and its inside](pebble.png)
+
+A soft stone, 55.8 x 73.4 x 24.6 mm. The loudspeaker stands in its flat foot and sounds to the ground, through seven slots; a flat channel keeps a table from closing them. No latch and no peg: the back hangs on two stiff hooks above and is held by magnets below, the cap on the chain by two more.
+
+**You need** ten round magnets of 6 mm, up to 3 mm long: pendant 2 + 2, back 2, cap 2, dock 2. The loudspeaker is 30.3 x 20.3 x 7 mm (`SPEAKER`).
+
+**Print the small test piece first.** The holes have one to four dots: 5.9, 6.0, 6.1 and 6.2 mm; the pebble has 6.1. The magnet should go in with light pressure. The loudspeaker should fall through its window without force. If not, change `MAG_R` or `SPEAKER` in `pebble.py` and run it again.
+
+1. **Magnets first, and mind their sides.** Put them all in one row, so that they hold each other, and mark the upper face of each with a pen. In the pendant every mark looks out, in back, cap and dock every mark looks in. A drop of glue, level with the plastic, then let it dry with the parts away from each other. Thinner ones: something flat below.
+2. The connector's half into the top, its wires through the slot to the inside.
+3. Both keys from inside into their holes, the one with the dot above. Push them out as far as they go, or the glass does not pass.
+4. The board from behind, glass first. Then push the keys in and feel their click.
+5. The loudspeaker into the foot, its open side to the slots. A strip of thin foam behind it stops rattling. Its wire goes past the battery's end to SPK.
+6. The tray with its walls to you, the motor in its hole, then the battery. **Check plus and minus.** Do not squeeze it.
+7. The back: hooks first, then let it fall shut. To open it: a fingernail in the notch of the foot.
+
+Keep magnets away from cards with a magnetic strip, and do not wear it with a pacemaker.
 
 ## With the battery (`wear_battery`)
 
@@ -44,7 +67,7 @@ The battery it is made for: 30.5 x 44 x 9.4 mm. Change `BAT` in `necklace.py` fo
 4. Cut a cable with a **USB-A** plug (from a USB-C plug no current may come). Push it through the hole in the box, wind it past the three posts, then solder. Coins beside it keep the dock on the desk when you lift the pendant.
 5. The holder for the chain takes a third half. Only its contacts 1, 2 and 3 are joined.
 
-A side of the dock covers the pendant's own USB-C port on purpose: two chargers at once could damage it. The loudspeaker still has no place in any case.
+A side of the dock covers the pendant's own USB-C port on purpose: two chargers at once could damage it. The loudspeaker has its place in the pebble only.
 
 **For later:** two small marks inside the wall, top left and top right behind the connector, show where to drill 2 mm for a thin wire to the ear or the jaw.
 
@@ -70,6 +93,7 @@ A thin wire may follow the chain to a bone pad behind one ear (`ear_pod`, `nape_
 pip install numpy
 python3 wear_battery.py
 python3 dock.py
+python3 pebble.py
 ```
 
 `make.py` holds the board's sizes and the tools; `neckband.py` and `necklace.py` hold numbers that the others use. The pictures need macOS.

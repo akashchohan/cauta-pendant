@@ -72,8 +72,13 @@ Hold a finger on the glass and speak. The example saves what you said as a sound
 | --- | --- |
 | Hold a finger on Cauta, or hold the button on its side | It listens until you let go, and only then. Waves move with your voice, and with its own |
 | Tap while it speaks | You read the answer instead |
-| Tap Cauta, or tap the small circle below | All pages as icons in a circle. A tap opens one |
-| Swipe, in any direction, or press the side button | Back home, from everywhere |
+| Tap Cauta, or tap the small circle below | All pages as icons in a circle; it stands in the middle, looks around and points. A tap opens one |
+| Tap Cauta twice | Swipe to the side: another one of the eight comes. A tap keeps it |
+| Stroke Cauta to and fro | It is happy, and says so |
+| Swipe, in any direction | One step back: from a page to the icons, from the icons home |
+| Press the side button | Home, from everywhere |
+| **Music** | A paired iPhone is led straight from here: title, play, next, louder. No app and no computer in between. Without one, the buttons go to your computer |
+| **Settings**, the small sun | Vivid: strong colours and all the light the glass can give. On from the start; a tap switches it off, which saves battery |
 | **Mood** | Pick who it is: Cauta, Romantic, Funny, Strict, Coach, Chill, Attitude or Wise |
 | **Timer** | Turn a finger round the circle, a turn is an hour. Or hold the middle and turn the whole pendant. It starts by itself; a tap pauses it, the X ends it |
 | **Light** | Turn the circle for how bright, tap for on and off; below: which lamp, and its colour |
@@ -116,7 +121,7 @@ It never records by itself. Recording begins with a tap on its page, and a red p
 
 Printable parts, ready projects for Bambu Studio, and the Python that makes every shape are in [case/](case/README.md).
 
-![Worn, from behind, and opened](case/necklace.png)
+![A pebble on a chain: worn, from behind, open, and in its dock](case/pebble.png)
 
 ## What is where
 
@@ -132,11 +137,12 @@ Printable parts, ready projects for Bambu Studio, and the Python that makes ever
 
 - **A whole day on the battery** was not measured. Once it restarted after the cable was pulled out, and the cause is not known.
 - **Real light sleep** is not possible with the ready-made Arduino libraries; it needs a build with ESP-IDF.
-- **Phone calls and music** cannot go through it: the ESP32-S3 has Bluetooth LE only.
+- **The sound of phone calls and music** cannot go through it: the ESP32-S3 has Bluetooth LE only. It leads the iPhone's music, but the iPhone plays it.
 - There is **no phone app** in this repository. The Bluetooth service is described, and any app may speak to it.
 - The page **Claude** and the voices of the characters need a host that serves them. The example does not.
 - The scripts are for macOS. The sketch, the tests and the line are not tied to it, but nobody tried them elsewhere.
 - The magnets, the ear wire and the parts behind the ear are drawn, not proven.
+- **The pebble case** is checked by the program only; its small test piece comes first. The screen was never compared outside, and nobody measured what the vivid mode costs the battery.
 - **The motor, the dock and the chain's holder** are written, drawn and checked by the program. Nobody has built them yet.
 
 ## Licence

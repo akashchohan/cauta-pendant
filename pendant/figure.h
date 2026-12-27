@@ -5,7 +5,7 @@
 
 class Figure {
 public:
-  enum { REST, LEFT, RIGHT, CURIOUS, HELLO, LISTENS, THINKS, SPEAKS, DIZZY, JOY, GLAD, SITS, SLEEPS, FALLS, RISES, CLIPS };
+  enum { REST, LEFT, RIGHT, CURIOUS, HELLO, LISTENS, THINKS, SPEAKS, DIZZY, JOY, GLAD, SITS, SLEEPS, FALLS, RISES, POINTS, SMALL, CLIPS };
   static constexpr int FEET = 388;  // where it stands
   struct Clip { uint16_t first, way, round, kind, beside, none; };
   struct Pose { int frame = -1, lean = 0, tall = 256; bool operator==(const Pose &o) const { return frame == o.frame && lean == o.lean && tall == o.tall; } }; // lean: how far its head is to the right, in points. tall: 256 is as drawn

@@ -17,7 +17,7 @@ class Face {
 public:
   // What the board itself knows. battery -1: none. card: free megabytes, -1: no card
   struct { int battery = -1; bool charging = false, power = true, weak = false; int card = -1, unsent = 0; bool cable = false, air = false, busy = false; float loud = 0; uint32_t code = 0; int echo = 0; } board; // echo: 1 it listens for "Hear me", 2 it plays that
-  struct { bool voice = true; int light = 200, loud = 70, stay = 60; bool air = true; int pace = 1; bool buzz = true; int soul = 0; } choice; // air: the hand moves the pointer, not the finger; pace: 0 slow, 2 fast
+  struct { bool voice = true; int light = 200, loud = 70, stay = 60; bool sun = true; bool air = true; int pace = 1; bool buzz = true; int soul = 0; } choice; // air: the hand moves the pointer, not the finger; pace: 0 slow, 2 fast
   // The computer whose mouse this is. mac: 0 none yet, 1 one is being looked for, 2 it is known but not here, 3 it is here
   int mac = 0;
   std::function<void(const std::string &)> types = [](const std::string &) {};
@@ -100,7 +100,7 @@ public:
     const float k = lean.at ? .3f : 1; lean.up += (up - lean.up) * k; lean.right += (right - lean.right) * k; lean.front += (front - lean.front) * k; lean.at = now | 1;
     if (mousing) { lean.hangs = faces = false; lean.since = now; return; } // in the hand, not on the chain
     const float jump = std::min(far_off(far_off(up - was_[0], right - was_[1]), front - was_[2]), 2.f); if (was_[3]) jolt = jolt * .8f + jump; was_[0] = up; was_[1] = right; was_[2] = front; was_[3] = 1;
-    if (jolt > 1.2f) stirAt = now | 1; // picked up: it comes
+    if (jolt > 1.2f) { if (stirAt && ago(stirAt, now) > PATIENCE && quiet()) greetAt = now | 1; stirAt = now | 1; } // picked up: it comes, and says so
     if (jolt > SHAKEN && ago(dizzyAt, now) > 2500) shaken(now);
     if (front < -.8f) { if (!lean.down) lean.down = now | 1; else if (now - lean.down > 600 && lean.down != 1) { lean.down = 1; if (!quiet()) dismiss(); buzz(TICK); } } else if (front > -.4f) { if (lean.down == 1) dizzyAt = 0, liftAt = now | 1, wake(now); lean.down = 0; } // laid on its face: it is silent. Lifted: it is surprised
     const bool hung = lean.hangs ? lean.up > .62f && lean.front < .62f : lean.up > .8f && lean.front < .45f; // as on a chain: the glass looks away from its owner
@@ -116,6 +116,7 @@ public:
     if (was != faces) again();
   }
   std::string over_() const { return (board.code ? "code " : "") + std::string(ask.empty() ? "" : "question ") + (note.empty() ? "" : "note ") + (talking ? "talks " : "") + (hidden ? "hidden " : "") + (apps ? "icons " : "") + mood + " page " + std::to_string(page) + " " + held(); } // for !glass: what lies on the glass, without its words
+  int stands() const { return stood.pose.frame; } // for the test
   bool seen() const { return faced; } // the figure, or the old face, is on the glass
   std::string held() const { return std::string(over ? "over " : "") + (lean.hangs ? "hangs " : "") + (faces ? "faces " : "") + (company ? "company " : "") + (mousing ? "mouse " : "") + (typing ? "typing" : ""); }
   void shaken(uint32_t now) { // it gets dizzy. What rings or speaks is silent
@@ -135,14 +136,14 @@ public:
       if (!note.empty() && ask.empty() && !board.code) { note.clear(); say("seen"); finger = {true, true, false, false, x, y, x, y, now}; finger.at = now; wake(now); again(); return; } // so does it with a message
       stirAt = now | 1; finger = {true, asleep(now) || (swipedAt && now - swipedAt < 260), false, false, x, y, x, y, now}; if (faces || company) { faces = company = false; again(); }
       if (!faces) openUntil = std::max(openUntil, now + OPEN);
-      finger.at = now; speed = 0; if (!finger.woke) poked = true;
+      finger.at = now; finger.turnX = x; speed = 0; if (!finger.woke) poked = true;
       wake(now);
       if (!finger.woke && !typing && !mousing && page != HOME && !plush()) { if (spark.much > 0) dirty |= rows_between(spark.y - SPARK, spark.y + SPARK); spark = {x, y, onArc(x, y) ? 0.f : 1.f, 0}; } // on the circle its own point is the light
       if (typing && !finger.woke && plain(now)) { finger.keys = true; pressAt(x, y, now); return; }
       if ((apps || colours() || page == MOODS) && !finger.woke && plain(now)) { finger.picks = true; pick(x, y); return; }
       if (!finger.woke) finger.onArc = onArc(x, y) && plain(now);
       finger.winds = !finger.woke && page == TIMER && !apps && plain(now) && fabsf(far_off(x - MIDDLE, y - MIDDLE) - BEADS) < 40; if (finger.winds) timer.startAt = 0;
-      finger.bar = finger.woke || page != SETTINGS || !plain(now) || fabsf(x - MIDDLE) > 165 ? 0 : fabsf(y - LOUD_Y) < 28 ? 1 : fabsf(y - SHINE_Y) < 28 ? 2 : 0;
+      finger.bar = finger.woke || page != SETTINGS || !plain(now) || fabsf(x - MIDDLE) > 165 ? 0 : fabsf(y - LOUD_Y) < 28 ? 1 : fabsf(y - SHINE_Y) < 28 ? 2 : 0; if (finger.bar == 2 && x < MIDDLE - 108) finger.bar = 0, finger.sunny = true; // the small sun is a switch
       return;
     }
     if (down) {
@@ -166,6 +167,7 @@ public:
         finger.moved = true;
         finger.sideways = fabsf(x - finger.x0) > fabsf(y - finger.y0);
       }
+      if (!talking) strokes(x, now);
       if (finger.moved && !talking) {
         slidAt = now | 1;
         if (!finger.sideways && reading(now)) { scroll -= dy; speed += (-dy / passed - speed) * .5f; scrolled(); }
@@ -187,12 +189,14 @@ public:
     if (finger.onArc) { turned = now | 1; tell(std::to_string(lamps[who].much)); return; }
     if (finger.winds || finger.twisted) { wound(now); return; }
     if (finger.bar) { const int bar = finger.bar; finger.bar = 0; pull(finger.x, finger.y, bar); chosen(); if (bar == 1) sound(1); return; }
+    if (finger.pets) return;
+    if (finger.sunny && !finger.moved) { choice.sun = !choice.sun; chosen(); renew(1 << SETTINGS); buzz(TICK); return; }
     if (finger.moved) {
       const float far = far_off(finger.x - finger.x0, finger.y - finger.y0);
       if (far > 40) swipedAt = now | 1; // the chip sometimes loses a quick finger for a moment: what is left of the swipe is not a second one
       if (plain(now)) { if (far > 40) swiped(); }
       else if (!ask.empty()) { if (far > 60 && !askSent && !board.code) { ask.clear(); buzz(TICK); again(); } } // put aside, not answered: it still waits where it came from
-      else if ((finger.sideways || !reading(now)) && far > 60 && !board.code) { dismiss(); if (page != CLAUDE) page = HOME, sub = 0, apps = false; }
+      else if ((finger.sideways || !reading(now)) && far > 60 && !board.code) { dismiss(); }
       return;
     }
     if (finger.strayed || now - finger.since > 800 || (slidAt && now - slidAt < 350)) return; // a page that was just swiped is not pressed
@@ -207,9 +211,10 @@ public:
   bool reading(uint32_t) const { return !voiced() && !board.code && ask.empty() && note.empty() && !talking && !quiet() && (mood == "answering" || mood == "speaking" || mood == "done"); }
   bool asleep(uint32_t now) const { return int32_t(now - awakeUntil) >= 0 && !busy(); }
   bool busy() const { return rang || talking || board.code || !ask.empty() || (!hidden && (mood == "listening" || mood == "thinking" || mood == "answering" || mood == "speaking")); }
-  int brightness(uint32_t now) const { // on the battery it is dimmer: the glass takes more than everything else together
-    const int most = board.power ? choice.light : std::max(choice.light * 45 / 100, 25);
-    return asleep(now) ? (board.power ? 110 : recording || moment ? 60 : 0) : int32_t(now - dimUntil) >= 0 && !busy() ? std::max(most / 2, 10) : most; }
+  bool vivid(uint32_t now) const { return choice.sun && !asleep(now); } // the glass's bright mode, with its strong colours
+  int brightness(uint32_t now) const { // the same in the hand as on the cable. Shortly before the dark it is a little less, in the same colours
+    const int most = choice.light;
+    return asleep(now) ? (board.power ? 110 : recording || moment ? 60 : 0) : int32_t(now - dimUntil) >= 0 && !busy() ? std::max(most * 3 / 4, 10) : most; }
   bool linked(uint32_t now) const { return heardFrom && int32_t(now - heardFrom) < 30000; }
 
   // A picture is put together from sheets. A sheet is only written again when its words change. The ring, the small circle
@@ -218,16 +223,35 @@ public:
   int where() const { return page; }
   bool deaf = false; // the finger comes from a test, not from a hand: it never opens the microphone
   int lit() const { if (first == black()) return SIDE; int n = 0; for (int i = 0; first && i < SIDE * SIDE; i++) n += first[i] != 0; return n; } // for !speed: a page that is empty is quick, too
-  bool apps = false; void open() { apps = true; sub = 0; picked = -1; speed = 0; ringOf(); buzz(TICK); again(); }
-  void stepBack() { if (!sub) return goHome(); sub = 0; buzz(TICK); again(); } // from a list or the colours to their page
-  void goHome() { if (mousing) leave(); typing = false; typesTo.clear(); if (page != HOME || apps) buzz(TICK); page = HOME; sub = 0; apps = false; speed = 0; faces = company = false; if (aside && (mood == "thinking" || mood == "answering" || mood == "speaking")) aside = hidden = false; again(); } // at home it goes on with what it was telling
-  void swiped() { // the same in every direction. On Home it opens the icons; everywhere else it leads back, and that is Home
-    if (typing || mousing) return; if (page == HOME && !apps) return open();
+  bool apps = false; void open() { apps = true; named = -1; tapAt = 0; choosing = false; sub = 0; picked = -1; speed = 0; ringOf(); buzz(TICK); again(); }
+  void stepBack() { if (!sub) return open(); sub = 0; buzz(TICK); again(); } // from a list or the colours to their page
+  void goHome() { if (mousing) leave(); typing = false; typesTo.clear(); if (page != HOME || apps) buzz(TICK); page = HOME; sub = 0; apps = false; speed = 0; faces = company = choosing = false; tapAt = 0; if (aside && (mood == "thinking" || mood == "answering" || mood == "speaking")) aside = hidden = false; again(); } // at home it goes on with what it was telling
+  // Tapped twice, it can be changed: a swipe to the side brings the next one
+  static constexpr uint32_t TWICE = 300; uint32_t tapAt = 0, chooseAt = 0; bool choosing = false;
+  void nextOne(int by, uint32_t now) { choice.soul = (choice.soul + by + SOULS) % SOULS; chooseAt = now | 1; chosen(); renew(1 << MOODS); sheets[4].stale = ALL_ROWS; buzz(TICK); again(); }
+  void moments(uint32_t now) { // what waits for its time
+    if (tapAt && !finger.down && ago(tapAt, now) >= TWICE) { tapAt = 0; if (page == HOME && !apps && plain(now)) open(); }
+    if (choosing && (page != HOME || apps || !plain(now) || (!finger.down && ago(chooseAt, now) > 6000))) { choosing = false; again(); } }
+  // Stroked to and fro, it is happy
+  uint32_t petAt = 0, toldAt = 0; const char *line_ = ""; int played = 0; void tells(const char *words, uint32_t now) { line_ = words; toldAt = now | 1; }
+  void strokes(float x, uint32_t now) {
+    if (page != HOME || apps || choosing || !plush() || !plain(now)) return; const float d = x - finger.turnX;
+    if (!finger.way) { if (fabsf(d) > 20) finger.way = d > 0 ? 1 : -1, finger.turnX = x; return; }
+    if (d * finger.way > 0) finger.turnX = x; else if (fabsf(d) > 20) { finger.way = -finger.way; finger.turnX = x; if (++finger.turns < 2) return; if (!finger.pets) tells(soul().petted, now); finger.pets = true; petAt = now | 1; buzz(FINE); } }
+  void swiped() { // the same in every direction. On Home it opens the icons; everywhere else it leads one step back: list, page, icons, Home
+    if (typing || mousing) return;
+    if (choosing) { const float x = finger.x - finger.x0; if (fabsf(x) > fabsf(finger.y - finger.y0)) nextOne(x < 0 ? 1 : -1, finger.at); else choosing = false, again(); return; }
+    if (page == HOME && !apps) return open();
     if (page == CLAUDE && !apps && !chat.empty()) { chat.clear(); renew(1 << CLAUDE); say("claude close"); buzz(TICK); again(); return; }
     apps ? goHome() : stepBack(); }
   void unpick() { mark(sheets[apps ? 4 : page == MOODS ? MOODS % 3 : 0], pickRows(picked) | pickRows(0)); picked = -1; }
   template <class Give> void keepIn(Give give) { // with the figures, the ball of glass needs no memory
     for (auto &sheet : sheets) sheet.canvas.points = (uint16_t *)give(SIDE * SIDE * 2); if (ready()) dial.begin(give, ARC, 11, TEAL, LIME); if (ready() && !plush()) orb.begin(give); }
+  // What plays on the iPhone itself, if it is paired here: then the buttons go straight to it
+  std::function<bool(int)> sings = [](int) { return false; }; bool phoneHere = false; int phoneLoud = -1; uint32_t loudAt = 0; std::string phoneSong;
+  void phoneSings(bool here, const std::string &words, int much, uint32_t now) { if (here == phoneHere && words == phoneSong && much == phoneLoud) return; if (here && phoneHere && much != phoneLoud) loudAt = now | 1; phoneHere = here; phoneSong = words; phoneLoud = much; renew(1 << MUSIC); }
+  const std::string &song() const { return phoneHere ? phoneSong : music; }
+  void wishes(int one, const char *words) { if (!(phoneHere && sings(one))) say(words); }
   bool ready() const { return sheets[3].canvas.points; }
   bool headed() const { return orb.points(); }
   void anew() { remake = true; } // for the test: nothing drawn before counts, but the next picture comes when it would have come
@@ -246,7 +270,7 @@ public:
 
 private:
   bool compose(Ring &ring, uint32_t now) {
-    arrives(now);
+    arrives(now); moments(now);
     if (finger.down && onIt(finger.x0, finger.y0) && !finger.woke && !finger.moved && !finger.strayed && !talking && int32_t(now - finger.since) > HOLD && ask.empty() && note.empty() && !board.code) begin(now);
     if (finger.keys && !talking) held(now);
     ticks(now); if (rang) rings(now);
@@ -302,6 +326,7 @@ private:
       way.at = now | 1;
       ring.lay(way.turn / (2 * M_PI), way.deep, way.strong, way.sweep, one, two, fabsf(way.strong - strong) + fabsf(way.deep - deep) + fabsf(way.sweep - sweep) > .03f ? 1 : std::clamp(1 + int(.4f / (.06f * way.speed * (13 * way.deep + 2.5f) + .01f)), 1, 4)); // a row that waits is never off by more than .4 points
     };
+    if (loudAt && ago(loudAt, now) >= 1600) { loudAt = 0; renew(1 << MUSIC); }
     dots = lively = faced = false; first = nullptr;
     if (dark && plush()) { slumbers(now); ring.none(); way.at = 0; return true; }
     if (dark) { first = sheet(3, -1, [](Canvas &) {}); glide_(.05f, .3f, .34f, 0); return true; } // only the ring, slowly: Cauta is there
@@ -313,7 +338,7 @@ private:
     if (rang && !board.code && !talking) { head(now, "Time's up", false); glide_(1.6f, .5f, 1, 1, AMBER, 0xFFD9A0); return true; }
     const bool first_page = pages && page == HOME && !apps && !typing && !mousing; if (!first_page) homeAt = 0; else if (!homeAt) homeAt = now | 1;
     if ((faces || company || first_page) && !board.code) { // others see the glass: Cauta's face, and nothing that is only for its owner
-      head(now, !faces && !company ? hint(now) : ago(dizzyAt, now) < DIZZY && dizzyAt ? soul().shaken : "", talking || mood == "listening" || mood == "speaking");
+      head(now, !faces && !company ? hint(now) : ago(dizzyAt, now) < DIZZY && dizzyAt ? soul().shaken : toldAt && ago(toldAt, now) < 2600 ? line_ : "", talking || mood == "listening" || mood == "speaking");
       const bool asks = !ask.empty();
       if (asks || !note.empty()) glide_(.5f, .3f, .85f, 0, AMBER, 0xFFD9A0);
       else if (talking || mood == "listening") glide_(1.1f, .25f + loud * .9f, .8f + loud * .3f, 0, soul().below, soul().second);
@@ -406,12 +431,12 @@ public:
     }
   }
 
-  void show(const char *name) { apps = std::string(name) == "apps"; sub = std::string(name) == "colours" ? 1 : std::string(name) == "lamps" ? 2 : 0; page = sub || std::string(name) == "light" ? LIGHT : std::string(name) == "music" ? MUSIC : std::string(name) == "today" ? TODAY  : std::string(name) == "settings" ? SETTINGS : std::string(name) == "timer" ? TIMER : std::string(name) == "moods" ? MOODS : std::string(name) == "record" ? RECORD : std::string(name) == "mouse" ? MACMOUSE : std::string(name) == "claude" ? CLAUDE : HOME; fresh = true; }
+  void show(const char *name) { tapAt = 0; choosing = false; apps = std::string(name) == "apps"; sub = std::string(name) == "colours" ? 1 : std::string(name) == "lamps" ? 2 : 0; page = sub || std::string(name) == "light" ? LIGHT : std::string(name) == "music" ? MUSIC : std::string(name) == "today" ? TODAY  : std::string(name) == "settings" ? SETTINGS : std::string(name) == "timer" ? TIMER : std::string(name) == "moods" ? MOODS : std::string(name) == "record" ? RECORD : std::string(name) == "mouse" ? MACMOUSE : std::string(name) == "claude" ? CLAUDE : HOME; fresh = true; }
   int64_t time(uint32_t now) const { return epoch ? epoch + int32_t(now - clockAt) / 1000 + offset : 0; }
   void setClock(int64_t utc, int away, uint32_t now) { if (!epoch) { epoch = utc; offset = away; clockAt = now; fresh = true; } } // from the board's own clock
   int away() const { return offset; }
   bool showsOldAnswer() const { return hidden; }
-  void wake(uint32_t now) { if (asleep(now)) { if (!mousing && !typing && !timer.runs && !recording && !moment) page = HOME, sub = 0, apps = false; again(); if (quiet()) greetAt = now | 1; } awakeUntil = now + (board.power ? 900000 : choice.stay * 1000); dimUntil = now + (board.power ? 120000 : std::max(choice.stay - 6, 8) * 1000); }
+  void wake(uint32_t now) { if (asleep(now)) { if (!mousing && !typing && !timer.runs && !recording && !moment) page = HOME, sub = 0, apps = false; again(); if (quiet()) greetAt = now | 1; } awakeUntil = now + (board.power ? 900000 : choice.stay * 1000); dimUntil = now + (board.power ? 600000 : std::max(choice.stay - 6, 8) * 1000); }
   bool remake = false, fresh = true; // everything is drawn anew
   void again() { sheets[3].stale = dirty = ALL_ROWS; } // everything is sent anew, but the pages that are ready are kept
 
@@ -483,7 +508,7 @@ private:
   uint32_t moodAt = 0, noteAt = 0, awakeUntil = 90000, dimUntil = 25000, drawnAt = 0, talkFrom = 0, clockAt = 0, turned = 0;
   int offset = 0;
   int64_t epoch = 0;
-  struct { bool down = false, woke = false, moved = false, sideways = false; float x0 = 0, y0 = 0, x = 0, y = 0; uint32_t since = 0; bool onArc = false; int bar = 0; uint32_t at = 0; bool strayed = false, keys = false, picks = false, winds = false, twisted = false, sure = false; } finger; // sure: it holds a control and is no swipe. keys: it is on the keyboard. picks: it is on the icons
+  struct { bool down = false, woke = false, moved = false, sideways = false; float x0 = 0, y0 = 0, x = 0, y = 0; uint32_t since = 0; bool onArc = false; int bar = 0; uint32_t at = 0; bool strayed = false, keys = false, picks = false, winds = false, twisted = false, sure = false, pets = false, sunny = false; float turnX = 0; int way = 0, turns = 0; } finger; // sure: it holds a control and is no swipe. keys: it is on the keyboard. picks: it is on the icons
   struct { float up = 0, right = 0, front = 0; bool hangs = false; uint32_t at = 0, hung = 0, left = 0, since = 0, off = 0, down = 0; } lean;
   float was_[4] = {}, jolt = 0; static constexpr float SHAKEN = 4; static constexpr uint32_t DIZZY = 1900; uint32_t dizzyAt = 0, liftAt = 0, homeAt = 0; // jolt: how hard it was shaken in the last moments, in g
   static constexpr uint32_t OPEN = 20000; uint32_t openUntil = 0; bool faces = false, company = false; // company: the same face on the desk, when nobody touches it for so long
@@ -500,7 +525,7 @@ private:
     if (deaf) return;
     if (mousing && !linked(now)) { note = "Speaking needs Cauta: the cable, or your iPhone"; noteAt = now; keyAt = 0; again(); return; }
     if ((typing || mousing) && plain(now)) { hush(); talking = dictates = true; buzz(TALK); talkFrom = now; press = -1; mark(sheets[3], ALL_ROWS); say("talk type"); return; }
-    typing = false; leave(); hush(); buzz(TALK); talking = true; talkFrom = now; heard.clear(); note.clear(); hidden = aside = false; mood = "listening"; moodAt = now; again(); say("talk 1"); }
+    typing = false; leave(); hush(); buzz(TALK); choosing = false; tapAt = 0; talking = true; talkFrom = now; heard.clear(); note.clear(); hidden = aside = false; mood = "listening"; moodAt = now; again(); say("talk 1"); }
   void end(uint32_t now) {
     if (dictates) { talking = dictates = false; mark(sheets[3], ALL_ROWS); say("talk 0"); return; }
     talking = false; mood = "thinking"; moodAt = now; doing.clear(); again(); say("talk 0"); }
@@ -598,7 +623,10 @@ private:
     if (!note.empty()) { note.clear(); say("seen"); return; }
     if (!quiet()) { if (mood == "listening") return; if (voiced()) { reads = true; scroll = 0; return; } return dismiss(); }
     if (y > 402 && fabsf(x - MIDDLE) < 75 && !sub && page != MOODS) return open();
-    if (page == HOME) return open();
+    if (page == HOME) { // one tap opens the icons, a moment later, because two are for choosing who it is
+      if (choosing) { choosing = false; return; } if (!plush()) return open();
+      if (tapAt && ago(tapAt, finger.since) < TWICE) { tapAt = 0; choosing = true; chooseAt = now | 1; buzz(FINE); return; }
+      tapAt = now | 1; return; }
     if (page == CLAUDE) {
 
       if (!chat.empty()) {
@@ -623,9 +651,9 @@ private:
       if (far_off(x - MIDDLE, y - 340) < 38 && (timer.set > 0 || timer.runs)) stopTimer();
       else if (far_off(x - MIDDLE, y - MIDDLE) < 110 && timer.set > 0) { if (timer.runs) { timer.set = left(now); timer.runs = false; renew(1 << TIMER); } else goTimer(now); }
     } else if (page == MUSIC) {
-      if (y > 215 && y < 330) say(x < 175 ? "music previous" : x > 291 ? "music next" : "music toggle");
-      else if (y >= 330) say(x < MIDDLE ? "music quieter" : "music louder");
-      if (y > 215 && y < 330 && x >= 175 && x <= 291 && !music.empty()) music[0] = music[0] == '1' ? '0' : '1';
+      if (y > 215 && y < 330) x < 175 ? wishes(4, "music previous") : x > 291 ? wishes(3, "music next") : wishes(2, "music toggle");
+      else if (y >= 330) x < MIDDLE ? wishes(6, "music quieter") : wishes(5, "music louder");
+      if (std::string &is = phoneHere ? phoneSong : music; y > 215 && y < 330 && x >= 175 && x <= 291 && !is.empty()) is[0] = is[0] == '1' ? '0' : '1';
     } else if (page == RECORD && board.card >= 0 && fabsf(y - MOMENT_Y) < 30 && fabsf(x - MIDDLE) < 110) {
       momentNow(now);
     } else if (page == RECORD && board.card >= 0 && far_off(x - MIDDLE, y - RED_Y) < 58) { // only the button itself
@@ -749,6 +777,7 @@ private:
   uint32_t greetAt = 0; bool reads = false;
   std::string hint(uint32_t now) const { // a few words below its mouth
     if (dizzyAt && ago(dizzyAt, now) < DIZZY) return soul().shaken;
+    if (choosing) return soul().name; if (toldAt && ago(toldAt, now) < 2600) return line_;
     if (greetAt && ago(greetAt, now) < 2600) return soul().hello;
     if (!heardFrom) return "Connect me to your Mac"; if (!linked(now)) return "Connecting";
     if (timer.runs || timer.startAt) return span(left(now));
@@ -761,7 +790,7 @@ public:
   bool useAlbum(const void *data, size_t size) { album.open(data, size); Canvas::shiny = !plush(); remake = true; return plush(); }
   void arrives(uint32_t now) { // the one that was chosen is fetched, and stands there as soon as it can
     if (!plush()) return; const int who = choice.soul % SOULS; const size_t size = album.one(who).whole;
-    if (who != called) { called = who; complete = false; figure.close(); actor = {}; stood.pose = {}; coming = uint32_t(who) << 24; again(); bring(who); }
+    if (who != called) { called = who; complete = false; figure.close(); actor = small = {}; named = -1; stood.pose = {}; coming = uint32_t(who) << 24; again(); bring(who); }
     const uint32_t is = coming; const size_t loaded = int(is >> 24) == who ? is & 0xFFFFFF : 0; if (complete || !loaded) return;
     if (!figure.here() && figure.open(shelf, size, loaded)) again();
     if (figure.here() && loaded >= size) { complete = true; greetAt = now | 1; } }
@@ -776,7 +805,7 @@ private:
   Colour wool() const { return cloth(choice.soul); } Colour moss() const { return mix(wool(), 0, .42f); }
   uint32_t stirAt = 0; static constexpr uint32_t PATIENCE = 10000; // since when nothing has happened, and how long it waits until it sits down
   int wants(uint32_t now) { // what it does at this moment
-    const int does = busy_(now); if (does >= 0 || !stirAt || finger.down) stirAt = now | 1; if (does >= 0) return does;
+    const int does = busy_(now); if (does >= 0 || !stirAt || finger.down || choosing) stirAt = now | 1; if (does >= 0) return does;
     if (!faces && int32_t(now - openUntil) > 240000) return Figure::SLEEPS; if (finger.down) return Figure::REST;
     if (ago(stirAt, now) > PATIENCE) return Figure::SITS;
     const uint32_t slot = now / 2700, r = (slot * 2654435761u) >> 9; if (now % 2700 > 1700) return Figure::REST; // now and then it looks somewhere
@@ -785,7 +814,7 @@ private:
     if (dizzyAt && ago(dizzyAt, now) < DIZZY && !talking) return Figure::DIZZY; if (rang) return Figure::JOY;
     if (talking || mood == "listening") return Figure::LISTENS; if (!ask.empty() || !note.empty()) return Figure::HELLO;
     if (mood == "thinking" && !hidden) return Figure::THINKS; if (!hidden && (mood == "speaking" || mood == "answering")) return Figure::SPEAKS;
-    if (greetAt && ago(greetAt, now) < 2300) return Figure::HELLO; if (liftAt && ago(liftAt, now) < 1200) return Figure::CURIOUS;
+    if (petAt && ago(petAt, now) < 1300) return Figure::JOY; if (greetAt && ago(greetAt, now) < 2300) return Figure::HELLO; if (liftAt && ago(liftAt, now) < 1200) return Figure::CURIOUS;
     return mood == "done" && !hidden && ago(moodAt, now) < 4000 ? int(Figure::GLAD) : -1; }
   bool swings(uint32_t now) { // it is soft: it leans when the pendant is moved, and gives way under a finger
     const float dt = std::min<uint32_t>(now - stood.at, 60) / 1000.f; if (!stood.at) stood.right = lean.right, stood.up = lean.up; stood.at = now | 1;
@@ -801,6 +830,7 @@ private:
     const bool there = first_ == black() && stood.pose.frame >= 0; const Rows others = there ? dirty : ALL_ROWS; const float passed = stood.at ? now - stood.at : 0; const auto was = stood.pose;
     if (!stood.at || ago(stood.at, now) > 700) stirAt = now | 1; // it has just come into view
     const bool is = figure.here(), moves = is && swings(now); if (is) { const int wish = wants(now); actor.go(figure, std::min(passed, 200.f), complete ? wish : int(Figure::REST), loud); } else stood.at = now | 1;
+    if (const int is_ = actor.plays(); is_ != played) { if (is_ == Figure::SITS && played == Figure::REST) tells(soul().sits, now); else if (is_ == Figure::SITS && played == Figure::SLEEPS) tells(soul().wakes, now); played = is_; }
     stood.pose = {is ? actor.frame(figure) : -1, moves ? int(lroundf(stood.lean)) : 0, moves ? int(lroundf(stood.tall * 128)) * 2 : 256};
     Figure::Part part; if (is) part = figure.differs(was, stood.pose);
     look.waves += ((waves ? 1 : 0) - look.waves) * .3f; if (!waves && look.waves < .03f) look.waves = 0;
@@ -810,18 +840,33 @@ private:
     if (top != stood.top || waved != stood.waves) part.add(TOP - 24, TOP + 8, 90, 376); if (low != stood.low || amber != stood.amber) part.add(BENEATH - 22, BENEATH + 8, 116, 350); stood.top = top; stood.low = low; stood.amber = amber;
     first = black(); live = [this](Canvas &c) { standing(c); }; liveRows = ALL_ROWS; lively = moves || look.waves > 0; dirty |= part.rows; own = others ? 0 : dirty; ownAcross = part.across(); }
   void standing(Canvas &c) const {
-    if (figure.here()) figure.paint(c, stood.pose);
+    if (figure.here()) figure.paint(c, stood.pose); else album.portrait(c, choice.soul, MIDDLE, 222, 44); // until it has come
+    if (choosing && c.sees(196, 270)) for (int by : {-1, 1}) album.portrait(c, choice.soul + by + SOULS, MIDDLE + by * 186, 233, 34); // who stands beside it
     if (c.sees(TOP - 24, TOP + 8)) c.centred(SMALL, TOP, stood.top, INK, stood.waves ? 1 : .8f);
     if (!stood.low.empty() && c.sees(BENEATH - 22, BENEATH + 8)) c.centred(SMALL, BENEATH, stood.low, stood.amber ? AMBER : SOFT);
     if (stood.waves && c.sees(SWING - 23, SWING + 23)) waves(c, wool(), moss(), moss()); }
   void slumbers(uint32_t now) { // on its cable, at night: one small light that breathes, and never stays at one place for long
     const uint32_t minute = now / 60000; const float x = MIDDLE + int(minute * 37 % 81) - 40, y = MIDDLE + int(minute * 53 % 81) - 40, much = .30f + .30f * sinf(now / 900.f); const bool there = first_ == black() && slept;
     dirty |= there ? rows_between(y - 8, y + 8) | (slept != minute + 1 ? ALL_ROWS : 0) : ALL_ROWS; slept = minute + 1; first = black(); liveRows = ALL_ROWS; live = [x, y, much, k = wool()](Canvas &c) { c.disc(x, y, 5, k, much); }; stood.pose = {}; stood.at = 0; }
-  void middle(uint32_t now) { // of the menu: what the finger is on, or the time
-    const std::string is = picked > 0 ? NAMES[picked] : time(now) ? clock(time(now)) : ""; if (is != named || first_ != first) dirty |= rows_between(MIDDLE - 26, MIDDLE + 26); named = is;
-    const uint16_t *under = first; live = [this, under](Canvas &c) { for (int y = c.from; y < c.to; y++) memcpy(c.points + y * c.wide + c.left, under + y * SIDE + c.left, (c.right - c.left) * 2); c.centred(TEXT, MIDDLE + 9, named, picked > 0 ? INK : SOFT); };
-    liveRows = rows_between(MIDDLE - 26, MIDDLE + 26); stood.pose = {}; stood.at = 0; }
-  std::string named;
+  // In the menu it stands in the middle and points at what the finger is on. Left alone it looks around: from one icon to another, a rest in between
+  uint32_t tourAt = 0, tourFrom = 0, stepAt = 0, tourDice = 5; int tourTo = 0;
+  int looks(uint32_t now) {
+    if (!tourAt || named < 0) { tourAt = tourFrom = now | 1; tourTo = 0; } if (ago(tourFrom, now) > 25000) return 0; // nobody chooses: it stands and waits
+    if (ago(tourAt, now) > (tourTo ? 1700u : 1300u)) { tourAt = now | 1; tourDice = tourDice * 1103515245 + 12345; const int one = tourDice >> 16 & 0x7FFF; tourTo = tourTo && one % 4 == 0 ? 0 : 1 + (std::max(tourTo, 1) + 1 + one / 4 % 4) % (PAGES - 1); }
+    return tourTo; }
+  static constexpr float NAME = 338; Actor small; int named = -1;
+  void middle(uint32_t now) {
+    const Rows others = first_ == first && named >= 0 ? dirty : ALL_ROWS; const float passed = stood.at ? now - stood.at : 34; stood.at = now | 1; const auto was = stood.pose; Figure::Part part; int to = -1;
+    if (complete) {
+      const auto &all = figure.clip(Figure::POINTS), &one = figure.clip(Figure::SMALL); const int n = all.round; const bool aims = was.frame >= all.first && was.frame < all.first + n;
+      if (picked > 0) tourAt = 0;
+      if (const int one_ = picked > 0 ? picked : looks(now); one_ > 0) { const int aim = (one_ - 1) * n / (PAGES - 1); int from = aims ? was.frame - all.first : aim, by = ((aim - from) % n + n) % n; if (by > n / 2) by -= n; const bool slow = picked <= 0 && ago(stepAt, now) < 60; if (by && !slow) stepAt = now | 1; from += slow ? 0 : std::clamp(by, picked > 0 ? -2 : -1, picked > 0 ? 2 : 1); to = all.first + (from + n) % n; }
+      else { small.go(figure, std::min(passed, 200.f), Figure::REST, 0); const int f = small.frame(figure), rest = figure.clip(Figure::REST).first + figure.clip(Figure::REST).round; to = one.first + (f >= rest && (f - rest) % 2 ? one.round : 0); }
+      stood.pose = {to, 0, 256}; part = figure.differs(was.frame >= all.first ? was : Figure::Pose{}, stood.pose); }
+    else stood.pose = {};
+    const int name = std::max(picked, 0); const std::string low = name ? NAMES[name] : time(now) ? clock(time(now)) : ""; if (low != stood.low || named != name) part.add(NAME - 24, NAME + 12, 146, 322); stood.low = low; named = name; stood.top = "";
+    const uint16_t *under = first; live = [this, under](Canvas &c) { for (int y = c.from; y < c.to; y++) memcpy(c.points + y * c.wide + c.left, under + y * SIDE + c.left, (c.right - c.left) * 2); if (figure.here()) figure.paint(c, stood.pose); c.centred(TEXT, NAME, stood.low, named > 0 ? INK : SOFT); };
+    liveRows = rows_between(124, 354); dirty |= part.rows; own = others ? 0 : dirty; ownAcross = part.across(); }
   static constexpr const char *NAMES[PAGES] = {"Home", "Mouse", "Claude", "Today", "Music", "Light", "Timer", "Record", "Settings", "Mood"};
   void thin(Canvas &c) const { // icons of one thin line. What is picked lies on a full, quiet colour
     for (int n = 1; n < PAGES; n++) {
@@ -1167,9 +1212,10 @@ private:
         break;
       }
       case MUSIC: {
-        const bool plays = number(music, 0);
-        centredLines(c, TEXT, part(music, 1).empty() ? "Nothing plays" : part(music, 1), part(music, 2).empty() ? 160 : 134, 310, 2, INK, 36);
-        if (!part(music, 2).empty()) c.centredBrief(SMALL, 196, part(music, 2), 300, SOFT);
+        const std::string &is = song(); const bool plays = number(is, 0), turns = phoneHere && phoneLoud >= 0 && loudAt && ago(loudAt, now) < 1600;
+        const std::string below = turns ? "Volume " + std::to_string(phoneLoud) + "%" : !part(is, 2).empty() ? part(is, 2) : phoneHere ? "iPhone" : "";
+        centredLines(c, TEXT, part(is, 1).empty() ? "Nothing plays" : part(is, 1), below.empty() ? 160 : 134, 310, 2, INK, 36);
+        if (!below.empty()) c.centredBrief(SMALL, 196, below, 300, SOFT);
         c.glass(MIDDLE, 272, 92, 92, 46, MINT, 1.5f); c.glass(118, 272, 72, 72, 36); c.glass(348, 272, 72, 72, 36);
         if (plays) { c.line(222, 256, 222, 288, 4.5f, INK); c.line(244, 256, 244, 288, 4.5f, INK); } else play(c, 236, 272, 17, 1);
         play(c, 343, 272, 11, 1); c.line(360, 262, 360, 282, 2.5f, INK); play(c, 123, 272, 11, -1); c.line(106, 262, 106, 282, 2.5f, INK);
@@ -1196,10 +1242,11 @@ private:
       }
       case SETTINGS: { // two bars to pull, four buttons, and what the battery does
         c.centred(SMALL, 74, "Settings", SOFT);
-        bar(c, LOUD_Y, choice.loud, "Volume"); bar(c, SHINE_Y, shine(), "Brightness");
+        bar(c, LOUD_Y, choice.loud, "Volume"); bar(c, SHINE_Y, shine(), choice.sun ? "Vivid" : "Brightness");
         const float a = LOUD_Y, x = MIDDLE - 132; // a loudspeaker and a sun
         c.block(x - 5, a, 7, 10, 2, INK); c.line(x - 3, a, x + 3, a - 7, 1.6f, INK); c.line(x - 3, a, x + 3, a + 7, 1.6f, INK); c.line(x + 3, a - 7, x + 3, a + 7, 1.6f, INK); if (choice.loud) c.arc(x + 3, a, 9, 1.4f, 50, 130, INK); else c.line(x + 8, a - 4, x + 15, a + 4, 1.4f, INK);
-        c.disc(x, SHINE_Y, 5, INK); for (int i = 0; i < 8; i++) c.line(x + 9 * cosf(i * .7854f), SHINE_Y + 9 * sinf(i * .7854f), x + 12 * cosf(i * .7854f), SHINE_Y + 12 * sinf(i * .7854f), 1.2f, INK);
+        { const Colour k = choice.sun ? 0x131512 : INK; if (choice.sun) c.disc(x, SHINE_Y, 19, AMBER);
+        c.disc(x, SHINE_Y, 5, k); for (int i = 0; i < 8; i++) c.line(x + 9 * cosf(i * .7854f), SHINE_Y + 9 * sinf(i * .7854f), x + 12 * cosf(i * .7854f), SHINE_Y + 12 * sinf(i * .7854f), 1.2f, k); }
         auto pill = [&](int side, float y, const std::string &words, bool on) { c.glass(MIDDLE + side * 84, y, 158, 52, 26, on ? MINT : GLASS, on ? 1.6f : 1); c.centred(SMALL, y + 8, words, on ? MINT : INK, 1, MIDDLE + side * 84); };
         pill(-1, 252, choice.buzz ? "Buzz on" : "Buzz off", choice.buzz); pill(1, 252, board.echo == 1 ? "Speak now" : board.echo == 2 ? "Playing" : "Hear me", board.echo);
         pill(-1, 312, choice.voice ? "Voice on" : "Voice off", choice.voice); pill(1, 312, choice.stay < 60 ? "Dark " + std::to_string(choice.stay) + " s" : "Dark " + std::to_string(choice.stay / 60) + " min", false);

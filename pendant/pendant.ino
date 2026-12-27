@@ -16,6 +16,7 @@
 #include "touch.h"
 #include "days.h"
 #include "mouse.h"
+#include "apple.h"
 
 SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 
@@ -39,6 +40,7 @@ QueueHandle_t touches; TaskHandle_t feels_ = nullptr; // fingers on their way to
 volatile bool padOn = false, padMoves = false;     // the mouse's page is open; its hand moves
 volatile uint16_t mac = 0xFFFF;                    // the computer whose mouse this is
 String macIs; std::vector<String> knew_;           // its address; who was known before one was looked for
+Songs songs; // what plays on the paired iPhone
 volatile bool macNew = false, again = false; // it was just added; the radio may call out once more
 volatile uint32_t macFrom = 0; bool isMouse = false; // it is looked for since then; the radio says that this is a mouse too
 volatile uint16_t phone = 0xFFFF;
@@ -367,9 +369,13 @@ void openAir() {
   });
   if (macFrom || macIs.length()) openMouse(); // after the others, so that their places stay the ones the phone knows
   server.start();
-  BLEAdvertising sign = BLE.getAdvertising();
-  sign.addServiceUUID(SERVICE);
-  if (isMouse) { sign.addServiceUUID(BLEUUID::from16(0x1812)); sign.setAppearance(0x03C2); }
+  songs.begin();
+  // It says that it would like the phone's music. iOS then offers it in its own Bluetooth settings, and comes back to it by itself, also without Cauta's app
+  BLEAdvertising sign = BLE.getAdvertising(); BLEAdvertisementData says, more;
+  static const uint8_t wantsMusic[18] = {17, 0x15, 0xDC, 0xF8, 0x55, 0xAD, 0x02, 0xC5, 0xF4, 0x8E, 0x3A, 0x43, 0x36, 0x0F, 0x2B, 0x50, 0xD3, 0x89};
+  says.setFlags(BLEAdvFlag::GeneralDisc | BLEAdvFlag::BrEdrNotSupported); says.addServiceUUID(SERVICE); if (isMouse) { says.addServiceUUID(BLEUUID::from16(0x1812)); says.setAppearance(0x03C2); }
+  more.addRaw(wantsMusic, sizeof wantsMusic); more.setName("Cauta", false);
+  sign.setAdvertisementData(says); sign.setScanResponseData(more);
   sign.setInterval(200, 400);
   sign.start();
 }
@@ -468,7 +474,7 @@ void setup() {
   if (run.magic && !run.why) { run.why = startedBy | 0x80; run.on = powerOn; run.off = powerOff; kept.putBytes("run", &run, sizeof run); } // that run ended with this start
   face.board.weak = run.magic && run.why == 0x81 && !run.power && run.seconds < 60 && run.millivolts > 3700; // it had all its voltage, and then nothing: a plug, a wire, or the battery's own protection
   echoed = (int16_t *)heap_caps_calloc(ECHO, 2, MALLOC_CAP_SPIRAM);
-  face.choice.voice = kept.getBool("voice", true); face.choice.light = kept.getInt("light", 200); face.choice.loud = kept.getInt("loud", 70); face.choice.stay = kept.getInt("stay", 60);
+  face.choice.voice = kept.getBool("voice", true); face.choice.light = kept.getInt("light", 200); face.choice.sun = kept.getBool("vivid", true); face.choice.loud = kept.getInt("loud", 70); face.choice.stay = kept.getInt("stay", 60);
   face.choice.air = kept.getBool("air", true); face.choice.pace = kept.getInt("pace", 1); face.choice.buzz = kept.getBool("buzz", true); face.choice.soul = constrain(kept.getInt("soul", 0), 0, SOULS - 1);
   macIs = kept.getString("mac", ""); if (kept.getBool("find", false)) { kept.remove("find"); macFrom = millis() | 1; face.show("mouse"); }
   if (kept.getBytes("zero", air.zero, sizeof air.zero) == sizeof air.zero) air.known = true;
@@ -476,6 +482,7 @@ void setup() {
   face.obeys = [](const std::string &words) { xSemaphoreTake(remotes, portMAX_DELAY); const bool was = mac != 0xFFFF && remote.obey(words); xSemaphoreGive(remotes); return was; };
   shaker.begin(); pinMode(SEAT, INPUT_PULLUP); face.shake = [](int how) { shaker.go(how); };
   face.findMac = [] { kept.putBool("find", true); delay(100); ESP.restart(); }; // the radio learns to be a mouse only when it starts
+  face.sings = [](int one) { return songs.press(one); };
   face.louder = [] { sounds.volume(face.choice.loud * 85 / 100); }; // above that this small loudspeaker rattles
   face.sound = [](int what) { if (what == 1) chime = CHIME; else if (!echo && echoed && !open_) echo = 1; };
   face.say = tell;
@@ -484,7 +491,7 @@ void setup() {
     kept.putBool("air", face.choice.air); kept.putInt("pace", face.choice.pace); kept.putBool("buzz", face.choice.buzz);
     static int soul = -1; if (soul != face.choice.soul) { soul = face.choice.soul; kept.putInt("soul", soul); tellNow = true; } // Cauta hears at once who it is now
     static int was = -1;
-    kept.putInt("light", face.choice.light); kept.putInt("loud", face.choice.loud); kept.putInt("stay", face.choice.stay);
+    kept.putInt("light", face.choice.light); kept.putBool("vivid", face.choice.sun); kept.putInt("loud", face.choice.loud); kept.putInt("stay", face.choice.stay);
     if (was != face.choice.voice) { was = face.choice.voice; kept.putBool("voice", face.choice.voice); tell(face.choice.voice ? "voice on" : "voice off"); }
   };
   face.record = [](bool on) {
@@ -546,7 +553,7 @@ void own(const std::string &order) { // from try_board.py: to try the board
   else if (order == "!load") { // can the battery carry the board? For a second and a half the cable gives only 100 mA, and the battery has to help. begin() sets it back, also after a fall
     const int most = get(POWER, 0x16), least = get(POWER, 0x15), light = face.choice.light; std::string all = "load was=" + std::to_string(most) + "/" + std::to_string(least);
     auto look = [&](const char *when, int n) { all += std::string(" ") + when; int low = 9999; for (int i = 0; i < n; i++) { delay(20); low = min(low, power.millivolts()); if (i % 10 == 9) { all += "," + std::to_string(low) + "/" + std::to_string(get(POWER, 0x01) >> 5 & 3); low = 9999; } } };
-    look("cable", 20); screen.light(255); screen.show([](uint16_t *out, const Piece &p) { memset(out, 255, p.rows * (p.x1 - p.x0) * 2); }, ALL_ROWS); look("white", 30); // /1: it charges, /2: the battery gives
+    look("cable", 20); screen.light(255, true); screen.show([](uint16_t *out, const Piece &p) { memset(out, 255, p.rows * (p.x1 - p.x0) * 2); }, ALL_ROWS); look("white", 30); // /1: it charges, /2: the battery gives
     put(POWER, 0x16, most & 0xF8); put(POWER, 0x15, least | 0x0F); look("held", 60); shaker.go(Face::CALL); look("motor", 20); put(POWER, 0x15, least); put(POWER, 0x16, most); screen.light(light); face.fresh = true; look("cable", 20); all += "\n"; write((const uint8_t *)all.data(), all.size()); }
   else if (order.rfind("!alone ", 0) == 0) { aloneUntil = millis() + constrain(atoi(order.c_str() + 7), 1, 120) * 1000 | 1; aloneWas = get(POWER, 0x16) << 8 | get(POWER, 0x15); unplugged = true; put(POWER, 0x16, aloneWas >> 8 & 0xF8); put(POWER, 0x15, aloneWas | 0x0F); } // as if the cable was pulled out: the battery carries it for so many seconds
   else if (order == "!run") { const std::string words = runWords() + "\n"; write((const uint8_t *)words.data(), words.size()); }
@@ -580,8 +587,9 @@ void own(const std::string &order) { // from try_board.py: to try the board
     { const std::string is = "glass shows " + face.over_() + "\n"; write((const uint8_t *)is.data(), is.size()); } // what the chips of the screen and of the power say
     auto line = [](const std::string &words) { const std::string all = "glass " + words + "\n"; write((const uint8_t *)all.c_str(), all.size()); };
     char words[120];
-    snprintf(words, sizeof words, "refused=%d why=%d bright=%d waited %lu us", screen.refused, screen.why, face.brightness(millis()), (unsigned long)screen.waited); line(words);
+    snprintf(words, sizeof words, "refused=%d why=%d bright=%d vivid=%d waited %lu us", screen.refused, screen.why, face.brightness(millis()), screen.sun, (unsigned long)screen.waited); line(words);
     snprintf(words, sizeof words, "held up=%.2f right=%.2f front=%.2f %s", held[0], held[1], held[2], face.held().c_str()); line(words);
+    snprintf(words, sizeof words, "iphone paired=%d music=%d song=%u loud=%d", phone != 0xFFFF, songs.where(), unsigned(face.phoneSong.size()), face.phoneLoud); line(words);
     snprintf(words, sizeof words, "radio mouse=%d mac=%d known=%d looks=%d connected=%u bonds=%u calls=%d", isMouse, mac != 0xFFFF, macIs.length() > 0, macFrom > 0, unsigned(server.getConnectedCount()), unsigned(BLE.getSecurity().getBondedDevices().size()), BLE.getAdvertising().isAdvertising()); line(words);
     snprintf(words, sizeof words, "memory inside=%u biggest=%u least=%u outside=%u", unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), unsigned(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), unsigned(heap_caps_get_free_size(MALLOC_CAP_SPIRAM))); line(words);
     const int awake = screen.beats(); screen.sleeps(true); const int asleep = screen.beats(); screen.sleeps(false);
@@ -711,7 +719,8 @@ void loop() {
     if (watched) { char words[150]; snprintf(words, sizeof words, "picture rows=%d ring=%d compose=%lu show=%lu since=%lu waited=%lu torn=%d part=%lu\n", __builtin_popcountll(face.changed), face.ringMoved, (unsigned long)(from - began), (unsigned long)spent, (unsigned long)(began - before), (unsigned long)(face.changed ? screen.waited : 0), face.changed && screen.crossed, (unsigned long)(face.changed ? screen.spent : 0)); write((const uint8_t *)words, strlen(words)); }
     before = began;
   }
-  screen.light(face.brightness(now));
+  screen.light(face.brightness(now), face.vivid(now));
+  songs.turn(phone, now); { std::string words; int much; if (songs.news(words, much)) face.phoneSings(songs.here(), words, much, now); }
 
   static uint16_t knew = 0xFFFF;
   if (knew != phone) { knew = phone; told = now - 60000; } // a phone that has just come hears at once how it is

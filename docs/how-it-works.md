@@ -45,15 +45,23 @@ Measured on the board, pictures a second: at rest 30 (only the ring is sent; mor
 - Only rows that changed are drawn and sent (`Rows`, `choose` in `paint.h`).
 - The big memory is slow, so what moves with the finger is drawn straight for the screen (`LIVE` in `face.h`).
 - News waits until the finger is gone, and the ring stands still.
-- The figures are not worked out on the board. `python3 figure/pack.py` draws about 200 pictures of each one's movements in 3D on a Mac (all eight: some minutes) and packs them into `build/figures.all`, about 12 MB; `flash.sh` writes that to its own part of the flash (`partitions.csv`). The chosen character, up to 4 MB, is unpacked to the big memory by the second core; its resting pictures come first, so it stands there before the rest has arrived. Most pictures hold only what differs from another one, and only the rows and columns that change go to the glass. Leaning and giving way are worked out live, row by row. Between two movements it always passes through its resting pose, or walks from its chair, so nothing jumps.
+- The figures are not worked out on the board. `python3 figure/pack.py` draws 216 pictures of each one's movements in 3D on a Mac (all eight: some minutes) and packs them into `build/figures.all`, about 13 MB; `flash.sh` writes that to its own part of the flash (`partitions.csv`). The chosen character, up to 4 MB, is unpacked to the big memory by the second core; its resting pictures come first, so it stands there before the rest has arrived. Most pictures hold only what differs from another one, and only the rows and columns that change go to the glass. Leaning and giving way are worked out live, row by row. Between two movements it always passes through its resting pose, or walks from its chair, so nothing jumps.
 - Without these pictures there is the face: a ball of glass that is worked out once for each character's colour. Only the rows with eyes, mouth, words and waves are drawn; a lid is the ball's own glass, laid back over the eye.
-- The figure is only at home. It never comes over a page or the menu, and a talk that was left does not come back over what is open.
+- The figure is large at home and small in the middle of the menu, where it looks around and points (18 pictures in a circle, 30 a second). It never comes over a page or a finger by itself, and a talk that was left does not come back over what is open.
 - What changed goes out first and only as wide as it is, then the ring, which nobody sees torn. With the face, the ring comes along with every second picture. Before that, every picture of the calm face was seen half written; now none of 122.
 - Pictures begin only when writing and reading cannot cross, so none is torn. The chip's own beat on GPIO 13 tells when.
 
 `test/look.cpp` checks that this gives the same picture, point for point, as drawing everything anew.
 
 **A trap:** an order to the screen without a value must not carry `SPI_TRANS_USE_TXDATA`. The driver refuses it, and the screen never wakes. `begin()` therefore looks at the beat: 60 a second, none while it sleeps.
+
+## Brightness
+
+The glass runs in the chip's bright mode (`0x66` = 2) with its “sunlight readable enhancement” on high (`0x58` = 6: bit 2 is the switch, 2 is the level). That gives the strong, warm colours. In this mode `0x63` is the brightness, otherwise `0x51`; `light()` sets both. It is the brightness that was chosen, on the battery as well. Six seconds before the dark (on the cable: after ten minutes) it falls to three quarters, in the same mode, because leaving the mode makes the colours dull at once. The small sun in the settings switches the mode.
+
+## The iPhone's music
+
+iOS lets every paired device lead its player: Apple Media Service. `apple.h` looks for that service as soon as the paired iPhone is there, asks to be told about title, artist, state and volume, and writes one byte for each button. So the phone called the pendant, and still answers its questions. If it has no such service, or refuses, the buttons send `music …` to the host as before.
 
 ## Memory
 

@@ -81,7 +81,7 @@ On the cable, lines that begin with `!`.
 | `!shake 0` to `3` | The motor: a tick, listening, done, a call |
 | `!seat` | Is GPIO 17 joined to ground, and where it takes itself to be |
 | `!listen`, `!quiet`, `!tone`, `!chime`, `!echo` | Microphones and loudspeaker |
-| `!glass`, `!lane`, `!watch`, `!speed` | Screen and radio, the fast lane, what pictures cost |
+| `!glass`, `!lane`, `!watch`, `!speed` | Screen, radio and the iPhone's music (3: it answers), the fast lane, what pictures cost |
 | `!touches`, `!hand`, `!turns` | What the touch chip and the movement chip said lately |
 | `!finger x y`, `!two x y x y`, `!up`, `!tilt up right front` | Pretended fingers, pretended position |
 | `!mouse`, `!leave`, `!glide x y`, `!roll points ms`, `!clicks size count ms`, `!type words` | The mouse, without a finger |

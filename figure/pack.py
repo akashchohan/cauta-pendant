@@ -7,7 +7,7 @@ A row: first column, points (u16), where its points are (u32). A point is one by
 import math, struct, sys, zlib
 import numpy as np
 from figure import BUILD, USUAL, WHO, numbers, render
-S = 466; VIEW = dict(span=3.72, cy=.065)
+S = 466; VIEW = dict(span=3.72, cy=.065); SMALL = dict(span=6.0, cy=-.20)
 LEVELS = 7; COLOURS = 150 # fewer colours pack better, and in the pile nobody sees it
 CHAIR, STAND = dict(chair=2.9), 1.75 # where its chair stands, and how far back the figure is when it has just stood up
 # How each stands when it does nothing, and what it does in its own way. All else is in figure.py
@@ -62,6 +62,13 @@ def clips(name):
     floor = lambda i: seat(**{**arm("l", 1.1 + .15 * wave(i, 5), .2, .3), **arm("r", 1.1 - .15 * wave(i, 5), .2, .3), "depth": 1.80, "hop": -.12, "lookx": 1.1 * wave(i, 5), "looky": .8 * math.cos(i * math.tau / 5), "roll": .12 * wave(i, 5), "lean": .02 * wave(i, 5), **oh})
     yield "falls", 1, fall, [floor(i) for i in range(5)], []
     yield "rises", 2, [], [{**between({**own, **floor(0)}, {**own, **stood}, k), **CHAIR, "hop": -.12 * (1 - k) + .05 * math.sin(k * math.pi)} for k in (.35, .75)], []
+    points = [] # in the menu it points at what the finger is on: to all sides, two steps from one to the next
+    for i in range(18):
+        a = i / 18 * math.tau; x, y = math.sin(a), math.cos(a); side = "r" if x >= 0 else "l"; high = math.acos(max(-1, min(1, -y))); near = min(1, abs(x) * 2.2) # high 0: straight down
+        up = .42 + ((min(2.6, max(.55, high)) if y < .8 else 2.5) - .42) * near
+        points.append(like(**arm(side, up, .1 + .25 * (high > 1.8), .10 + .35 * (1 - near)), yaw=-.42 * x, pitch=.17 * y, roll=.06 * x, lookx=.6 * x, looky=.6 * y, glow=.8, awake=1) | SMALL)
+    yield "points", 1, [], points, []
+    yield "small", 0, [], [rest(0) | SMALL], shut
 def make(name="cauta", passes=28):
     clip, rows = [], []
     for title, kind, into, loop, beside in clips(name):
@@ -83,7 +90,7 @@ def make(name="cauta", passes=28):
     base = {}
     seated = mids["sits"][1] + mids["sits"][2] # the same for all that sit
     for title, first, into, loop, kind, beside in clip: # what may lie below each
-        for i in range(into + loop): base[first + i] = [middle] if title not in ("sits", "sleeps", "falls", "rises") and first + i != middle else [seated] if title in ("sits", "sleeps", "falls", "rises") and first + i != seated else []
+        for i in range(into + loop): base[first + i] = [middle] if title not in ("points", "small", "sits", "sleeps", "falls", "rises") and first + i != middle else [seated] if title in ("sits", "sleeps", "falls", "rises") and first + i != seated else []
         for i in range(loop * beside): base[first + into + loop + i] = [first + into + i // beside]
     def spans(a, under=None):
         out = []
