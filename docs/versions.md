@@ -62,6 +62,7 @@ How to put either together: [case/README.md](../case/README.md). The Python that
 - **The mouse** moves only while a thumb holds it, so that the arm can rest. The wheel is at the rim, and a swipe from there leads back.
 - **Music** of a paired iPhone, a timer that is twisted, colours for each lamp, a vivid screen.
 - What is said when nobody is near is kept on the card, for later.
+- **Cauta's eclipse** is a ninth look beside the characters: [what it does](eclipse.png).
 - **Another character rolls in** with the finger instead of jumping, and all pages take its colour. Reminders can be finished or put off, the timer knows work and rest, and there is a page to breathe.
 
 How all of it works inside: [how-it-works.md](how-it-works.md). What was never tried: [What is not done](../README.md#what-is-not-done).

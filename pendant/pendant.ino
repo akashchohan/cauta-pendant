@@ -677,6 +677,10 @@ void own(const std::string &order) { // from try_board.py: to try the board
   else if (order == "!forget") { kept.remove("mac"); BLE.getSecurity().deleteAllBonds(); delay(300); ESP.restart(); }
   else if (order.rfind("!show ", 0) == 0) { face.show(order.substr(6).c_str()); face.wake(millis()); }
   else if (order == "!speed") { // how long the parts of one picture take, in microseconds
+    { // what moves on Home, as it is drawn there: made and sent, only sent, and the slowest of twenty
+      const Rows rows = rows_between(80, 396); const Across across = {74, 392}; uint32_t both = 0, most = 0, sent = 0; for (int i = 0; i < 20; i++) { uint32_t from = micros(); screen.show([](uint16_t *out, const Piece &p) { face.paint(ring, out, p.y, p.rows, p.x0, p.x1); }, rows, false, face.flips(), across, face.side()); from = micros() - from - screen.waited; both += from; most = max(most, from); }
+      for (int i = 0; i < 20; i++) { const uint32_t from = micros(); screen.show([](uint16_t *, const Piece &) {}, rows, false, face.flips(), across, face.side()); sent += micros() - from - screen.waited; }
+      char all[120]; snprintf(all, sizeof all, "speed moving=%lu most=%lu send=%lu who=%s side=%d stack=%u\n", (unsigned long)both / 20, (unsigned long)most, (unsigned long)sent / 20, ALL_SOULS[face.choice.soul].key, face.side(), screen.spare()); write((const uint8_t *)all, strlen(all)); }
     char words_[80]; uint16_t *strip = (uint16_t *)heap_caps_malloc(SIDE * 10 * 2, MALLOC_CAP_INTERNAL); if (!strip) return;
     auto time = [](auto what) { const uint32_t from = micros(); what(); return (unsigned long)(micros() - from); };
     auto all = [](auto what) { for (int y = 0; y < SIDE; y += 10) what(y, min(10, SIDE - y)); };

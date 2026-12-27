@@ -92,7 +92,7 @@ Next time **Call my Mac** is enough. If the computer does not answer within twen
 | Tap while it speaks | You read the answer instead |
 | Tap Cauta, or tap the small circle below | All pages as icons in a circle; it stands in the middle, looks around and points. A tap opens one |
 | Draw a circle with the finger, there or among the characters and colours | A wheel: what lies in the finger's direction is chosen, and Cauta turns with it. Lift the finger, and it opens |
-| Tap Cauta twice | Swipe to the side: another one of the eight rolls in with your finger. A tap keeps it, and every page takes its colour |
+| Tap Cauta twice | Swipe to the side: another one of the eight, or Cauta's eclipse, rolls in with your finger. A tap keeps it, and every page takes its colour |
 | Stroke Cauta to and fro | It is happy, and says so |
 | **Messages:** tap a chat, then hold the glass and speak, or tap the keyboard | The words wait in the field until the arrow is tapped. A swipe to the side goes back |
 | The iPhone rings | It says who. Red declines, green answers; you speak on the iPhone |
@@ -154,7 +154,7 @@ Printable parts, ready projects for Bambu Studio, and the Python that makes ever
 | `pendant/` | The program (an Arduino sketch), its tests, and the scripts that write it to the board |
 | `tools/host.py` | The smallest thing it can talk to |
 | `case/` | Shapes, print files, and how to put it together |
-| `figure/` | How the eight figures are drawn in 3D and packed |
+| `figure/` | How the eight figures are drawn in 3D and packed (the eclipse is drawn on the board itself) |
 | `library/` | Builds Espressif's libraries with sleep switched on, for a longer day on the battery (optional) |
 | `docs/` | [The versions](docs/versions.md), [the line](docs/protocol.md), [how it works inside](docs/how-it-works.md) and [what comes next](docs/next.md), with the plan for a camera |
 | `test.sh` | Every test that needs no board, about 15 seconds |
