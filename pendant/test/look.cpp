@@ -7,6 +7,7 @@
 #include <zlib.h>
 #include "../face.h"
 #include "../touch.h"
+#include "../gauge.h"
 alignas(4) static uint16_t points[SIDE * SIDE];
 static void flipped(uint16_t *points, int count) { for (int i = 0; i < count; i++) points[i] = __builtin_bswap16(points[i]); } // for a file: the screen wants the two bytes the other way round
 static void save(const std::string &name) {
@@ -245,13 +246,29 @@ int main(int, char **argv) {
   { // after a restart: Cauta says done, but the answer was from before. The pages stay, not an empty glass
     Face f = face({"mood rest", "mood done"}); f.show("music"); f.draw(ring, now += 20); if (f.lit() < 5000) { printf("done without an answer covers the pages: %d points\n", f.lit()); wrong++; }
     f.take("answer Here it is.", now); if (!f.reading(now)) { printf("an answer that comes after done is not shown\n"); wrong++; } }
-  { // the settings: two bars that are pulled, four buttons; pulling a bar does not turn the page
+  { // the battery: near the end of charging it is nearly full; without the cable it only falls, slowly, also when a talk pulls the voltage down
+    Gauge g; auto must = [&](bool good, const char *what, int is) { if (!good) { printf("the battery: %s, %d\n", what, is); wrong++; } }; uint32_t t = 1000; int is = g.read(4170, true, false, true, t); must(is > 85 && is < 100, "nearly full while it is charged", is);
+    is = g.read(4190, false, true, true, t += 600000); must(is >= 90, "full", is); for (int i = 0; i < 30; i++) is = g.read(4190, false, true, true, t += 60000); must(is == 100, "not full at the end", is);
+    is = g.read(3600, false, false, false, t += 1000); must(is >= 99, "one low reading empties it", is); int was = is; for (int i = 0; i < 4000; i++) { is = g.read(4150 - i / 5, false, false, false, t += 10000); if (is > was || was - is > 1) must(false, "it jumps", is); was = is; } must(is < 5, "it does not run empty", is);
+    must(g.read(0, false, false, true, t += 1000) == -1, "there is none, and it says", 0); must(fabsf(Gauge::full(3840) - 50) < 1 && Gauge::full(3200) == 0 && Gauge::full(4300) == 100, "the curve", 0);
+    static Life life; for (int i = 0; i < 100; i++) life.add({uint16_t(i), 0, 0, 0, 0}); must(life.count == 96 && life.all[0].millivolts == 4 && life.all[95].millivolts == 99, "the last day", life.count); }
+  { // it speaks: the figure, and before its feet a board with the words of this moment. A finger elsewhere changes nothing, and at the end it is at home. Without a sound the words come by themselves
+    auto talk = [&](Face &f) { f.board.power = true; for (auto one : {"mood listening", "heard Is it cold", "mood thinking", "answer Nine degrees. Take a coat.", "mood answering"}) { f.take(one, now); f.draw(ring, now += 40); } };
+    auto wait = [&](Face &f, int ms, float loud) { for (int i = 0; i < ms; i += 50) { f.board.loud = loud; f.draw(ring, now += 50); } }; auto tap = [&](Face &f, float x, float y) { f.touch(x, y, true, now += 400); f.draw(ring, now += 20); f.touch(x, y, false, now += 60); f.draw(ring, now += 20); };
+    auto must = [&](bool good, const char *what) { if (!good) { printf("an answer: %s\n", what); wrong++; } };
+    { Face f = face({}); talk(f); f.take("mood speaking", now); wait(f, 3000, .05f); f.board.loud = .05f; shot(f, "30-speaks"); must(f.voiced(), "it is not spoken"); if (!movements.empty()) { tap(f, 233, 260); must(f.voiced(), "a finger on it shows the words"); } f.take("mood done", now); wait(f, 3000, 0); shot(f, "30-said"); must(f.voiced() && !f.reading(now), "the words come when it has spoken"); wait(f, 6000, 0); must(f.plain(now) && !f.where(), "it does not go home"); }
+    { Face f = face({}); talk(f); f.take("mood speaking", now); wait(f, 1000, .05f); tap(f, 233, 372); must(f.reading(now), "the board does not open"); f.take("mood done", now); wait(f, 9000, 0); must(f.reading(now), "the words go away while they are read"); shot(f, "30-text"); }
+    { Face f = face({}); talk(f); f.take("mood done", now); wait(f, 4000, 0); must(!f.reading(now), "the words come before the voice had time"); wait(f, 9000, 0); must(f.reading(now), "without a voice there are no words"); }
+    { Face f = face({}); f.board.power = true; for (auto one : {"mood listening", "mood thinking", "answer It rains until six. After that it is dry, but cold, so take the long coat and a scarf with you when you go out tonight. I will tell you when to leave.", "mood answering", "mood speaking", "saying It rains until six."}) { f.take(one, now); f.draw(ring, now += 40); }
+      f.board.loud = .05f; must(f.board_(now) == "It rains until six.", "the board does not follow the voice"); f.take("saying After that it is dry, but cold, so take the long coat and a scarf with you when you go out tonight.", now); const std::string first = f.board_(now); shot(f, "30-board"); wait(f, 5000, .05f); const std::string then = f.board_(now); must(first.rfind("After", 0) == 0 && then != first && then.find("tonight") != std::string::npos, "the board stays behind"); }
+    { Face f = face({}); f.choice.loud = 0; talk(f); must(f.reading(now), "without volume there are no words"); } }
+  { // the settings: two bars that are pulled, three buttons; pulling a bar does not turn the page
     Face f = face({}); std::string did; f.board.battery = 62; f.board.charging = true; f.sound = [&](int n) { did += n == 1 ? "sound;" : "echo;"; }; f.chosen = [&] { did += "kept;"; }; f.show("settings"); f.draw(ring, now += 20); shot(f, "20-settings");
     auto tap = [&](float x, float y) { f.touch(x, y, true, now += 900); f.draw(ring, now += 20); f.touch(x, y, false, now += 60); f.draw(ring, now += 20); };
     f.touch(200, 126, true, now += 900); for (int x = 200; x <= 340; x += 10) { f.touch(x, 128, true, now += 16); f.draw(ring, now); } f.touch(340, 128, false, now += 16); f.draw(ring, now += 20); shot(f, "20-louder");
     if (f.choice.loud < 85 || f.choice.loud > 92 || did != "kept;sound;") { printf("the volume bar: %d %s\n", f.choice.loud, did.c_str()); wrong++; }
     did.clear(); f.touch(330, 190, true, now += 900); for (int x = 330; x >= 60; x -= 10) f.touch(x, 190, true, now += 16); f.touch(60, 190, false, now += 16); f.draw(ring, now += 20); if (f.choice.light != 10 || did != "kept;") { printf("the light bar: %d %s\n", f.choice.light, did.c_str()); wrong++; } // never quite dark
-    did.clear(); tap(150, 252); tap(316, 252); tap(150, 312); tap(316, 312); if (did != "kept;kept;kept;kept;" || f.choice.sun || f.choice.buzz || f.choice.voice || f.choice.stay != 300) { printf("the four buttons: %s %d\n", did.c_str(), f.choice.stay); wrong++; }
+    did.clear(); tap(150, 252); tap(316, 252); tap(233, 312); tap(80, 312); if (did != "kept;kept;kept;" || f.choice.sun || f.choice.buzz || f.choice.stay != 300) { printf("the three buttons: %s %d\n", did.c_str(), f.choice.stay); wrong++; }
     f.choice.light = 200; f.choice.stay = 30; f.board.power = false; f.draw(ring, now += 20); f.draw(ring, now += 28000); if (!f.brightness(now)) { printf("dark too early on the battery\n"); wrong++; } f.draw(ring, now += 3000); if (f.brightness(now)) { printf("bright too long on the battery\n"); wrong++; } }
   { // the mouse: its page, its looks, and the keys that go to the Mac at once. test/mouse.cpp tries what fingers and hand do there
     Face f = face({}); std::string did; f.say = [&](const std::string &w) { if (w.rfind("eyes", 0)) did += w + ";"; }; f.types = [&](const std::string &w) { did += "[" + w + "]"; }; f.findMac = [&] { did += "find;"; };
@@ -302,8 +319,8 @@ int main(int, char **argv) {
     f.show("home"); said.clear(); f.touch(233, 120, true, now += 900); for (int i = 0; i < 50; i++) { f.touch(234, 121, true, now += 16); f.draw(ring, now); } if (said.find("talk 1") == std::string::npos) { printf("holding does not talk\n"); wrong++; } f.touch(234, 121, false, now); }
   { Face f = face({"mood listening", "heard What do I have to do before the workshop closes"}); f.board.loud = .06f; for (int i = 0; i < 12; i++) f.fresh = true, now += 33, f.draw(ring, now), paint(f); shot(f, "03-listening"); }
   shot(face({"mood thinking", "heard What do I have to do before the workshop closes", "doing Looks at your reminders"}), "04-thinking");
-  shot(face({"mood done", "mood thinking", "mood answering", "answer Call them before six about the hinge. Bring the printed ring too, it’s on your desk."}), "05-answer");
-  { Face f = face({"mood thinking", "mood done", "answer The ring holds the glass. The plate behind it keeps the battery off the board, so nothing presses on it.\\n\\nThree things to check before you print:\\n- the size of the magnetic pins\\n- the plug of your converter, from the front of the glass\\n- how thick the chain is, with its small ring at the end\\n\\nPrint the ring first, because it is quick and shows at once whether the glass fits."}); shot(f, "06-long");
+  { Face f = face({"mood done", "mood thinking", "mood answering", "answer Call them before six about the hinge. Bring the printed ring too, it’s on your desk."}); f.choice.loud = 0; shot(f, "05-answer"); }
+  { Face f = face({"mood thinking", "mood done", "answer The ring holds the glass. The plate behind it keeps the battery off the board, so nothing presses on it.\\n\\nThree things to check before you print:\\n- the size of the magnetic pins\\n- the plug of your converter, from the front of the glass\\n- how thick the chain is, with its small ring at the end\\n\\nPrint the ring first, because it is quick and shows at once whether the glass fits."}); f.choice.loud = 0; shot(f, "06-long");
     f.touch(233, 300, true, now); for (int y = 300; y > 120; y -= 20) f.touch(233, y, true, now += 16); f.touch(233, 120, false, now); shot(f, "07-scrolled"); }
   shot(face({"ask 12\tDelete 3 files from Documents?\tDraft one.pages, Draft two.pages"}), "08-ask");
   shot(face({"note Your glasses are at 20%. Time to charge them."}), "09-note");

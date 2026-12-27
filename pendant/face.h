@@ -17,7 +17,7 @@ class Face {
 public:
   // What the board itself knows. battery -1: none. card: free megabytes, -1: no card
   struct { int battery = -1; bool charging = false, power = true, weak = false; int card = -1, unsent = 0; bool cable = false, air = false, busy = false, pocket = false; float loud = 0; uint32_t code = 0; int echo = 0; } board; // echo: 1 it listens for "Hear me", 2 it plays that
-  struct { bool voice = true; int light = 200, loud = 70, stay = 60; bool sun = true; bool air = true; int pace = 1; bool buzz = true; int soul = 0; } choice; // air: the hand moves the pointer, not the finger; pace: 0 slow, 2 fast
+  struct { int light = 200, loud = 70, stay = 60; bool sun = true; bool air = true; int pace = 1; bool buzz = true; int soul = 0; } choice; // air: the hand moves the pointer, not the finger; pace: 0 slow, 2 fast
   // The computer whose mouse this is. mac: 0 none yet, 1 one is being looked for, 2 it is known but not here, 3 it is here
   int mac = 0;
   std::function<void(const std::string &)> types = [](const std::string &) {};
@@ -49,13 +49,15 @@ public:
       if (words == mood) return;
       if (words == "listening" || (words == "thinking" && (mood == "rest" || mood == "done"))) aside = false; // a new talk
       if (words == "listening" || words == "thinking" || words == "answering" || words == "speaking") { if (!aside) { if (hidden) scroll = 0; hidden = false; } note.clear(); wake(now); }
-      if (words == "thinking") { scroll = 0; answer.clear(); reads = false; }
+      if (words == "thinking") { scroll = 0; answer.clear(); reads = false; voiceAt = voiceFrom = 0; saying.clear(); }
+      if (words == "rest") now_ = false; else if (words != "done") now_ = true;
       if (first_ever && words == "done") hidden = true; // an old answer
       if (words == "rest" && (mood == "listening" || mood == "thinking") && heard.empty()) homeAt = now | 1; // nothing was heard: no message, only how to do it, for a moment
       mood = words; moodAt = now;
     }
     else if (name == "typed") { if (mousing) { if (!typing && obeys(words)) { buzz(FINE); return; } types(words + " "); lately(words + " "); } else if (typing) { if (!typed.empty() && typed.back() != ' ') typed += ' '; typed = (typed + words).substr(0, MOST_TYPED); mark(sheets[3], ALL_ROWS); } return; }
     else if (name == "heard") heard = words;
+    else if (name == "saying") { saying = words; sayingAt = now | 1; return; } // the sentence that is heard from now on
     else if (name == "doing") doing = words;
     else if (name == "answer") {
       answer = words; wrapped.clear();
@@ -211,7 +213,22 @@ public:
   // ---- Every moment ----
   bool quiet() const { return hidden || mood == "rest" || (mood == "done" && answer.empty()); } // done, but its words are not here: they were from before a restart
   bool plain(uint32_t) const { return !board.code && ask.empty() && note.empty() && (typing || mousing ? !talking || dictates : !talking && quiet()); } // the pages are in view
-  bool voiced() const { return choice.voice && !reads && !hidden && (mood == "answering" || mood == "speaking"); } // it speaks with its face. A tap shows the words instead
+  bool speaks() const { return choice.loud > 0; } // there is no switch that could be hit by mistake: without any volume the words are shown
+  bool voiced() const { return speaks() && !reads && !hidden && (mood == "answering" || mood == "speaking" || (mood == "done" && now_ && !answer.empty())); } // it speaks with its face. The board before its feet shows what it says; a tap there makes it large
+  // It said everything: then it is at home again. No sound came, because the computer that makes the voice is away: the words are shown, so no answer is lost
+  void spoken(uint32_t now) {
+    if (!voiced()) return;
+    if (!talking && board.loud > .002f) voiceAt = now | 1, voiceFrom = voiceFrom ? voiceFrom : voiceAt;
+    if (!voiceAt && ago(moodAt, now) > SILENT) { reads = true; scroll = 0; again(); }
+    else if (voiceAt && mood == "done" && ago(voiceAt, now) > STAYS && ago(moodAt, now) > STAYS) { hidden = true; homeAt = 0; again(); }
+  }
+  static constexpr uint32_t SILENT = 12000, STAYS = 6000;
+  std::string board_(uint32_t now) { // two lines of what is heard at this moment. Without `saying` it follows the whole answer, as fast as people talk
+    const std::string &text = saying.empty() ? answer : saying; if (text != boardOf) boardOf = text, boardLines = lines_of(SMALL, text, 256);
+    const uint32_t from = saying.empty() ? voiceFrom : sayingAt; float left = from ? ago(from, now) * .0155f : 0; size_t one = 0;
+    while (one + 1 < boardLines.size() && left > boardLines[one].size()) left -= boardLines[one++].size() + 1;
+    one &= ~size_t(1); return one < boardLines.size() ? boardLines[one] + (one + 1 < boardLines.size() ? "\n" + boardLines[one + 1] : "") : ""; }
+  std::string saying, boardOf; std::vector<std::string> boardLines; uint32_t sayingAt = 0, voiceFrom = 0;
   bool reading(uint32_t) const { return !voiced() && !board.code && ask.empty() && note.empty() && !talking && !quiet() && (mood == "answering" || mood == "speaking" || mood == "done"); }
   bool asleep(uint32_t now) const { return int32_t(now - awakeUntil) >= 0 && !busy(); }
   bool busy() const { return rang || talking || board.code || !ask.empty() || (!hidden && (mood == "listening" || mood == "thinking" || mood == "answering" || mood == "speaking")); }
@@ -282,7 +299,7 @@ private:
     arrives(now); moments(now);
     if (finger.down && onIt(finger.x0, finger.y0) && !finger.woke && !finger.moved && !finger.strayed && !talking && int32_t(now - finger.since) > HOLD && ask.empty() && note.empty() && !board.code) begin(now);
     if (finger.keys && !talking) held(now);
-    ticks(now); if (rang) rings(now);
+    ticks(now); if (rang) rings(now); spoken(now);
     if (lightCame && !(finger.down && (finger.onArc || finger.picks)) && !(turned && now - turned <= 2500)) { lightCame = false; shine(lightNews, lampsNews); } // what the lamps say, once the finger has done
     if (keyAt && !talking && now - keyAt > 350) begin(now);
     if (!plain(now) && finger.picks) { finger.picks = false; sheets[apps ? 4 : page == MOODS ? MOODS % 3 : 0].stale |= pickRows(std::max(picked, 0)) | pickRows(0); picked = -1; }
@@ -395,7 +412,7 @@ private:
     }
     const bool hears = talking || mood == "listening";
     if (!board.code && ask.empty() && note.empty() && (linked(now) || memo) && (hears || mood == "thinking" || voiced())) { // it listens, thinks and speaks with its face
-      head(now, hears ? (heard.empty() ? "Listening" : heard) : mood == "thinking" ? doing : "", hears || mood == "speaking");
+      offers = voiced(); head(now, hears ? (heard.empty() ? "Listening" : heard) : mood == "thinking" ? doing : offers ? board_(now) : "", hears || (offers && !plush() && mood == "speaking")); offers = false;
       if (hears) glide_(1.1f, .25f + loud * .9f, .8f + loud * .3f, 0, soul().below, soul().second); else if (voiced()) glide_(.6f, .2f + loud * .7f, .8f, 0, soul().below, soul().second); else glide_(2.1f, .55f, 1, 1, soul().below, soul().second);
       return true;
     }
@@ -637,7 +654,7 @@ private:
       return;
     }
     if (!note.empty()) { note.clear(); say("seen"); return; }
-    if (!quiet()) { if (mood == "listening") return; if (voiced()) { reads = true; scroll = 0; return; } return dismiss(); }
+    if (!quiet()) { if (mood == "listening") return; if (voiced()) { if (!plush() || y > BOARD - 56) { reads = true; scroll = 0; } return; } return dismiss(); }
     if (y > 402 && fabsf(x - MIDDLE) < 75 && !sub && page != MOODS) return open();
     if (page == HOME) { // one tap opens the icons, a moment later, because two are for choosing who it is
       if (choosing) { choosing = false; return; } if (!plush()) return open();
@@ -676,10 +693,9 @@ private:
       const bool runs = record(!recording);
       if (runs != recording) { recording = runs; recordedFrom = now; }
     } else if (page == SETTINGS && y > 220 && y < 344) {
-      const bool left = x < MIDDLE, above = y < 282;
+      const bool left = x < MIDDLE, above = y < 282; if (!above && fabsf(x - MIDDLE) > 100) return;
       if (above && left) { choice.buzz = !choice.buzz; chosen(); buzz(FINE); }
       else if (above) { choice.sun = !choice.sun; chosen(); buzz(TICK); }
-      else if (left) { choice.voice = !choice.voice; if (!choice.voice) hush(); chosen(); }
       else { choice.stay = choice.stay < 30 ? 30 : choice.stay < 60 ? 60 : choice.stay < 300 ? 300 : 15; chosen(); wake(now); }
       renew(1 << SETTINGS);
     }
@@ -804,7 +820,7 @@ private:
     }
   }
 
-  uint32_t greetAt = 0; bool reads = false;
+  uint32_t greetAt = 0, voiceAt = 0; bool reads = false, now_ = false; // voiceAt: when it was last heard in this answer. now_: the answer is of a talk that I saw begin
   bool tired() const { return board.battery >= 0 && board.battery < 15 && !board.power; }
   uint32_t longAt = 0; // it was left alone for hours, and was woken then
   const char *hello(uint32_t now) const { const int h = time(now) ? time(now) / 3600 % 24 : -1; return !longAt || ago(longAt, now) > 6000 || h < 0 ? soul().hello : h >= 5 && h < 12 ? "Good morning" : h >= 17 && h < 23 ? "Good evening" : soul().hello; }
@@ -832,9 +848,9 @@ public:
   std::string acts() const { char out[90]; snprintf(out, sizeof out, "who=%d whole=%d plays=%d picture=%d lean=%d tall=%d", called, complete, actor.plays(), stood.pose.frame, stood.pose.lean, stood.pose.tall); return out; }
 private:
   static const uint16_t *black() { static const uint16_t none = 0; return &none; } // a page that is black and needs no memory
-  Actor actor; bool poked = false; uint32_t slept = 0;
-  struct { Figure::Pose pose; std::string top, low; bool amber = false, waves = false; float lean = 0, vl = 0, tall = 1, vt = 0, right = 0, up = 0; uint32_t at = 0;  } stood;
-  static constexpr float TOP = 60, BENEATH = 428, SWING = 416; // where its words stand: above it while the waves are below
+  Actor actor; bool offers = false, poked = false; uint32_t slept = 0; // offers: the board with its words
+  struct { Figure::Pose pose; std::string top, low; bool amber = false, waves = false; std::string board; int cell = -1; float lean = 0, vl = 0, tall = 1, vt = 0, right = 0, up = 0; uint32_t at = 0;  } stood;
+  static constexpr float TOP = 60, BENEATH = 428, SWING = 416, BOARD = 372; // where its words stand: above it while the waves are below
   static Colour cloth(int n) { static constexpr Colour ALL[] = {0xA9D6BA, 0xEBA9B5, 0xEBC55F, 0x7F97C6, 0xEA9560, 0x95BFDC, 0xB8A3DF, 0xDFCDA8}; return ALL[n % 8]; } // the colours of their pile
   Colour wool() const { return cloth(choice.soul); } Colour moss() const { return mix(wool(), 0, .42f); }
   uint32_t stirAt = 0; static constexpr uint32_t PATIENCE = 10000; // since when nothing has happened, and how long it waits until it sits down
@@ -870,13 +886,18 @@ private:
     look.waves += ((waves ? 1 : 0) - look.waves) * .3f; if (!waves && look.waves < .03f) look.waves = 0;
     if (look.waves > 0 || stood.waves) { part.add(SWING - 23, SWING + 23, int(MIDDLE - SPAN) - 2, int(MIDDLE + SPAN) + 3); threads(now, SWING, 15); }
     const bool waved = stood.waves; stood.waves = look.waves > 0;
-    const bool amber = rang || !ask.empty() || !note.empty(); const std::string top = waves ? ending(says, 268) : time(now) ? clock(time(now)) : "", low = waves ? "" : is ? ending(says, 210) : soul().name;
-    if (top != stood.top || waved != stood.waves) part.add(TOP - 24, TOP + 8, 90, 376); if (low != stood.low || amber != stood.amber) part.add(BENEATH - 22, BENEATH + 8, 116, 350); stood.top = top; stood.low = low; stood.amber = amber;
+    const bool amber = rang || !ask.empty() || !note.empty(); const std::string top = waves ? ending(says, 268) : time(now) ? clock(time(now)) : "", low = waves || offers ? "" : is ? ending(says, 210) : soul().name;
+    const int cell = !waves && !top.empty() && board.battery >= 0 ? board.battery * 2 + board.charging : -1; // the battery stands beside the time
+    if (const std::string board = offers ? says : ""; board != stood.board) { part.add(BOARD - 46, BOARD + 46, 74, 392); stood.board = board; }
+    if (top != stood.top || waved != stood.waves || cell != stood.cell) part.add(TOP - 24, TOP + 8, 90, 376); stood.cell = cell; if (low != stood.low || amber != stood.amber) part.add(BENEATH - 22, BENEATH + 8, 116, 350); stood.top = top; stood.low = low; stood.amber = amber;
     first = black(); live = [this](Canvas &c) { standing(c); }; liveRows = ALL_ROWS; lively = moves || look.waves > 0; dirty |= part.rows; own = others ? 0 : dirty; ownAcross = part.across(); }
   void standing(Canvas &c) const {
     if (figure.here()) figure.paint(c, stood.pose); else album.portrait(c, choice.soul, MIDDLE, 222, 44); // until it has come
     if (choosing && c.sees(196, 270)) for (int by : {-1, 1}) album.portrait(c, choice.soul + by + SOULS, MIDDLE + by * 186, 233, 34); // who stands beside it
-    if (c.sees(TOP - 24, TOP + 8)) c.centred(SMALL, TOP, stood.top, INK, stood.waves ? 1 : .8f);
+    if (!stood.board.empty() && c.sees(BOARD - 46, BOARD + 46)) { // a small board that stands before its feet
+      c.block(MIDDLE, BOARD, 306, 88, 28, mix(DISC, wool(), .5f)); c.block(MIDDLE, BOARD, 302, 84, 26, DISC); const size_t gap = stood.board.find('\n');
+      if (gap == std::string::npos) c.centred(SMALL, BOARD + 8, stood.board, INK); else c.centred(SMALL, BOARD - 8, stood.board.substr(0, gap), INK), c.centred(SMALL, BOARD + 24, stood.board.substr(gap + 1), INK); }
+    if (c.sees(TOP - 24, TOP + 8)) { const float by = stood.cell < 0 ? 0 : 22; c.centred(SMALL, TOP, stood.top, INK, stood.waves ? 1 : .8f, MIDDLE - by); if (by) battery(c, MIDDLE - by + width_of(SMALL, stood.top.c_str()) / 2 + 26, TOP - 8, stood.cell / 2, stood.cell & 1); }
     if (!stood.low.empty() && c.sees(BENEATH - 22, BENEATH + 8)) c.centred(SMALL, BENEATH, stood.low, stood.amber ? AMBER : SOFT);
     if (stood.waves && c.sees(SWING - 23, SWING + 23)) waves(c, wool(), moss(), moss()); }
   void slumbers(uint32_t now) { // on its cable, at night: one small light that breathes, and never stays at one place for long
@@ -1274,7 +1295,7 @@ private:
         c.centred(SMALL, MOMENT_Y + 8, out, moment ? AMBER : INK);
         break;
       }
-      case SETTINGS: { // two bars to pull, four buttons, and what the battery does
+      case SETTINGS: { // two bars to pull, three buttons, and what the battery does
         c.centred(SMALL, 74, "Settings", SOFT);
         bar(c, LOUD_Y, choice.loud, "Volume"); bar(c, SHINE_Y, shine(), "Brightness");
         const float a = LOUD_Y, x = MIDDLE - 132; // a loudspeaker and a sun
@@ -1283,13 +1304,13 @@ private:
         c.disc(x, SHINE_Y, 5, k); for (int i = 0; i < 8; i++) c.line(x + 9 * cosf(i * .7854f), SHINE_Y + 9 * sinf(i * .7854f), x + 12 * cosf(i * .7854f), SHINE_Y + 12 * sinf(i * .7854f), 1.2f, k); }
         auto pill = [&](int side, float y, const std::string &words, bool on) { c.glass(MIDDLE + side * 84, y, 158, 52, 26, on ? MINT : GLASS, on ? 1.6f : 1); c.centred(SMALL, y + 8, words, on ? MINT : INK, 1, MIDDLE + side * 84); };
         pill(-1, 252, choice.buzz ? "Buzz on" : "Buzz off", choice.buzz); pill(1, 252, choice.sun ? "Vivid on" : "Vivid off", choice.sun);
-        pill(-1, 312, choice.voice ? "Voice on" : "Voice off", choice.voice); pill(1, 312, choice.stay < 60 ? "Dark " + std::to_string(choice.stay) + " s" : "Dark " + std::to_string(choice.stay / 60) + " min", false);
+        pill(0, 312, choice.stay < 60 ? "Dark " + std::to_string(choice.stay) + " s" : "Dark " + std::to_string(choice.stay / 60) + " min", false);
         const int left = untilFull(board.battery); char out[48];
-        if (board.weak) snprintf(out, sizeof out, "Battery let go: check its plug"); else
-        if (board.battery < 0) snprintf(out, sizeof out, "No battery");
+        if (board.battery < 0) snprintf(out, sizeof out, board.weak ? "No battery: check its plug" : "No battery");
+        else if (board.weak) snprintf(out, sizeof out, "%d%%, but check its plug", board.battery); // it broke off a while ago, and has not carried it for a minute since
         else if (!board.charging) snprintf(out, sizeof out, board.power && board.battery > 95 ? "Battery full" : "Battery %d%%", board.battery);
         else if (left < 60) snprintf(out, sizeof out, "%d%%, full in %d min", board.battery, left); else snprintf(out, sizeof out, "%d%%, full in %d h %02d", board.battery, left / 60, left % 60);
-        c.centred(SMALL, 376, out, SOFT);
+        const float by = board.battery < 0 ? 0 : 22; c.centred(SMALL, 376, out, SOFT, 1, MIDDLE + by); if (by) battery(c, MIDDLE + by - width_of(SMALL, out) / 2 - 26, 368, board.battery, board.charging);
         break;
       }
     }

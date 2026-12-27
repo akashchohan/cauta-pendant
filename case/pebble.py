@@ -2,11 +2,11 @@
 """The pendant as a pebble: board, 1100 mAh battery, loudspeaker in its foot, two flush keys, and round 6 mm magnets instead of
 pegs and latches. A cap on your chain completes its round back; without the cap it stands in the dock. Uses the tools in make.py.
 
-    python3 pebble.py        build the parts and check that everything fits
+    python3 pebble.py        build the parts and check that everything fits (with words: only parts with one of them in their name)
 
 Marks behind the numbers: see make.py. Same axes: seen from the back, x right (USB-C side), y up, z from the glass to the wearer.
 """
-import subprocess, tempfile
+import subprocess, sys, tempfile
 from pathlib import Path
 import numpy as np
 import make as m
@@ -32,7 +32,13 @@ BODY_R, SHOULDER = 26.0, 17.4            # design: behind the connector only thi
 BOSS, UP_AT, UP_H = 3.8, (18.1, 23.4), 1.4    # design: the magnets sit in short fat studs. They hold it sideways and cannot snap
 DOWN_AT, DOWN_H, DOWN_R = (17.9, -22.2), 3.2, 3.8
 HOOKS, HOOK = (74, 106), 3.4             # design: two wide hooks at the top of the back, stiff, they never bend
-KEY = (3.5, 1.9, 7.8)        # design: half width, half height, middle
+KEY = (3.5, 1.9, 7.8)        # design: half width, half height, middle of their holes
+KEY_IS, PROUD = (3.4, 1.75), .9          # the keys themselves, a little smaller, so that they slide; they stand out and cannot sink in
+NUB = (7.15, 9.35)           # their tips pass behind the circuit board: the first ones hit its edge and never reached the button
+NUBS = (22.4, 21.9, 21.5)    # how far in the tip is. Where the button's own tip is was never measured (the drawing says 23), so there are three to try
+KEY_OUT, STOP = 28.4, (25.55, 26.75)     # so far they go out, for the glass to pass; then a small strip from behind keeps them in
+WIRE_Z = SP_Z + SPEAKER[2] / 2 - 3.0     # its wire leaves the loudspeaker in the middle of its side: room from here to the back
+CLICK = (.27, 1.1, .8)       # a low ring around the lower studs: how high, how far from their end, how wide. It clicks into the front
 TUNNEL_Z = HOLD_Z + CONN[2] + .9 + k.TUNNEL[1] / 2
 TRAY, ROOM = q.TRAY, w.ROOM
 
@@ -50,7 +56,7 @@ def pebble(x, y, z):
 def capped(x, y, by=0.0): return np.maximum(BODY_R + by - hyp(x, y), SHOULDER + by - y)     # below 0: where the cap is
 def pair(x, y, at): return hyp(np.abs(x) - at[0], y - at[1])
 def hooks(x, y, half): return np.min([np.abs(m.turned(x, y, a)[1]) for a in HOOKS], 0) - half
-def at_keys(x, y): return [m.turned(x, y, a) for a in m.BTN_ANGLE]
+def at_keys(x, y, side=0): return [(*m.turned(x, y, a), s)[:2 + side] for a, s in zip(m.BTN_ANGLE, (1, -1))]     # side: to the middle of the pendant, away from cap and magnets
 
 # ================= the pendant =================
 def front(x, y, z):
@@ -59,9 +65,10 @@ def front(x, y, z):
     d = cut(d, both(capped(x, y), FACE_Z - z))
     d = cut(d, both(r - ROOM, -z), both(r - w.LIP_R - np.maximum(-z, 0), z - .1), both(q.pocket(x, y), TRAY[1] - z))
     d = cut(d, both(rect(y, z - m.USB_Z, 6.7, 3.9, 2.0), 20 - x))
-    for a, c in at_keys(x, y):             # a key slides here; it goes in from inside, before the board
+    for a, c, s_ in at_keys(x, y, 1):      # a key slides here; it goes in from inside, before the board
         tall = np.abs(z - KEY[2]) - KEY[1] - .2
-        d = cut(d, both(np.abs(c) - KEY[0] - .2, tall, 23 - a), both(np.abs(c) - KEY[0] - 1.4, tall, between(a, 23, 27.8)))
+        d = cut(d, both(np.abs(c) - KEY[0] - .2, tall, 23 - a), both(np.abs(c) - KEY[0] - 1.4, tall, between(a, 23, KEY_OUT)))
+        d = cut(d, both(between(c * s_, .3, 4.8), between(a, *STOP), KEY[2] - z))
     for g in m.MIC_ANGLE:
         a, c = m.turned(x, y, g); d = cut(d, both(np.abs(c) - 4.6, between(z, 6.9, 10.3), 23 - a, out + 1.6))
         for b in (-8, 0, 8):
@@ -74,6 +81,9 @@ def front(x, y, z):
     d = cut(d, both(down - DOWN_R - .15, DEEP - DOWN_H - .2 - z), both(down - MAG_R, DEEP - DOWN_H - .2 - MAGNET[1] - z))
     d = cut(d, both(np.abs(x) - SPEAKER[0] / 2 - SNUG[0], between(y, SP_Y, SP_Y + SPEAKER[1] + SNUG[1]), SP_Z - z), both(np.abs(x) - 8, between(y, SP_Y, -22), SP_Z - z))
     d = cut(d, both(between(np.abs(x), 12, DOWN_AT[0]), np.abs(y - DOWN_AT[1]) - DOWN_R - .15, DEEP - DOWN_H - .2 - z))
+    X = np.abs(x)                          # the loudspeaker's wire: from the middle of its side (either one), around the corner, over it, to the inside
+    d = cut(d, both(between(X, 15, 17.4), between(y, SP_Y + 2.4, -25.2), WIRE_Z - z), both((X + y + 9.0) / 2 ** .5, between(X, 13, 17.4), -26 - y, WIRE_Z - z), both(between(X, 7, 14.9), between(y, -26, -23.9), WIRE_Z - z))
+    d = cut(d, both(down - DOWN_R - .15 - CLICK[0], np.abs(z - DEEP + DOWN_H - CLICK[1]) - CLICK[2] / 2 - .1))
     mid = SP_Z + SPEAKER[2] / 2            # seven slots, and a flat channel, so that a table does not close them
     d = cut(d, both(rect(np.abs((x + 1.7) % 3.4 - 1.7), z - mid, .75, 6.5, .75), np.abs(x) - 11.5, y - SP_Y - 1), both(rect(x, z - mid, 60, 7.6), y - FOOT - .8))
     d = cut(d, both(hooks(x, y, HOOK + .3), between(r, 24, 30), between(z, DEEP - 3.9, DEEP - 1.6), -y))
@@ -88,7 +98,7 @@ def tray(x, y, z):                         # keeps board and battery apart; its 
     d = cut(d, both(np.abs(y) - 7.2, 22.8 - x), hyp(x - o.MOTOR_AT[0], y - o.MOTOR_AT[1]) - o.MOTOR[0] / 2 - .2)
     d = cut(d, both(np.abs(y - o.MOTOR_AT[1]) - 1.2, between(x, o.MOTOR_AT[0] - o.MOTOR[0] / 2 - 3, o.MOTOR_AT[0])))
     a = np.degrees(np.arctan2(y, np.abs(x)))
-    return join(d, both(between(r, 22.95, ROOM - .3), np.minimum(np.abs(a - 52.5) - 7.5, np.abs(a + 65) - 12) * .4, between(z, TRAY[0], DEEP - .12)))
+    return join(d, both(between(r, 22.95, ROOM - .3), np.minimum(np.abs(a - 52.5) - 7.5, np.abs(a + 65) - 12) * .4, between(z, TRAY[0], DEEP - .3)))
 
 LETTERS = Path(__file__).parent / 'letters.npz'
 def letters(words='Cauta Labs', wide=35.0, step=.1):      # distance to the letters, in mm; drawn once by macOS, then kept
@@ -114,19 +124,25 @@ def written(x, y, mid):
 def back(x, y, z):
     r = hyp(x, y)
     d = cut(both(pebble(x, y, z) + .05, DEEP + .02 - z), capped(x, y, -.05))
-    d = join(d, both(pair(x, y, DOWN_AT) - DOWN_R, between(z, DEEP - DOWN_H, DEEP + .5)))
+    down = pair(x, y, DOWN_AT); d = join(d, both(down - DOWN_R, between(z, DEEP - DOWN_H, DEEP + .5)))
+    d = join(d, both(down - DOWN_R - CLICK[0] + np.abs(z - DEEP + DOWN_H - CLICK[1]) * .7, np.abs(z - DEEP + DOWN_H - CLICK[1]) - CLICK[2] / 2, 3.2 - down))      # round, so that it goes in and out again
     tooth = np.maximum(both(r - 25.6, between(z, DEEP - 3.6, DEEP - 1.9)), (r - 24.4 + z - DEEP + 1.9) / 2 ** .5)      # flat where it holds would need support: 45 degrees
     d = join(d, both(join(both(r - 24.5, between(z, DEEP - 3.6, DEEP + .5)), tooth), 22.9 - r, hooks(x, y, HOOK), -y))
     d = cut(d, both(pair(x, y, DOWN_AT) - MAG_R, z - DEEP + DOWN_H - MAGNET[1]))
     return cut(d, both(written(x, y, 2.0), END - .45 - z))
 
-def keys(x, y, z):                         # both of them where they sit; the upper one carries a small dot to feel
-    out, tall = outline(x, y) - .35, np.abs(z - KEY[2]) - KEY[1]; d = np.full(np.broadcast(x, y, z).shape, 99.)
+def keys(x, y, z, tip=NUBS[0], marks=1):   # both of them where they sit; the upper one carries a small dot to feel, and lines say how long the tip is
+    out, tall = outline(x, y) - PROUD, np.abs(z - KEY[2]) - KEY_IS[1]; d = np.full(np.broadcast(x, y, z).shape, 99.)
     for n, (a, c) in enumerate(at_keys(x, y)):
-        one = join(both(np.abs(c) - KEY[0], 25 - a, round_both(out, tall, .6)), both(np.abs(c) - KEY[0] - 1.2, tall, between(a, 25.0, 26.2)), both(np.abs(c) - 1.5, tall, between(a, 23.2, 26)))
+        one = join(both(np.abs(c) - KEY_IS[0], 24.7 - a, round_both(out, tall, .8)), both(np.abs(c) - KEY_IS[0] - 1.1, tall, between(a, 24.55, 25.3)), both(np.abs(c) - 1.5, between(z, *NUB), between(a, tip, 25)))
+        for k in range(marks): one = cut(one, both(np.abs(a - 26.4 - 1.1 * k) - .3, np.abs(c) - 1.6, KEY[2] + KEY_IS[1] - .4 - z))
         if not n: one = join(one, both(hyp(c, z - KEY[2]) - .8, out - .35, 27 - a))
         d = join(d, one)
     return d
+def keys_to_try(x, y, z): return join(*(keys(x - 16 * n, y, z, tip, n + 1) for n, tip in enumerate(NUBS)))
+def stops(x, y, z):                        # two small L that go in behind the keys' shoulders, from behind, before the back goes on
+    r = lambda a: between(a, STOP[0] + .15, STOP[1] - .1)
+    return np.min([join(both(between(c * s, .5, 4.6), r(a), between(z, KEY[2] + 2.5, DEEP - .2)), both(between(c * s, 3.7, 4.6), r(a), between(z, KEY[2] + .1, KEY[2] + 3.5))) for a, c, s in at_keys(x, y, 1)], 0)
 
 # ================= the cap on the chain =================
 def studs(d, x, y, z):                     # two magnets that look at the pendant
@@ -180,7 +196,10 @@ NAME = {
     'pebble_tray': (tray, (-26, -26, TRAY[0]), (26, 26, DEEP), .265, m.KEEP),
     'pebble_back': (back, (-A, FOOT, DEEP - 4), (A, 27, END), .2, m.FLIP),
     'pebble_cap': (cap, (-A, 16, HOLD_Z - UP_H), (A, TOP, END), .22, m.FLIP),
-    'pebble_keys': (keys, (-31, -23, 5), (-18, 23, 10.5), .16, m.KEEP),
+    'pebble_keys': (keys_to_try, (-33, -24, 5), (16, 24, 10.5), .16, m.KEEP),
+    'pebble_stops': (stops, (-29, -20, 7), (-17, 20, DEEP), .16, [[0, 0, 1], [0, 1, 0], [-1, 0, 0]]),
+    'pebble_low_front': (lambda x, y, z: both(front(x, y, z), y + 14, 8.5 - z), (-A, FOOT, 8.5), (A, -14, DEEP), .21, m.KEEP),      # its lower end alone: does the back click, has the wire its room
+    'pebble_low_back': (lambda x, y, z: both(back(x, y, z), y + 14), (-A, FOOT, DEEP - 4), (A, -14, END), .2, m.FLIP),
     'pebble_trial': (trial, (-20, -12, 0), (20, 12, 4.2), .2, m.KEEP),
     'pebble_stand': (stand, (-BOX[0], BOX[1], o.SPLIT), (BOX[0], BOX[2], 68), .32, m.KEEP),
 }
@@ -194,8 +213,11 @@ def fits():
     speaker = p(-SPEAKER[0] / 2, SPEAKER[0] / 2, SP_Y + SNUG[1] / 2, SP_Y + SNUG[1] / 2 + SPEAKER[1], SP_Z + .1, SP_Z + .1 + SPEAKER[2])
     mag = lambda at, z0: np.concatenate([d(s * at[0], at[1], MAGNET[0] / 2, z0, z0 + 3.0) for s in (-1, 1)], 1)
     pressed = lambda by: (lambda x, y, z: keys(x, y, z), None)
-    key = o.skin(keys, (-31, -23, 5), (-18, 23, 10.5), .25); ang = np.where(key[1] > 0, m.BTN_ANGLE[0], m.BTN_ANGLE[1])
+    last = lambda *a: keys(*a, NUBS[-1]); key = o.skin(last, (-33, -24, 5), (-16, 24, 10.5), .25); ang = np.where(key[1] > 0, m.BTN_ANGLE[0], m.BTN_ANGLE[1])
     moved = lambda by: np.stack([key[0] + by * np.cos(np.radians(ang)), key[1] + by * np.sin(np.radians(ang)), key[2]])
+    strips = o.skin(stops, (-29, -20, 7), (-17, 20, DEEP), .25)
+    turns = np.array([(15.3, -28.9), (16.3, -28), (16.2, -26.4), (14.2, -24.75), (8, -24.75), (6, -23)]); line = np.concatenate([np.linspace(p, q, 12) for p, q in zip(turns, turns[1:])]); ring_ = np.arange(12) / 1.91
+    wire = np.stack([np.concatenate([np.repeat(side * line[:, 0], 24), ]) for side in (1,)] + [np.repeat(line[:, 1], 24), np.tile(np.concatenate([WIRE_Z + 1 + .6 * np.cos(ring_), WIRE_Z + 2.3 + .6 * np.cos(ring_)]), len(line))]); wire[1] += .6 * np.tile(np.sin(ring_), 2 * len(line))
     against = lambda f, g: (lambda *a: both(f(*a), g(*a)))
     body = np.concatenate([o.skin(front, (-A, FOOT, -w.LIP), (A, TOP, DEEP)), o.skin(back, (-A, FOOT, DEEP), (A, 27, END))], 1)
     ring = np.arange(60) / 9.55
@@ -207,7 +229,8 @@ def fits():
         'loudspeaker': (case, speaker), 'loudspeaker against board': (lambda x, y, z: hyp(x, y) - m.GLASS_R, speaker), 'motor': (case, d(*o.MOTOR_AT, o.MOTOR[0] / 2, TRAY[1] - o.MOTOR[1], TRAY[1])),
         'magnets, pendant top': (front, mag(UP_AT, FACE_Z - UP_H - 3.1)), 'magnets, cap': (cap, mag(UP_AT, HOLD_Z - UP_H + .1)), 'magnets, pendant below': (front, mag(DOWN_AT, DEEP - DOWN_H - 3.3)), 'magnets, back': (back, mag(DOWN_AT, DEEP - DOWN_H + .1)),
         'connector in pendant': (front, half(FACE_Z - CONN[2], FACE_Z)), 'connector in cap': (cap, half(HOLD_Z, HOLD_Z + CONN[2])), 'connector in dock': (lambda *a: stand(*stand_up(*a)), half(HOLD_Z, HOLD_Z + CONN[2])),
-        'keys, resting': (front, key), 'keys, pressed .6': (front, moved(-.6)), 'keys, out for the board': (front, moved(1.45)), 'glass past the open keys': (lambda x, y, z: hyp(x, y) - m.GLASS_R, moved(1.45)), 'key against its switch': (lambda x, y, z: hyp(x, y) - m.BTN_R, key),
+        'keys, resting': (front, key), 'keys, pressed .9': (front, moved(-.9)), 'keys, out for the board': (front, moved(3.0)), 'glass past the open keys': (lambda x, y, z: hyp(x, y) - m.GLASS_R, moved(3.0)), 'keys against the board': (lambda x, y, z: both(hyp(x, y) - m.PCB_R, z - m.PCB_BACK), moved(-.9)),
+        'strips in the front': (front, strips), 'strips against the keys': (last, strips), 'strips against tray': (tray, strips), 'strips against back': (back, strips), 'wire of the loudspeaker': (front, wire),
         'front against back': (against(front, back), p(-29, 29, -35, 29, DEEP - 6, DEEP + 1, .2)), 'front against tray': (against(front, tray), p(-27, 27, -27, 27, 10, DEEP, .25)), 'tray against back': (against(tray, back), p(-27, 27, -27, 27, DEEP - 6, DEEP + 1, .2)),
         'cap against pendant': (against(case, cap), p(-29, 29, 15, 37, FACE_Z - 3, END + 1, .2)), 'back swings open, 6 deg': (swing(np.radians(-6)), o.skin(back, (-A, FOOT, DEEP - 4), (A, 27, END), .25)), 'back swings open, 12 deg': (swing(np.radians(-12)), o.skin(back, (-A, FOOT, DEEP - 4), (A, 27, END), .25)),
         'chain with a 3.8 mm ring': (cap, np.stack([np.repeat(np.linspace(-23, 23, 47), 60), np.tile(CONN_Y + .1 + 1.9 * np.cos(ring), 47), np.tile(TUNNEL_Z + 1.9 * np.sin(ring), 47)])),
@@ -223,5 +246,5 @@ if __name__ == '__main__':
     letters()
     with get_context('fork').Pool(8) as pool:
         after = pool.apply_async(fits)
-        for line in pool.imap(m.build, NAME): print(line, flush=True)
+        for line in pool.imap(m.build, [n for n in NAME if not sys.argv[1:] or any(w in n for w in sys.argv[1:])]): print(line, flush=True)
         after.get()

@@ -17,7 +17,7 @@ def view(yaw, pitch):
     return M([[1, 0, 0], [0, np.cos(b), -np.sin(b)], [0, np.sin(b), np.cos(b)]]) @ Y
 def shift(mesh, x=0, y=0, z=0): return mesh[0] + [x, y, z], mesh[1]
 GLASS = part((lambda x, y, z: m.round_both(m.hyp(x, y) - 23.1, m.between(z, -.55, 1.1), .3), (-25, -25, -.6), (25, 25, 1.2), .3))
-front, tray, back, cap, keys, stand = (part(n) for n in ('pebble_front', 'pebble_tray', 'pebble_back', 'pebble_cap', 'pebble_keys', 'pebble_stand')); base = part('dock_base')
+front, tray, back, cap, stand, stops = (part(n) for n in ('pebble_front', 'pebble_tray', 'pebble_back', 'pebble_cap', 'pebble_stand', 'pebble_stops')); keys = part((p.keys, (-33, -24, 5), (-16, 24, 10.5), .2)); base = part('dock_base')
 def chain(x, y, z):                        # small links on a curve through the cap and up to the neck
     a = np.abs(x); top = p.CONN_Y + .1 + np.maximum(a - 19, 0) ** 1.25 * .95; return hyp3(y - top, z - p.TUNNEL_Z) * .62 - .62 - .22 * np.cos(x * 2.4)
 hyp3 = np.hypot
@@ -42,6 +42,6 @@ draw(img, [(front, O, SAND, .15), (back, O, SAND, .15), (half, O, DARK, .3), (do
 draw(img, [(desk(front), O, SAND, .15), (desk(back), O, SAND, .15), (desk(keys), O, SAND, .15), (desk(GLASS), O, DARK, .5), (stand, O, WHITE, .15), (base, O, WHITE, .15)], view(-26, 12), (330, 1108), 3.7)
 R = turn(-62, 22, False); g = 1
 draw(img, [(front, O, SAND, .15), (keys, O, MINT, .2), (shift(DOWN, z=8), O, SILVER, .6), (shift(board, z=26), O, BOARD, .3), (shift(tray, z=36), O, MINT, .2), (shift(battery, z=44), O, GREY, .3), (shift(speaker, z=26), O, DARK, .5), (shift(back, z=66), O, SAND, .15), (shift(IN_BACK, z=62), O, SILVER, .6)], R, (1080, 960), 3.6)
-caption(330, 748, 'Worn', 'two keys, level with its side'); caption(930, 748, 'From behind', 'the cap on the chain completes it'); caption(1490, 748, 'The cap comes off', 'round 6 mm magnets in short fat studs')
+caption(330, 748, 'Worn', 'two keys that stand out a little'); caption(930, 748, 'From behind', 'the cap on the chain completes it'); caption(1490, 748, 'The cap comes off', 'round 6 mm magnets in short fat studs')
 caption(330, 1165, 'In the dock', 'the same box below as before'); caption(1200, 1165, 'Inside', 'the loudspeaker stands in the foot, its face to the ground')
 save(img, 'pebble.png')

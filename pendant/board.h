@@ -12,6 +12,7 @@
 #include <functional>
 #include "face.h"
 #include "link.h"
+#include "gauge.h"
 
 constexpr int BUS_DATA = 15, BUS_CLOCK = 14, SCREEN_RESET = 39, SCREEN_BEAT = 13, TOUCH_RESET = 40, TOUCH_SAYS = 11, AMPLIFIER = 46, KEY = 0;
 constexpr int CARD_CLOCK = 2, CARD_ORDER = 1, CARD_DATA = 3, CARD_SELECT = 41;
@@ -259,7 +260,8 @@ public:
     change(POWER, 0x41, 0xFF, 0x08); // it notes a short press of the PWR key
     return true;
   }
-  int percent() { return there && (get(POWER, 0x00) & 0x08) ? min(100, get(POWER, 0xA4)) : -1; }
+  Gauge gauge;
+  int percent() { return gauge.read(millivolts(), charging(), (get(POWER, 0x01) & 7) == 4, cable(), millis()); }
   int millivolts() { return there && (get(POWER, 0x00) & 0x08) ? (get(POWER, 0x34) & 0x3F) << 8 | get(POWER, 0x35) : 0; }
   bool charging() { return there && get(POWER, 0x01) >> 5 == 1; }
   bool cable() { return !there || (get(POWER, 0x00) & 0x20); }

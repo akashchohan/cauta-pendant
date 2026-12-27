@@ -9,7 +9,9 @@ Two designs: **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is th
 | You want | Print | Thick | Time, plastic |
 | --- | --- | --- | --- |
 | **Before the pebble: your magnets and loudspeaker** | `print/13-magnet-and-speaker-test-first.3mf` | | 15 min, 3 g |
-| **The pebble: battery, loudspeaker, keys, magnets** | `print/14-pebble.3mf` | 24.6 mm | 95 min, 29 g |
+| **The pebble: battery, loudspeaker, keys, magnets** | `print/14-pebble.3mf` | 24.6 mm | 103 min, 30 g |
+| **Print this first: three lengths of the keys, and the pebble's lower end** | `print/16-keys-and-click-first.3mf` | | 36 min, 6 g |
+| The river stone, the same inside in another outside (`stone.py`, `stone.png`). Print 16 first | `print/17-river-stone.3mf` | 24.6 mm | 115 min, 35 g |
 | **Its dock** (the box below is the old one: if you have it, print `pebble_stand.stl` alone) | `print/15-pebble-dock.3mf` | | 94 min, 37 g |
 | **To try the board in your hand** | `print/1-ring-first.3mf` | | 20 min, 4 g |
 | **To wear it without a battery** | `print/3-wear-now.3mf` | 16.6 mm | 32 min, 9 g |
@@ -36,8 +38,8 @@ A soft stone, 55.8 x 73.4 x 24.6 mm. The loudspeaker stands in its flat foot and
 
 1. **Magnets first, and mind their sides.** Put them all in one row, so that they hold each other, and mark the upper face of each with a pen. In the pendant every mark looks out, in back, cap and dock every mark looks in. A drop of glue, level with the plastic, then let it dry with the parts away from each other. Thinner ones: something flat below.
 2. The connector's half into the top, its wires through the slot to the inside.
-3. Both keys from inside into their holes, the one with the dot above. Push them out as far as they go, or the glass does not pass.
-4. The board from behind, glass first. Then push the keys in and feel their click.
+3. Both keys from inside into their holes, the one with the dot above. There are three lengths, with one, two or three lines on them: begin with one line. Push them out as far as they go, or the glass does not pass.
+4. The board from behind, glass first. Then push the keys in and feel their click. No click: take the next length. Then a small L-shaped strip goes into the slot behind each key and keeps it in.
 5. The loudspeaker into the foot, its open side to the slots. A strip of thin foam behind it stops rattling. Its wire goes past the battery's end to SPK.
 6. The tray with its walls to you, the motor in its hole, then the battery. **Check plus and minus.** Do not squeeze it.
 7. The back: hooks first, then let it fall shut. To open it: a fingernail in the notch of the foot.

@@ -13,6 +13,7 @@ One fact a line: `name words`, ended by a new line. Inside the words `\n` is a n
 | `heard` | words | What you said, while you say it |
 | `doing` | words | What it works on, below your question |
 | `answer` | words | The answer. Lines that begin with `- ` become points |
+| `saying` | words | The sentence that begins to sound now. It stands on the board before the figure |
 | `note` | words, or nothing | A message on top of everything. A tap sends `seen` |
 | `ask` | id, tab, question, tab, more about it | Yes and no |
 | `weather` | degrees, tab, words | Today |
@@ -89,6 +90,7 @@ On the cable, lines that begin with `!`.
 | `!finger x y`, `!two x y x y`, `!up`, `!tilt up right front` | Pretended fingers, pretended position |
 | `!mouse`, `!leave`, `!glide x y`, `!roll points ms`, `!clicks size count ms`, `!type words` | The mouse, without a finger |
 | `!run`, `!unplug`, `!plug` | The last run on the battery; rehearse one |
+| `!life` | What a day without the cable cost: a line for every quarter of an hour, with voltage, percent, and how long it was lit, talked and recorded. The last 24 hours |
 | `!air` | The line to the phone: its speed, what waits, what was lost, how much of a voice came. Without holding anything up, which `!glass` does |
 | `!say WORDS` | Asks that, as if a finger had tapped a suggestion |
 | `!mic 1`, `!mic 0` | Sound on the cable between them is passed on as if it came from the microphone, which stays closed: to try talking with a computer's voice |

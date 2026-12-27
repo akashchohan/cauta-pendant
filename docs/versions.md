@@ -64,3 +64,9 @@ How to put either together: [case/README.md](../case/README.md). The Python that
 - What is said when nobody is near is kept on the card, for later.
 
 How all of it works inside: [how-it-works.md](how-it-works.md). What was never tried: [What is not done](../README.md#what-is-not-done).
+
+## An idea: the river stone
+
+![The river stone from three sides](../case/ideas/river-stone.jpg)
+
+The inside of the pebble in a rounder, lopsided outside, 64 x 78 x 24.6 mm. A computer searched the smallest smooth outline around all parts. The check in `stone.py` finds no collision, but nobody has printed it. [Its parts](../case/stone.png), [print file](../case/print/17-river-stone.3mf), and [five other ideas](../case/ideas/pendant-ideas.jpg), which are only pictures.

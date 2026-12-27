@@ -58,6 +58,7 @@ int16_t *echoed = nullptr; constexpr int ECHO = RATE * 3, CHIME = RATE * 6 / 5;
 #include <freertos/idf_additions.h>
 struct Run { uint32_t magic, seconds; int32_t millivolts, percent; uint8_t dark, power, records, why, on, off; } run = {}; // the last time on the battery, kept where no power is needed
 uint8_t startedBy = 0, powerOn = 0, powerOff = 0; uint32_t aloneUntil = 0; int aloneWas = 0; bool unplugged = false; // unplugged: only pretended, to try the battery's way on the cable
+Life life; // what a day without the cable costs, a line for every quarter of an hour
 std::string runWords();
 volatile bool inMoment = false, turnFile = false; // a moment its owner wants by itself; it is over, so its file may go to Cauta now
 volatile bool soundRests = false; volatile int volts = 0; volatile float hush = 0; // of the battery; how quiet the room is
@@ -526,8 +527,9 @@ void setup() {
   if (kept.getBytes("run", &run, sizeof run) != sizeof run || run.magic != 0xBA77) run = {};
   if (run.magic && !run.why) { run.why = startedBy | 0x80; run.on = powerOn; run.off = powerOff; kept.putBytes("run", &run, sizeof run); } // that run ended with this start
   face.board.weak = run.magic && run.why == 0x81 && !run.power && run.seconds < 60 && run.millivolts > 3700; // it had all its voltage, and then nothing: a plug, a wire, or the battery's own protection
+  if (kept.getBytes("life", &life, sizeof life) != sizeof life || life.magic != 0x11FF || life.count > Life::MOST) life = {};
   echoed = (int16_t *)heap_caps_calloc(ECHO, 2, MALLOC_CAP_SPIRAM);
-  face.choice.voice = kept.getBool("voice", true); face.choice.light = kept.getInt("light", 200); face.choice.sun = kept.getBool("vivid", true); face.choice.loud = kept.getInt("loud", 70); face.choice.stay = kept.getInt("stay", 60);
+  face.choice.light = kept.getInt("light", 200); face.choice.sun = kept.getBool("vivid", true); face.choice.loud = kept.getInt("loud", 70); face.choice.stay = kept.getInt("stay", 60);
   face.choice.air = kept.getBool("air", true); face.choice.pace = kept.getInt("pace", 1); face.choice.buzz = kept.getBool("buzz", true); face.choice.soul = constrain(kept.getInt("soul", 0), 0, SOULS - 1);
   phoneIs = kept.getString("phone", ""); macIs = kept.getString("mac", ""); if (kept.getBool("find", false)) { kept.remove("find"); macFrom = millis() | 1; face.show("mouse"); }
   if (kept.getBytes("zero", air.zero, sizeof air.zero) == sizeof air.zero) air.known = true;
@@ -546,7 +548,7 @@ void setup() {
     static int soul = -1; if (soul != face.choice.soul) { soul = face.choice.soul; kept.putInt("soul", soul); tellNow = true; } // Cauta hears at once who it is now
     static int was = -1;
     kept.putInt("light", face.choice.light); kept.putBool("vivid", face.choice.sun); kept.putInt("loud", face.choice.loud); kept.putInt("stay", face.choice.stay);
-    if (was != face.choice.voice) { was = face.choice.voice; kept.putBool("voice", face.choice.voice); tell(face.choice.voice ? "voice on" : "voice off"); }
+    if (was != face.speaks()) { was = face.speaks(); tell(was ? "voice on" : "voice off"); }
   };
   face.record = [](bool on) {
     if (on && (cardFree < 0 || !clockIs)) return false;
@@ -612,6 +614,7 @@ void own(const std::string &order) { // from try_board.py: to try the board
     look("cable", 20); screen.light(255, true); screen.show([](uint16_t *out, const Piece &p) { memset(out, 255, p.rows * (p.x1 - p.x0) * 2); }, ALL_ROWS); look("white", 30); // /1: it charges, /2: the battery gives
     put(POWER, 0x16, most & 0xF8); put(POWER, 0x15, least | 0x0F); look("held", 60); shaker.go(Face::CALL); look("motor", 20); put(POWER, 0x15, least); put(POWER, 0x16, most); screen.light(light); face.fresh = true; look("cable", 20); all += "\n"; write((const uint8_t *)all.data(), all.size()); }
   else if (order.rfind("!alone ", 0) == 0) { aloneUntil = millis() + constrain(atoi(order.c_str() + 7), 1, 120) * 1000 | 1; aloneWas = get(POWER, 0x16) << 8 | get(POWER, 0x15); unplugged = true; put(POWER, 0x16, aloneWas >> 8 & 0xF8); put(POWER, 0x15, aloneWas | 0x0F); } // as if the cable was pulled out: the battery carries it for so many seconds
+  else if (order == "!life") { char words[80]; for (int i = 0; i < life.count; i++) { const Quarter &one = life.all[i]; snprintf(words, sizeof words, "life %d %dmV %d%% lit=%ds talked=%ds recorded=%ds\n", i, one.millivolts, one.percent, one.lit * 5, one.talked * 5, one.recorded * 5); write((const uint8_t *)words, strlen(words)); } }
   else if (order == "!run") { const std::string words = runWords() + "\n"; write((const uint8_t *)words.data(), words.size()); }
   else if (order == "!chime") chime = CHIME;
   else if (order == "!echo") face.sound(2);
@@ -776,9 +779,14 @@ void loop() {
     if (face.board.power) { if (since && run.magic) { run.why = 0xFF; run.seconds = (now - since) / 1000; kept.putBytes("run", &run, sizeof run); ranTold = false; } since = 0; } // 0xFF: it ran on until the cable came
     else {
       if (!since) { since = now | 1; wrote = 0; }
-      const uint32_t runs = now - since;
+      const uint32_t runs = now - since; if (runs > 60000 && !unplugged) face.board.weak = false; // it carries again
       if (!wrote || now - wrote > (runs < 15000 ? 900 : runs < 180000 ? 5000 : 60000)) { wrote = now | 1; run = {0xBA77, runs / 1000, volts, face.board.battery, uint8_t(face.asleep(now)), uint8_t(unplugged), uint8_t(face.recording), 0, 0, 0}; kept.putBytes("run", &run, sizeof run); }
     }
+  }
+  if (!face.board.power && !unplugged && face.board.battery >= 0) {
+    static uint32_t from = 0, step = 0; static float lit = 0, talked = 0, recorded = 0; if (!from || now - step > 2000) from = now | 1, lit = talked = recorded = 0; // it has just come off the cable
+    const float passed = (now - step) / 5000.f; if (from != (now | 1)) lit += face.asleep(now) ? 0 : passed, talked += open_ || level > .002f ? passed : 0, recorded += face.recording ? passed : 0; step = now;
+    if (int32_t(now - from) > 900000) { life.add({uint16_t(volts), uint8_t(face.board.battery), uint8_t(lit), uint8_t(talked), uint8_t(recorded)}); kept.putBytes("life", &life, sizeof life); from = now | 1; lit = talked = recorded = 0; }
   }
   face.board.echo = echo;
   if (face.board.code != code) { face.board.code = code; face.wake(now); face.fresh = true; }
@@ -811,11 +819,11 @@ void loop() {
     told = now; tellNow = false;
     char words[280];
     snprintf(words, sizeof words, "v=1 pendant battery=%d volt=%.2f charging=%d power=%d card=%d voice=%d link=%s parts=%s touches=%d picture=%lu/%lu frames=%lu lost=%lu memory=%u rec=%d left=%d quiet=%d manner=%s\n", face.board.battery, power.millivolts() / 1000.f, face.board.charging, face.board.power, int(cardFree),
-             face.choice.voice, byCable() ? "cable" : byAir() ? "air" : "none", parts.c_str(), fingers.count, (unsigned long)drew, (unsigned long)spent / 1000, (unsigned long)frames, (unsigned long)lost, unsigned(ESP.getFreeHeap() / 1024), face.recording, int(unsent), int(hush), ALL_SOULS[face.choice.soul].key);
+             face.speaks(), byCable() ? "cable" : byAir() ? "air" : "none", parts.c_str(), fingers.count, (unsigned long)drew, (unsigned long)spent / 1000, (unsigned long)frames, (unsigned long)lost, unsigned(ESP.getFreeHeap() / 1024), face.recording, int(unsent), int(hush), ALL_SOULS[face.choice.soul].key);
     drew = 0; // the slowest picture since the last line
     write((const uint8_t *)words, strlen(words));
     if (airDue && state.getSubscribedCount()) { // short: it has to fit into one packet, or its end is lost. Before the phone listens it is not said, and stays due
-      toldAir = now; snprintf(words, sizeof words, "v=1 pendant battery=%d charging=%d voice=%d link=%s manner=%s card=%d rec=%d left=%d parts=%s\n", face.board.battery, face.board.charging, face.choice.voice, byCable() ? "cable" : "air", ALL_SOULS[face.choice.soul].key, int(cardFree), face.recording, int(unsent), parts.c_str());
+      toldAir = now; snprintf(words, sizeof words, "v=1 pendant battery=%d charging=%d voice=%d link=%s manner=%s card=%d rec=%d left=%d parts=%s\n", face.board.battery, face.board.charging, face.speaks(), byCable() ? "cable" : "air", ALL_SOULS[face.choice.soul].key, int(cardFree), face.recording, int(unsent), parts.c_str());
       state.notify(phone, (const uint8_t *)words, strlen(words)); }
   }
   const bool rests = face.asleep(now) && !face.board.power && !open_ && !inMoment; // it can record like this too

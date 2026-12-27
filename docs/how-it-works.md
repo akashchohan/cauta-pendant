@@ -95,3 +95,11 @@ On a cable the glass stays bright for 2 minutes and half bright until 15. On the
 ## Battery
 
 It charges with at most 400 mA to 4.2 V, so 1100 mAh take about 3 to 3½ hours from empty (calculated). On the battery it writes down now and then how it is, and tells the host when the cable is back (`> run …`). `ended=ff`: it ran until the cable came. `ended=81,…`: it had lost its power.
+
+The power chip's own gauge is not used: it said 61 % while the charger was already in its last phase. `gauge.h` goes by the voltage, slowly, and never up without a cable. How far that is off with this battery is not measured. `!life` tells what a day cost.
+
+The ready-made libraries for this board come without the chip's automatic light sleep and without sleep between two calls of the radio (`CONFIG_PM_ENABLE` and `CONFIG_BT_CTRL_MODEM_SLEEP` are off). So in the dark the processor and the radio stay awake at 80 MHz. Libraries built with both would be the largest step to a longer day.
+
+## When it answers
+
+It speaks unless the volume is 0. Before the figure's feet stands a board with the words that are heard at this moment: the host sends `saying …` when a sentence begins to sound; without it the board follows the answer at the speed of talking. A tap on the board shows the whole answer. If no sound came for 12 seconds, that happens by itself.
