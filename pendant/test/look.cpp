@@ -310,6 +310,16 @@ int main(int, char **argv) {
     f.slumber.sleeps = true; f.fresh = true; if (f.draw(ring, now += 40) || f.brightness(now)) { printf("while its owner sleeps the screen is not dark\n"); wrong++; } f.slumber.sleeps = false;
     f.recording = false; f.fresh = true; if (f.draw(ring, now += 40) || f.brightness(now)) { printf("without a recording the sleeping screen is not dark\n"); wrong++; }
     ring = Ring(); ring.begin(malloc); now = 1000; }
+  if (!movements.empty()) { // Home says how long it records, above the clock. What is only changed there must be what a new picture shows; the figure below moves on
+    Face f = face({}); f.board.power = false; f.recording = true; f.recordedFrom = now - 59 * 60000 - 50000; f.show("home"); std::vector<uint16_t> had;
+    auto same = [&](const char *when) { paint(f); had.assign(points, points + SIDE * SIDE); f.fresh = true; f.draw(ring, now); paint(f); if (memcmp(had.data(), points, 80 * SIDE * 2)) { printf("the recording's time on Home is not drawn whole: %s\n", when); wrong++; } };
+    for (int i = 0; i < 100; i++) if (f.draw(ring, now += 40)) paint(f);
+    same("minutes"); for (int i = 0; i < 200; i++) if (f.draw(ring, now += 40)) paint(f);
+    same("the hour"); shot(f, "31-home-records"); const auto with = had;
+    f.moment = true; f.momentFrom = now; for (int i = 0; i < 9; i++) if (f.draw(ring, now += 40)) paint(f);
+    same("a moment"); f.moment = f.recording = false; for (int i = 0; i < 9; i++) if (f.draw(ring, now += 40)) paint(f);
+    same("nothing"); if (had == with) { printf("Home does not show that it records\n"); wrong++; } shot(f, "31-home");
+    ring = Ring(); ring.begin(malloc); now = 1000; }
   { // a finger that rests a little before it swipes neither talks nor records; one that holds still does talk
     Face f = face({}); std::string said; bool records = false; f.say = [&](const std::string &w) { said += w + ";"; }; f.record = [&](bool on) { return records = on; };
     auto swipe = [&](int rest) { f.touch(330, 226, true, now += 900); for (int i = 0; i < rest; i += 16) { f.touch(330 - (i > 200) * 12, 226, true, now += 16); f.draw(ring, now); } for (int x = 318; x > 150; x -= 14) { f.touch(x, 226, true, now += 16); f.draw(ring, now); } f.touch(150, 226, false, now += 16); f.touch(233, 226, true, now += 40); f.touch(233, 226, false, now += 40); for (int i = 0; i < 60; i++) f.draw(ring, now += 16); };

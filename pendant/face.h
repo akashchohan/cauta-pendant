@@ -315,7 +315,7 @@ private:
       const bool points = records(), stays = wasDark && pointed == points; wasDark = true; pointed = points;
       if (stays || !points) return false;
       for (auto &one : sheets) one.stale = ALL_ROWS;
-      dots = false; live = nullptr; liveRows = 0; dirty = ALL_ROWS; ring.none(); way.at = 0;
+      dots = taped = false; live = nullptr; liveRows = 0; dirty = ALL_ROWS; ring.none(); way.at = 0;
       first = sheet(3, -1, [](Canvas &) {});
       return true;
     }
@@ -336,7 +336,7 @@ private:
     if (!finger.down && speed != 0) { scroll += speed * passed; speed *= expf(-float(passed) / 380); if (fabsf(speed) < .015f) speed = 0; scrolled(); }
     loud += (std::clamp(board.loud * 9, 0.f, 1.f) - loud) * (1 - expf(-float(passed) / 75));
     if (fresh || remake) { for (auto &one : sheets) { one.stale = ALL_ROWS; one.whole &= !remake; } dirty = ALL_ROWS; fresh = remake = false; }
-    live = nullptr; liveRows = 0;
+    live = nullptr; liveRows = 0; taped = false;
 
     if (spark.much > 0) { // a light in the glass under the finger, at once; it goes when the finger goes, or moves on
       if (!finger.down || finger.moved || dark) { spark.much *= expf(-float(passed) / 70); if (spark.much < .04f || dark) spark.much = 0; }
@@ -458,7 +458,7 @@ public:
     if ((dots && y < 428 && y + rows > 396) || (records() && y < 50)) {
       Canvas over{out - y * wide - x0, y, y + rows}; over.left = x0; over.right = x1; over.wide = wide;
       if (dots) for (int n = 0; n < PAGES; n++) { const auto at = seat(n, 10.5f); over.disc(MIDDLE + at[0], 412 + at[1], n == page ? 3.2f : 2, n == page ? MINT : SOFT, n == page ? 1 : .6f); } // the same circle, small: a tap opens it
-      if (records()) over.disc(MIDDLE, 25, moment ? 8 : 6, moment ? AMBER : RED);
+      if (records() && !taped) over.disc(MIDDLE, 25, moment ? 8 : 6, moment ? AMBER : RED);
     }
   }
 
@@ -853,7 +853,7 @@ public:
 private:
   static const uint16_t *black() { static const uint16_t none = 0; return &none; } // a page that is black and needs no memory
   Actor actor; bool offers = false, poked = false; uint32_t slept = 0; // offers: the board with its words
-  struct { Figure::Pose pose; std::string top, low; bool amber = false, waves = false; std::string board; int cell = -1; float lean = 0, vl = 0, tall = 1, vt = 0, right = 0, up = 0; uint32_t at = 0;  } stood;
+  struct { Figure::Pose pose; std::string top, low, tape; bool amber = false, waves = false; std::string board; int cell = -1; float lean = 0, vl = 0, tall = 1, vt = 0, right = 0, up = 0; uint32_t at = 0;  } stood;
   static constexpr float TOP = 60, BENEATH = 428, SWING = 416, BOARD = 372; // where its words stand: above it while the waves are below
   static Colour cloth(int n) { static constexpr Colour ALL[] = {0xA9D6BA, 0xEBA9B5, 0xEBC55F, 0x7F97C6, 0xEA9560, 0x95BFDC, 0xB8A3DF, 0xDFCDA8}; return ALL[n % 8]; } // the colours of their pile
   Colour wool() const { return cloth(choice.soul); } Colour moss() const { return mix(wool(), 0, .42f); }
@@ -893,15 +893,20 @@ private:
     const bool amber = rang || !ask.empty() || !note.empty(); const std::string top = waves ? ending(says, 268) : time(now) ? clock(time(now)) : "", low = waves || offers ? "" : is ? ending(says, 210) : soul().name;
     const int cell = !waves && !top.empty() && board.battery >= 0 ? board.battery * 2 + board.charging : -1; // the battery stands beside the time
     if (const std::string board = offers ? says : ""; board != stood.board) { part.add(BOARD - 46, BOARD + 46, 74, 392); stood.board = board; }
-    if (top != stood.top || waved != stood.waves || cell != stood.cell) part.add(TOP - 24, TOP + 8, 90, 376); stood.cell = cell; if (low != stood.low || amber != stood.amber) part.add(BENEATH - 22, BENEATH + 8, 116, 350); stood.top = top; stood.low = low; stood.amber = amber;
+    if (const std::string tape = taping(now); tape != stood.tape) { part.add(10, TOP + 12, 90, 376); stood.tape = tape; } taped = !stood.tape.empty();
+    if (top != stood.top || waved != stood.waves || cell != stood.cell) part.add(TOP - 24, TOP + 12, 90, 376); stood.cell = cell; if (low != stood.low || amber != stood.amber) part.add(BENEATH - 22, BENEATH + 8, 116, 350); stood.top = top; stood.low = low; stood.amber = amber;
     first = black(); live = [this](Canvas &c) { standing(c); }; liveRows = ALL_ROWS; lively = moves || look.waves > 0; dirty |= part.rows; own = others ? 0 : dirty; ownAcross = part.across(); }
+  bool taped = false; // the red point stands beside how long it records, and not alone
+  std::string taping(uint32_t now) const { return recording && !moment && records() ? lasts((now - recordedFrom) / 60000) : ""; }
+  static std::string lasts(int m) { char out[16]; if (m < 60) snprintf(out, sizeof out, "%d min", m); else snprintf(out, sizeof out, "%d h %02d", m / 60, m % 60); return out; }
   void standing(Canvas &c) const {
     if (figure.here()) figure.paint(c, stood.pose); else album.portrait(c, choice.soul, MIDDLE, 222, 44); // until it has come
     if (choosing && c.sees(196, 270)) for (int by : {-1, 1}) album.portrait(c, choice.soul + by + SOULS, MIDDLE + by * 186, 233, 34); // who stands beside it
     if (!stood.board.empty() && c.sees(BOARD - 46, BOARD + 46)) { // a small board that stands before its feet
       c.block(MIDDLE, BOARD, 306, 88, 28, mix(DISC, wool(), .5f)); c.block(MIDDLE, BOARD, 302, 84, 26, DISC); const size_t gap = stood.board.find('\n');
       if (gap == std::string::npos) c.centred(SMALL, BOARD + 8, stood.board, INK); else c.centred(SMALL, BOARD - 8, stood.board.substr(0, gap), INK), c.centred(SMALL, BOARD + 24, stood.board.substr(gap + 1), INK); }
-    if (c.sees(TOP - 24, TOP + 8)) { const float by = stood.cell < 0 ? 0 : 22; c.centred(SMALL, TOP, stood.top, INK, stood.waves ? 1 : .8f, MIDDLE - by); if (by) battery(c, MIDDLE - by + width_of(SMALL, stood.top.c_str()) / 2 + 26, TOP - 8, stood.cell / 2, stood.cell & 1); }
+    if (!stood.tape.empty() && c.sees(10, 42)) { c.disc(MIDDLE - width_of(SMALL, stood.tape.c_str()) / 2 - 5, 25, 6, RED); c.centred(SMALL, 32, stood.tape, INK, .8f, MIDDLE + 9); }
+    if (const float TOP = stood.tape.empty() ? Face::TOP : Face::TOP + 4; c.sees(TOP - 24, TOP + 8)) { const float by = stood.cell < 0 ? 0 : 22; c.centred(SMALL, TOP, stood.top, INK, stood.waves ? 1 : .8f, MIDDLE - by); if (by) battery(c, MIDDLE - by + width_of(SMALL, stood.top.c_str()) / 2 + 26, TOP - 8, stood.cell / 2, stood.cell & 1); }
     if (!stood.low.empty() && c.sees(BENEATH - 22, BENEATH + 8)) c.centred(SMALL, BENEATH, stood.low, stood.amber ? AMBER : SOFT);
     if (stood.waves && c.sees(SWING - 23, SWING + 23)) waves(c, wool(), moss(), moss()); }
   void slumbers(uint32_t now) { // on its cable, at night: one small light that breathes, and never stays at one place for long
@@ -1291,9 +1296,8 @@ private:
         if (board.card < 0) { centredLines(c, TEXT, "Put in a memory card\n(FAT32)", 236, 330, 4, INK, 40); break; }
         c.ring(MIDDLE, RED_Y, 50, 3, INK, .8f);
         if (recording) c.block(MIDDLE, RED_Y, 36, 36, 8, RED); else c.disc(MIDDLE, RED_Y, 39, RED);
-        const int m = (now - recordedFrom) / 60000, s = (now - momentFrom) / 1000;
-        if (!recording) snprintf(out, sizeof out, "Record all day"); else if (m < 60) snprintf(out, sizeof out, "%d min", m); else snprintf(out, sizeof out, "%d h %02d", m / 60, m % 60);
-        c.centred(TEXT, 290, out, INK);
+        const int s = (now - momentFrom) / 1000;
+        c.centred(TEXT, 290, recording ? lasts((now - recordedFrom) / 60000) : "Record all day", INK);
         if (moment) snprintf(out, sizeof out, "End  %d:%02d", s / 60, s % 60); else snprintf(out, sizeof out, "Save a moment");
         c.glass(MIDDLE, MOMENT_Y, 216, 54, 27, moment ? AMBER : MINT, moment ? 2.2f : 1.5f);
         c.centred(SMALL, MOMENT_Y + 8, out, moment ? AMBER : INK);
