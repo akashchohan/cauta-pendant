@@ -6,11 +6,14 @@
 //         how many rated, who says so, how far, open or closed, its sign (food, cup, pin, thing)
 // guide   name of the place; then a line for each step: its sign (left, slight-right, ahead, back, round, there ...), tab, what to do. Nothing: it is over
 // going   state (on, near, lost, blind, there), tab, number of the next step from 0 on, tab, how far to it, tab, what is left of the whole way,
-//         tab, where its owner stands on the newest map and on the one before: its number, x, y, degrees from up; a semicolon between them
-// chart   number of a map for the directions, then for each name on it a tab, x, y, name. Its picture follows as `pic`
+//         tab, where its owner stands on the newest map and on the one before: its number, x, y from its middle, degrees from up; a semicolon between them
+// chart   number of a map, tab, where it comes from: the map its owner moved, what was at x, y there and is in the middle now, how much larger, how much
+//         nearer they wanted it (0 0 0 1 0: from nowhere); then for each name on it a tab, x, y from its middle, name. Its picture follows as `pic`, half as large
 // pic     number, card (9: the map; from 10 on: the small picture of card 0, 1 ...), piece, pieces, the piece in base64. "0 0 -": there is none
 #pragma once
+#include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <functional>
@@ -21,16 +24,26 @@ struct Maps {
   struct Card { std::string title, about, rating, many, source, far, hours, sign; };
   enum View { AROUND, CARDS, WAY, LIST, GUIDE };
   // There is room for a few large photos at a time, and for the small one of every card
-  static constexpr int MOST = 8, PHOTOS = 4, MAP = PHOTOS, SMALL_ = MAP + 1, SLOTS = SMALL_ + MOST, PIECE = 900, ROOM = 15300, WHOLE = 27000, LITTLE = 3600, TILE = 60; // bytes in one piece, in a photo, in a map, in a small one; its points
-  static constexpr float ROW = 78, TOP = 88, REST = 92; // the list: one row, where it begins, what is below the last row
+  static constexpr int MOST = 8, PHOTOS = 3, MAP = PHOTOS, SMALL_ = MAP + 1, SLOTS = SMALL_ + MOST, PIECE = 900, ROOM = 15300, WHOLE = 18000, LITTLE = 4500, TILE = 88; // bytes in one piece, in a photo, in a map, in a small one; its points
+  static constexpr float ROW = 104, TOP = 88, REST = 92; // the list: one row, where it begins, what is below the last row
   int number = 0, map = 0, at = 0, turn = 0; View view = AROUND; bool around = false; // around: the map that is here shows where its owner is, and no way
-  std::string kind, name, above, below, problem; std::vector<Card> cards; uint32_t asked = 0, cameAt = 0; float slid = 0; // name: of the list. slid: how far it is moved
+  std::string kind, name, above, below, problem; std::vector<Card> cards; uint32_t asked = 0, cameAt = 0, guideAt = 0; float slid = 0; // name: of the list. slid: how far it is moved
   struct Step { std::string sign, text; }; std::vector<Step> steps; std::string goal, state = "on", ahead, rest; int leg = 0, look = -1; uint32_t lookAt = 0, of = 0; // directions that run. look: the step its owner has swiped to, or -1
   bool guides() const { return !steps.empty(); }
   struct Stand { int map = 0; float x = 0, y = 0, turn = 0; } stands[2]; struct Name { int x, y; std::string is; }; struct Names { int map = 0; std::vector<Name> all; } names[2]; // the map before stays on the glass until the new one is here
+  // A map is larger than the glass: so many points it has. The eye is what lies in the middle of the glass, counted from the middle of the map, and how much larger it is shown.
+  // free: its owner moved it, so it does not follow them any more
+  static constexpr int WIDE = 656, HALF = WIDE / 2, AHEAD = 59; struct Eye { float x = 0, y = 0, k = 1; } eye; bool free = false; uint32_t freeAt = 0; float fastX = 0, fastY = 0;
+  struct Came { int from = 0; float x = 0, y = 0, k = 1; int nearer = 0; } came, wish; // of the newest map; and what was asked for last
+  int laid = 0, before = 0; Came was; // the map the eye looks at, and the one before it, and how it came from there
+  void lands() { // a new map lies there: the eye stays on the same place
+    if (map == laid) return; Eye to; if (free && came.from) { bool known = came.from == laid; Eye at = eye; if (!known && came.from == before && was.from == before) at = {eye.x / was.k + was.x, eye.y / was.k + was.y, eye.k * was.k}, known = true;
+      if (known) to = {(at.x - came.x) * came.k, (at.y - came.y) * came.k, at.k / came.k}; if (!known || (came.from == wish.from && came.nearer == wish.nearer && fabsf(came.x - wish.x) < .2f && fabsf(came.y - wish.y) < .2f)) to.k = 1; to.k = std::clamp(to.k, .125f, 8.f); }
+    else free = false; eye = to; before = laid; laid = map; was = came; }
+  void follows() { if (free) return; const Stand *at = stand(laid); if (view != GUIDE || !at) return; eye.x = at->x; eye.y = at->y - AHEAD / eye.k; if (eye.k == 1) { constexpr float most = HALF - 233; eye.x = std::clamp(eye.x, -most, most); eye.y = std::clamp(eye.y, -most, most); } } // the way runs under its owner
   void charted(const std::string &words) {
-    auto all = cut(words, '\t'); map = atoi(all[0].c_str()); slots[MAP] = {}; names[1] = std::move(names[0]); names[0] = {map, {}};
-    for (size_t n = 1; n < all.size() && n <= 6; n++) { int x, y, from = 0; if (sscanf(all[n].c_str(), "%d %d %n", &x, &y, &from) >= 2 && from) names[0].all.push_back({x, y, all[n].substr(from)}); } }
+    auto all = cut(words, '\t'); map = atoi(all[0].c_str()); slots[MAP] = {}; names[1] = std::move(names[0]); names[0] = {map, {}}; came = {}; if (all.size() > 1) sscanf(all[1].c_str(), "%d %f %f %f %d", &came.from, &came.x, &came.y, &came.k, &came.nearer); if (!(came.k > 0)) came = {};
+    for (size_t n = 2; n < all.size() && n <= 13; n++) { int x, y, from = 0; if (sscanf(all[n].c_str(), "%d %d %n", &x, &y, &from) >= 2 && from) names[0].all.push_back({x, y, all[n].substr(from)}); } }
   const Stand *stand(int on) const { for (auto &one : stands) if (on && one.map == on) return &one; return nullptr; }
   int shown() const { return look >= 0 ? look : state == "there" ? int(steps.size()) - 1 : leg; }
   struct Slot { int of = 0, card = 0, many = 0, came = 0; size_t size = 0; bool here() const { return many && came == many; } } slots[SLOTS];
