@@ -694,6 +694,8 @@ void own(const std::string &order) { // from try_board.py: to try the board
       const Rows rows = rows_between(80, 396); const Across across = {74, 392}; uint32_t both = 0, most = 0, sent = 0; for (int i = 0; i < 20; i++) { uint32_t from = micros(); screen.show([](uint16_t *out, const Piece &p) { face.paint(ring, out, p.y, p.rows, p.x0, p.x1); }, rows, false, face.flips(), across, face.side()); from = micros() - from - screen.waited; both += from; most = max(most, from); }
       for (int i = 0; i < 20; i++) { const uint32_t from = micros(); screen.show([](uint16_t *, const Piece &) {}, rows, false, face.flips(), across, face.side()); sent += micros() - from - screen.waited; }
       char all[120]; snprintf(all, sizeof all, "speed moving=%lu most=%lu send=%lu who=%s side=%d stack=%u\n", (unsigned long)both / 20, (unsigned long)most, (unsigned long)sent / 20, ALL_SOULS[face.choice.soul].key, face.side(), screen.spare()); write((const uint8_t *)all, strlen(all)); }
+    if (face.onMap()) { char all[120]; const bool was = face.mapMoves(true); const uint32_t d = screen.trial(true, false, ALL_ROWS, face.flips(), true), w = screen.trial(false, true, ALL_ROWS, face.flips(), true), b = screen.trial(true, true, ALL_ROWS, face.flips(), true); face.mapMoves(was);
+      snprintf(all, sizeof all, "speed map drawn=%lu sent=%lu both=%lu pieces=%u copied=%d\n", (unsigned long)d, (unsigned long)w, (unsigned long)b, unsigned(screen.many()), screen.here); write((const uint8_t *)all, strlen(all)); return; }
     char words_[80]; uint16_t *strip = (uint16_t *)heap_caps_malloc(SIDE * 10 * 2, MALLOC_CAP_INTERNAL); if (!strip) return;
     auto time = [](auto what) { const uint32_t from = micros(); what(); return (unsigned long)(micros() - from); };
     auto all = [](auto what) { for (int y = 0; y < SIDE; y += 10) what(y, min(10, SIDE - y)); };
@@ -756,6 +758,7 @@ void own(const std::string &order) { // from try_board.py: to try the board
   else if (order.rfind("!tilt ", 0) == 0) pretend = sscanf(order.c_str() + 6, "%f %f %f", &held[0], &held[1], &held[2]) == 3; // "!tilt off": the chip again
   else if (order.rfind("!top", 0) == 0) { const std::string how = order.size() > 5 ? order.substr(5) : ""; if (how == "auto" || how == "fixed") kept.putBool("turns", face.turnsItself = how == "auto"); else if (how.size()) face.stand(atoi(how.c_str())); char words[80]; snprintf(words, sizeof words, "top=%d %s\n", face.top, face.turnsItself ? "auto" : "fixed"); write((const uint8_t *)words, strlen(words)); }
   else if (order == "!up") face.touch(0, 0, false, millis());
+  else if (order.rfind("!fingers ", 0) == 0) { float x = 0, y = 0, x2 = 0, y2 = 0; sscanf(order.c_str() + 9, "%f %f %f %f", &x, &y, &x2, &y2); face.deaf = true; if (!face.pinches(x, y, x2, y2, millis())) face.touch(x, y, true, millis()); }
   else if (order.rfind("!finger ", 0) == 0) { float x = 0, y = 0; sscanf(order.c_str() + 8, "%f %f", &x, &y); face.deaf = true; face.touch(x, y, true, millis()); } // deaf until a real finger or the key comes
   else if (order.rfind("!light ", 0) == 0) { face.choice.light = constrain(atoi(order.c_str() + 7), 10, 255); kept.putInt("light", face.choice.light); }
   else if (order.rfind("!volume ", 0) == 0) sounds.volume(constrain(atoi(order.c_str() + 8), 0, 85));
@@ -791,7 +794,7 @@ void loop() {
   for (Felt_ one; xQueueReceive(touches, &one, 0) == pdTRUE;) { // felt in the fast lane, also while the last picture was made
     const uint32_t then = int32_t(one.at - now) > 0 ? now : one.at;
     if (one.fingers) face.deaf = false;
-    face.touch(one.x, one.y, one.fingers, then);
+    if (one.fingers != 2 || !face.pinches(one.x, one.y, one.x2, one.y2, then)) face.touch(one.x, one.y, one.fingers, then);
   }
   if (const uint32_t at = talked_) face.voiceCame = at;
   const bool key = digitalRead(KEY) == LOW;
@@ -876,7 +879,7 @@ void loop() {
     const uint32_t from = micros();
     auto paint = [](uint16_t *out, const Piece &p) { face.paint(ring, out, p.y, p.rows, p.x0, p.x1); };
     if (face.changed && !face.ringMoved && face.calm()) screen.calm(paint, face.changed, face.flips(), face.across, face.side());
-    else screen.show(paint, face.changed, face.ringMoved, face.flips(), face.across, face.side());
+    else screen.show(paint, face.changed, face.ringMoved, face.flips(), face.across, face.side(), face.copies());
     spent = micros() - from; drew = max<uint32_t>(drew, millis() - now); frames++;
     if (watched) { char words[260]; snprintf(words, sizeof words, "picture rows=%d ring=%d compose=%lu show=%lu since=%lu waited=%lu torn=%d part=%lu draws=%lu\n", __builtin_popcountll(face.changed), face.ringMoved, (unsigned long)(from - began), (unsigned long)spent, (unsigned long)(began - before), (unsigned long)(face.changed ? screen.waited : 0), face.changed && screen.crossed, (unsigned long)(face.changed ? screen.spent : 0), (unsigned long)screen.draws); write((const uint8_t *)words, strlen(words)); }
     before = began;

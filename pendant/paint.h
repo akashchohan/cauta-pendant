@@ -609,6 +609,22 @@ inline size_t tiles(const std::vector<Piece> &edge, Rows changed, bool ring, boo
   if (ring) for (auto &p : edge) { bool there = false; for (int n = 0; n < many; n++) there |= p.x0 >= runs[n].a && p.x1 <= runs[n].b && p.y >= y0 && p.y + p.rows <= y1; if (!there) out.push_back(p); }
   return first;
 }
+// The same for a picture that is only copied, as a map under the finger: whole rows from side to side. Pieces below each other keep their two sides
+// as long as that costs less than telling the glass new ones (SAME points), see Screen::send(). From the widest place up and down. False: it is no single part
+constexpr int SAME = 400;
+inline bool bands(Rows changed, bool over, std::vector<Piece> &out, Across across, int most) {
+  out.clear(); int a = 0, b = SLICES; while (a < b && !(changed >> a & 1)) a++; while (b > a && !(changed >> (b - 1) & 1)) b--; if (a == b) return false; for (int n = a; n < b; n++) if (!(changed >> n & 1)) return false;
+  const int from = a * SLICE, to = std::min(b * SLICE, SIDE), x0 = over ? SIDE - to : from, x1 = over ? SIDE - from : to, y0 = std::max(0, over ? int(across.x0) : SIDE - across.x1), y1 = std::min(SIDE, over ? int(across.x1) : SIDE - across.x0), start = std::clamp(234, y0, std::max(y0, y1));
+  for (const bool up : {true, false}) { Piece last = {}; const size_t first = out.size();
+    for (int y = start; up ? y > y0 : y < y1;) { Piece p = {}; int rows = 2;
+      for (const bool all : {false, true}) { const int top = up ? y - rows : y; const float dy = top > MIDDLE ? top - MIDDLE : top + rows < MIDDLE ? MIDDLE - top - rows : 0; const int far = int(sqrtf(std::max(235.f * 235.f - dy * dy, 0.f))) + 1;
+        p = {int16_t(top), int16_t(rows), int16_t(std::max(x0, int(MIDDLE) - far) & ~1), int16_t(std::min(x1, (int(MIDDLE) + far + 1) & ~1))}; if (!all) rows = p.x1 > p.x0 ? std::min({most / (p.x1 - p.x0) & ~1, 40, up ? y - y0 : y1 - y}) : std::min(2, up ? y - y0 : y1 - y); }
+      if (p.x1 <= p.x0) { y += up ? -rows : rows; continue; }
+      if (last.rows && last.x0 <= p.x0 && last.x1 >= p.x1 && (last.x1 - last.x0 - p.x1 + p.x0) * rows < SAME) { p.x0 = last.x0; p.x1 = last.x1; const int fits = std::min(rows, most / (p.x1 - p.x0) & ~1); if (up) p.y += rows - fits; p.rows = rows = fits; }
+      out.push_back(last = p); y += up ? -rows : rows; }
+    if (up) std::reverse(out.begin() + first, out.end()); }
+  return !out.empty();
+}
 // The glass reads its picture from top to bottom, once a round, while we write into it. Our writing must never cross that line, or half of the
 // old picture stands beside half of the new. at: where in its round the glass may be when we begin (0 to 1, it goes on after 1). took: rounds for all of it
 struct Race { float from = 0, to = 1; bool holds(float at) const { return (at >= from && at <= to) || (at + 1 >= from && at + 1 <= to) || (at - 1 >= from && at - 1 <= to); } };

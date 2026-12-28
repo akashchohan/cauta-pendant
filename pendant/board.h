@@ -51,12 +51,13 @@ class Screen {
   }
   void *owners[BUFFERS][2]; // for gone(): this screen, and the buffer
   void order(uint8_t what, std::initializer_list<uint8_t> with = {}) { // only when nothing is on its way
-    spi_transaction_t t = {};
+    told[0][0] = told[1][0] = -1; spi_transaction_t t = {};
     t.cmd = 0x02; t.addr = what << 8; t.length = with.size() * 8;
     if (with.size()) t.flags = SPI_TRANS_USE_TXDATA; // an order without a value is refused with it, and the screen never wakes up
     std::copy(with.begin(), with.end(), t.tx_data);
     if (const esp_err_t went = spi_device_polling_transmit(line, &t); went != ESP_OK) refused++, why = went;
   }
+  int told[2][2] = {{-1, -1}, {-1, -1}};
   void send(Buffer &one, const Piece &p) {
     const int from[2] = {6 + p.x0, p.y}, to[2] = {6 + p.x1 - 1, p.y + p.rows - 1}; // the glass begins at the seventh column of the chip
     for (int i = 0; i < 2; i++) {
@@ -67,7 +68,8 @@ class Screen {
     spi_transaction_t &t = one.parts[2]; t = {};
     t.cmd = 0x32; t.addr = 0x2C << 8; t.length = (p.x1 - p.x0) * p.rows * 16; t.flags = SPI_TRANS_MODE_QIO; t.tx_buffer = one.points; t.user = owners[&one - buffers];
     xSemaphoreTake(sends, portMAX_DELAY);
-    for (auto &part : one.parts) if (const esp_err_t went = spi_device_queue_trans(line, &part, portMAX_DELAY); went != ESP_OK) refused++, why = went;
+    for (int i = 0; i < 3; i++) { if (i < 2 && told[i][0] == from[i] && told[i][1] == to[i]) continue; if (i < 2) told[i][0] = from[i], told[i][1] = to[i]; // the glass keeps its window: only what is new. Each order costs as much as 500 points
+      if (const esp_err_t went = spi_device_queue_trans(line, &one.parts[i], portMAX_DELAY); went != ESP_OK) refused++, why = went, told[0][0] = told[1][0] = -1; }
     xSemaphoreGive(sends);
   }
   static constexpr float ROUND = 16667; // us, in which the glass reads its picture once
@@ -141,9 +143,10 @@ public:
     if (!helper) return;
     work = &what; lends = lend; xTaskNotifyGive(helper); does(what, lend); ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
   }
-  void show(Paint paint, Rows changed = ALL_ROWS, bool ring = true, bool over = false, Across across = {}, bool side = false) { // paint(out, piece) makes a piece, on either core. over: upside down. side: a quarter turned, see turned()
+  void show(Paint paint, Rows changed = ALL_ROWS, bool ring = true, bool over = false, Across across = {}, bool side = false, bool copied = false) { // paint(out, piece) makes a piece, on either core. over: upside down. side: a quarter turned, see turned()
     if (!helper) return; settle();
     if (changed == ALL_ROWS && !side) return part(paint, whole, true, over);
+    if (copied && side && !ring && bands(changed, over, some, across, MOST)) return part(paint, some, true, over, side);
     const size_t first = side ? tiles(edge, changed, ring && changed != ALL_ROWS, over, some, across, MOST) : choose(whole, edge, changed, ring, some, across); rest.assign(some.begin() + first, some.end()); some.resize(first);
     if (first) part(paint, some, true, over, side);
     if (rest.size()) part(paint, rest, false, over, side); // the ring alone moves too little to be seen torn, so it waits for nobody and nobody for it
@@ -177,6 +180,12 @@ public:
     }, side);
     if (timed) { const float took = micros() - from; crossed = !race(all, took / ROUND, back).holds(at); spent = took; each += (std::clamp(took / many, .05f, .3f) - each) * .5f; }
   }
+  bool here = true; // the last trial had everything at hand
+  uint32_t trial(bool draws, bool sends, Rows changed, bool over, bool side) { // us for one large picture of which only one half of the work is done
+    here = true; settle(); bands(changed, over, some, {}, MOST); std::atomic<size_t> next{0}; const uint32_t from = micros();
+    share([&](uint16_t *) { for (size_t n; (n = next++) < some.size();) { Buffer *one; xQueueReceive(free_, &one, portMAX_DELAY); if (draws && (!ready || !ready(one->points, some[n], over))) here = false; if (sends) send(*one, some[n]); else xQueueSend(free_, &one, 0); } }, side);
+    settle(); return micros() - from; }
+  size_t many() const { return some.size(); }
   unsigned spare() const { return uxTaskGetStackHighWaterMark(helper); } // of the helper's stack, in bytes
   bool sun = false; int refused = 0, why = 0; // orders that did not go out
   unsigned spareFeeding() const { return feeder ? uxTaskGetStackHighWaterMark(feeder) : 0; }

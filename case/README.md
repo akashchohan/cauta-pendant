@@ -76,6 +76,10 @@ The program checked it. Nobody has printed it yet.
 
 ## Neck, desk and upper arm in one (`arm`)
 
+**How it goes together, in nine steps** (seen from behind, USB port above: `BAT` is the upper socket, `SPK` the lower one):
+
+![The parts in a row, then each step](assembly.png)
+
 ![From the front, the side and behind; on the arm; the two pins; the sensor's place](arm.png)
 
 The smooth drop with a back that is 3.9 mm deeper, 24 mm in all. A tunnel for a strap of 20 mm runs through its middle, and below it a small one for a second strap of 10 mm. **From the front nothing of them is seen.** It is a complete case with a front of its own; the holder, the keys and everything inside are those of 29.

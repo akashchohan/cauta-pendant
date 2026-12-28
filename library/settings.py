@@ -7,6 +7,7 @@ import pathlib, re, shutil, subprocess, sys
 YES = ['PM_ENABLE', 'FREERTOS_USE_TICKLESS_IDLE',                                                             # it sleeps when nobody has anything to do
        'BT_CTRL_MODEM_SLEEP', 'BT_CTRL_MODEM_SLEEP_MODE_1',                                                  # the radio rests between two meetings with the phone
        'BT_CTRL_LPCLK_SEL_MAIN_XTAL', 'BT_CTRL_MAIN_XTAL_PU_DURING_LIGHT_SLEEP',                             # the board has no second crystal that keeps the time for the radio
+       'SPI_MASTER_ISR_IN_IRAM',                                                                             # a picture goes out in many pieces: between two of them nobody waits for the flash
        'PM_LIGHT_SLEEP_CALLBACKS', 'PM_LIGHTSLEEP_TICK_OVERFLOW_PROTECTION']                                 # nap.h counts them; one that lasts a little too long is no error
 NO = ['PM_POWER_DOWN_CPU_IN_LIGHT_SLEEP', 'PM_CPU_RETENTION_DYNAMIC', 'PM_SLP_IRAM_OPT', 'PM_ESP_SLEEP_POWER_DOWN_CPU',      # they save little and cost much of the quick memory
       'PM_RESTORE_CACHE_TAGMEM_AFTER_LIGHT_SLEEP', 'PM_POWER_DOWN_TAGMEM_IN_LIGHT_SLEEP', 'ESP_SYSTEM_PM_POWER_DOWN_CPU', 'BT_CTRL_SLEEP_MODE_EFF', 'BT_CTRL_SLEEP_CLOCK_EFF', 'SPIRAM_MEMTEST']

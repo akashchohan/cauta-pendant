@@ -106,7 +106,8 @@ Next time **Call my Mac** is enough. If the computer does not answer within twen
 | **Today** | Weather and what comes. Tap a line: done, or an hour later. The coloured line is an idea: tap it, and Cauta does it |
 | **Maps** | The streets around you. Two buttons find food and coffee nearby, two more go nearer and further away. What was found is a list with small photos: tap one for its card, pull down for the list again, hold anywhere to ask more about it |
 | Ask for something: "ramen near me", "show me a red panda" | It answers aloud, and a list comes, three at a time: photo, rating and who gave it, how far. Tap one for its card, *Way* draws the way there, a swipe goes back. For ten minutes Home keeps a key that leads back to what was found last; later it is still in Maps |
-| On any map | Move it with a finger, *+* and *−* go nearer and further, the round key goes back to where you are, the arrow or a swipe from the edge one step back |
+| On any map | Move it with a finger. Two fingers, *+* and *−*, or two taps on a place zoom. The round key, the arrow or a swipe from the edge first lead back to the map as it was, then one step back |
+| On the map of a way | The two keys above *Start* show how long it takes on foot and by car: tap one, and the map shows that way |
 | On that way: **Start** | It leads you step by step on a map: the roads, your way in gold and an arrow where you are, with the way ahead pointing up. Above stands the next turn and how far it is; it shakes and says it, too. Look around with a finger, and after twenty seconds it shows you again. The arrow at the left leads to the whole way, a tap on the words says them again and opens the steps, *End* stops it |
 | A reminder rings | *Done*, or *In 10 min*. It waits until you have seen it, and rings also when Cauta is away |
 | **Light** | Turn the circle for how bright, tap for on and off; below: which lamp, and its colour |
