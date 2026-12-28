@@ -2,15 +2,15 @@
 
 For the Waveshare ESP32-S3-Touch-AMOLED-1.75. Every shape is made by Python with numpy, with its checks for walls and collisions, so other sizes are a number away.
 
-Nine designs: **version 9**, the newest, is the slim river stone with one front and two backs (35, 36, 37), **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is the pebble (13, 14, 15) and the river stone (17, 18), **version 3** is the stone that locks on its chain (19 to 22), **version 4** is the smallest one, without a cap (23, 24), **version 5** the slimmest, without loudspeaker and magnets (26), **version 6** has the battery below the screen (27), **version 7** is the drop (28), **version 8** the smooth drop (29), and the same for neck, desk and arm (32). What each taught: [How it came about](../docs/versions.md).
+Nine designs: **version 9**, the newest, is the slim river stone, one case for neck and arm (35, 36), **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is the pebble (13, 14, 15) and the river stone (17, 18), **version 3** is the stone that locks on its chain (19 to 22), **version 4** is the smallest one, without a cap (23, 24), **version 5** the slimmest, without loudspeaker and magnets (26), **version 6** has the battery below the screen (27), **version 7** is the drop (28), **version 8** the smooth drop (29), and the same for neck, desk and arm (32). What each taught: [How it came about](../docs/versions.md).
 
 ## Which one
 
 | You want | Print | Thick | Time, plastic |
 | --- | --- | --- | --- |
 | **The slim river stone** (`river.py`), 55 x 62 mm, no loudspeaker. Print this first: its front and four keys | `print/35-river-front.3mf` | | 1 h 28, 11 g with support |
-| Its back for the neck, plain and round | `print/36-river-neck-back.3mf` | 20 mm | 1 h 55, 15 g with support |
-| Its back for the upper arm: a way for a band of 38 mm and a window for the pulse sensor, with a lid for the window | `print/37-river-arm-back.3mf` | 24 mm | 1 h 56, 19 g with support |
+| Its back, for the neck and the arm: a band of 38 mm goes through its own edges | `print/36-river-back.3mf` | 20 mm | 2 h 10, 16 g with support |
+| Later, instead of 36: the same with a window for the pulse sensor in a soft bump | `print/37-river-back-with-sensor.3mf` | 20 mm, 23 at the bump | 2 h 11, 17 g with support |
 | **The smooth drop** (`smooth.py`), 53 x 83 mm: the drop, stronger and smooth on both faces, keys that reach. **Better print 32:** here Bambu Studio warns that the tongue and the keys' caps begin in the air | `print/29-smooth-drop.3mf` | 20 mm | 4 h, 33 g with support |
 | **One case for neck, desk and arm** (`arm.py`): the smooth drop with a hidden tunnel for a strap of 20 mm and a place for a pulse sensor. Complete, instead of 29 | `print/32-final.3mf` | 24 mm | 4 h 52, 43 g with support |
 | **Print this first: the lock of 32 alone** | `print/33-lock-test-first.3mf` | | 1 h 45, 15 g |
@@ -58,15 +58,16 @@ Waveshare gives two depths for the same board: from the front of the glass to th
 
 ## The slim river stone (`river`)
 
-![On the neck, from the side, open, on the arm](river.png)
+![On the neck, from the side, its back, the band through the edges, on the arm, with the sensor](river.png)
 
-One front with two backs: 36 for the neck, 37 for the arm. The battery (EEMB LP903042, 1100 mAh) stands behind the board, down between the sockets and the brass posts; its author measured 17.2 to 17.4 mm from the glass to its back. There is no loudspeaker and no place for the vibration motor. **Nobody has printed it yet.**
+One case for the neck and the arm: 35 and 36. For the arm, push the band into the slit at one side of the back, across the back, and out through the slit at the other side. No screw is opened and nothing is added. The battery (EEMB LP903042, 1100 mAh) stands behind the board, down between the sockets and the brass posts; its author measured 17.2 to 17.4 mm from the glass to its back. There is no loudspeaker and no place for the vibration motor. **Nobody has printed it yet.**
 
-- **To buy or find:** three countersunk screws **M2 x 10**, into the board's brass posts. Not longer: M2 x 12 reaches the board. Two bits of filament, 6 mm long, keep front and back in line.
+- **To buy or find:** countersunk screws, two **M2 x 10** for the holes beside the battery and one **M2 x 6** for the hole in the left slit (seen from behind), into the board's brass posts. **Never the long one in the left hole:** it would reach the board. Two bits of filament, 6 mm long, keep front and back in line.
+- **After printing:** push the support out of both slits with a thin tool before the back goes on.
 - **Keys:** plain sliders at the two lower corners. One pair has no dot, the other, with a finger 0.8 mm longer, has one. Begin without a dot; if a press does not reach, take the other.
 - **Order:** board into the front, keys, a thin sheet of plastic over the board's parts, battery with its plug, back, screws. The screws only close the case: they must never press on the battery. If the back does not close by itself, stop.
-- **Band:** 37 mm high, 3 mm deep, straight through behind the case, so an elastic band of 38 mm lies snugly in it.
-- **Pulse sensor:** MAX30102, its board up to 18.6 x 14.8 mm, pins cut off, chip in the window. Until then the lid goes there, held by tape from inside.
+- **Band:** the slits are 36.4 mm high and 2.6 mm wide, 0.9 less at their ends, for a soft elastic band of 38 mm. The edges that hold it are 5 to 7 mm wide and up to 3 mm thick; calculated, not tried: 5 kg of pull in the middle of one edge comes close to what PLA bears, wearing it is far less.
+- **Pulse sensor:** MAX30102, its board up to 18.6 x 13.6 mm, pins cut off, chip in the window of 37. The bump is as high as the band is thick, or the sensor would not touch the skin.
 - `python3 river.py fits` checks every part of the board, the battery, the keys pressed and not, the chain and the screws. A battery of its maker's largest size (30.5 x 44) is 0.1 mm too tight; the author's is 29 x 41.
 
 ## The smooth drop (`smooth`)

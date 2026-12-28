@@ -97,9 +97,9 @@ Better, and its owner's idea: the loudspeaker lies on the board between its sock
 
 ## Version 9: the slim river stone
 
-![On the neck, from the side, open, on the arm](../case/river.png)
+![On the neck, from the side, its back, the band through the edges, on the arm, with the sensor](../case/river.png)
 
-55 x 62 mm, 20 mm thick on the neck and 24 on the arm, after its author measured the battery where it really fits: down between the sockets and the brass posts. One [front](../case/print/35-river-front.3mf) and two backs, [plain for the neck](../case/print/36-river-neck-back.3mf) and [with a hidden way for a wide band](../case/print/37-river-arm-back.3mf) and a window for a pulse sensor. No loudspeaker. Three screws in the board's own posts instead of a plastic lock, and keys that slide straight to the board's buttons. Not printed yet.
+55 x 62 x 20 mm, after its author measured the battery where it really fits: down between the sockets and the brass posts. A [front](../case/print/35-river-front.3mf) and one [back](../case/print/36-river-back.3mf) for the neck and the upper arm: a wide band goes through the back's own two edges, so nothing is added and nothing changed over. Later there is [a back with a window for the pulse sensor](../case/print/37-river-back-with-sensor.3mf). No loudspeaker. Three screws in the board's own posts instead of a plastic lock, and keys that slide straight to the board's buttons. Not printed yet.
 
 ## Version 8: the smooth drop, for the neck and the arm
 
