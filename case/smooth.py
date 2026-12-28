@@ -116,11 +116,11 @@ def crutch(x, y, z):                     # only for the printer: two fins behind
     tab = both(between(X, 14.2, 14.7), np.abs((y + 1.0) % 9 - 4.5) - .5, between(z, edge_ - 1, edge_ + .6), y - FOOT - 60, FOOT + 12 - y)
     step = both(X - 14.9, between(y, FOOT, -55.25 - .22), between(z, -8, 14.6)); return join(fin, tab, step)
 def back_printed(x, y, z): return join(back(x, y, z), crutch(x, y, z))
-def keys(x, y, z):                       # two pairs, side by side; the second reaches further in
+def keys(x, y, z):                       # two pairs, side by side; the second reaches further in. In each pair one for the left and one for the right: they are mirrored
     out = np.full(np.broadcast(x, y, z).shape, 99.)
     for n, tip in enumerate(TIPS):
         for i in (-1, 1):
-            X, Y = x - 6 - 17 * n, y - (0 if i > 0 else -26); out = np.minimum(out, np.where(np.abs(X) < 8.4, key(X + 18.6, Y, z, tip, n), 99.))
+            X, Y = x - 6 - 17 * n, y - (0 if i > 0 else -26); out = np.minimum(out, np.where(np.abs(X) < 8.4, key(18.6 + i * X, Y, z, tip, n), 99.))
     return out
 UP = [[1, 0, 0], [0, 0, -1], [0, 1, 0]]  # standing on its foot
 PARTS = {

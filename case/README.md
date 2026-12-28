@@ -11,6 +11,7 @@ Seven designs: **version 1** is round (2, 3, 5, 11, 12 below), **version 2** is 
 | **The smooth drop** (`smooth.py`), 53 x 83 mm: the drop, stronger and smooth on both faces, keys that reach. **Better print 32:** here Bambu Studio warns that the tongue and the keys' caps begin in the air | `print/29-smooth-drop.3mf` | 20 mm | 4 h, 33 g with support |
 | **One case for neck, desk and arm** (`arm.py`): the smooth drop with a hidden tunnel for a strap of 20 mm and a place for a pulse sensor. Complete, instead of 29 | `print/32-final.3mf` | 24 mm | 4 h 52, 43 g with support |
 | **Print this first: the lock of 32 alone** | `print/33-lock-test-first.3mf` | | 1 h 45, 15 g |
+| **New buttons for 29 and 32** (`smooth.py keys`): in 29 and 32 all four are made for the right side, so the left one does not reach. Here each pair has a left and a right one. Not tried yet | `print/34-corrected-buttons.3mf` | | 21 min, 2 g |
 | The drop (`drop.py`), 53 x 83 mm. **Better print 32:** this one's hooks and key posts broke: round all over, USB port above, loudspeaker, an upright battery of 8 x 29 x 41 mm, no magnets | `print/28-drop.3mf` | 20 mm | 132 min, 23 g |
 | **Battery below the screen** (`chin.py`), 54 x 89 mm: with loudspeaker and the 1100 mAh battery, no magnets | `print/27-battery-below.3mf` | 20 mm | 163 min, 31 g |
 | **The slimmest** (`thin.py`), 54 x 61 mm: no loudspeaker, a thin battery, no magnets | `print/26-slimmest.3mf` | 19.5 mm | 99 min, 17 g |
