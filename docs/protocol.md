@@ -31,6 +31,9 @@ One fact a line: `name words`, ended by a new line. Inside the words `\n` is a n
 | `arrived` | id, tab, name, tab, a number that grows | Somebody has written just now |
 | `typed` | words | Spoken words for the keyboard |
 | `finds` | number, kind (`places`, `thing`, `song`, `map`, `way`, `none`), words above (of places and things: the name of the list), words below, number of the map, what opens (`list`, or the number of a card from 1 on), a number that is new whenever it is to open; then for each card a line, at most 8: title, about, rating, how many rated, who says so, how far, open or closed, its sign (`food`, `cup`, `pin`). Tabs between all of them | What was asked for. A new number opens the page Maps by itself, the voice goes on. With `none` the words above are a problem to show |
+| `guide` | directions that run: the name of the place, then a line for each step (at most 40): its sign (`ahead`, `left`, `right`, `slight-left`, `sharp-right`, `back`, `round`, `there` ...) and what to do. Empty: they are over |
+| `going` | where its owner is on that way: `on`, `near` (it shakes), `lost`, `blind` (nobody knows the place: the steps are swiped by hand) or `there`; the number of the next step from 0 on; how far to it; what is left; where its owner stands on the newest map and on the one before, as `number x y degrees` with a semicolon between them |
+| `chart` | a map for the directions, the way ahead pointing up: its number, then for each street name on it a tab and `x y name`. Its picture follows as `pic` 9. The map before stays on the glass until this one is unpacked; the pendant draws the arrow itself |
 | `pic` | number, card, piece, pieces, the piece in base64 | A photo of 466 x 290 points, at most 15 kB, as a plain JPEG. Cards count from 0. 10 more than the card: its small photo for the list, 60 x 60, at most 3.6 kB. Card 9 is the map, 466 x 466, at most 27 kB, with the number of the map. Each piece but the last has 900 bytes, and they come in order. `number card 0 0 -`: there is none. The pendant keeps four large photos: card 4 takes the room of card 0 |
 
 `hush` ends the sound that is still waiting.
@@ -58,6 +61,8 @@ Lines that begin with `> `.
 | `text list`, `text open id`, `text close` | What of the page Messages is looked at now. In the dark and behind another page it is `text close`: then nothing counts as read |
 | `find map`, `find map in`, `find map out`, `find near food`, `find near coffee` | The page Maps: where its owner is, nearer, further, and what is around |
 | `find see 1`, `find way 1`, `find again` | This card is on the glass now, so its photo goes first (`find see 1 1`: it is not here, or not any more); the way there; the same way from where its owner is now |
+| `find go`, `find end`, `find tell` | The way that is shown runs now, step by step; it is over; say the last hint once more |
+| `find whole`, `find on` | Show the map of the whole way, the directions go on behind it; back to where they are, with a new map |
 | `text say id words` | The arrow on the keyboard was tapped: send this |
 
 Every few seconds (to a sleeping host every ten minutes; over Bluetooth in short, so that it fits into one packet) comes a line about itself: `v=1 pendant battery=80 volt=4.01 charging=0 power=1 card=59952 voice=1 link=cable parts=… touches=0 picture=19/13 lost=0 memory=24 rec=0 left=0 quiet=0 manner=cauta`. `card` is free megabytes, `left` files that wait, `manner` the character that was picked (`key` in `souls.h`): the host answers in its way and with its voice.

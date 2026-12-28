@@ -4,6 +4,10 @@
 // finds   number, tab, kind (places, thing, song, map, way, none), tab, words above, tab, words below, tab, number of the map, tab, what opens
 //         (list, or the number of a card), tab, a number that is new whenever it is to open; then a line for each card: title, about, rating,
 //         how many rated, who says so, how far, open or closed, its sign (food, cup, pin, thing)
+// guide   name of the place; then a line for each step: its sign (left, slight-right, ahead, back, round, there ...), tab, what to do. Nothing: it is over
+// going   state (on, near, lost, blind, there), tab, number of the next step from 0 on, tab, how far to it, tab, what is left of the whole way,
+//         tab, where its owner stands on the newest map and on the one before: its number, x, y, degrees from up; a semicolon between them
+// chart   number of a map for the directions, then for each name on it a tab, x, y, name. Its picture follows as `pic`
 // pic     number, card (9: the map; from 10 on: the small picture of card 0, 1 ...), piece, pieces, the piece in base64. "0 0 -": there is none
 #pragma once
 #include <atomic>
@@ -15,12 +19,20 @@
 
 struct Maps {
   struct Card { std::string title, about, rating, many, source, far, hours, sign; };
-  enum View { AROUND, CARDS, WAY, LIST };
+  enum View { AROUND, CARDS, WAY, LIST, GUIDE };
   // There is room for a few large photos at a time, and for the small one of every card
   static constexpr int MOST = 8, PHOTOS = 4, MAP = PHOTOS, SMALL_ = MAP + 1, SLOTS = SMALL_ + MOST, PIECE = 900, ROOM = 15300, WHOLE = 27000, LITTLE = 3600, TILE = 60; // bytes in one piece, in a photo, in a map, in a small one; its points
   static constexpr float ROW = 78, TOP = 88, REST = 92; // the list: one row, where it begins, what is below the last row
   int number = 0, map = 0, at = 0, turn = 0; View view = AROUND; bool around = false; // around: the map that is here shows where its owner is, and no way
   std::string kind, name, above, below, problem; std::vector<Card> cards; uint32_t asked = 0, cameAt = 0; float slid = 0; // name: of the list. slid: how far it is moved
+  struct Step { std::string sign, text; }; std::vector<Step> steps; std::string goal, state = "on", ahead, rest; int leg = 0, look = -1; uint32_t lookAt = 0, of = 0; // directions that run. look: the step its owner has swiped to, or -1
+  bool guides() const { return !steps.empty(); }
+  struct Stand { int map = 0; float x = 0, y = 0, turn = 0; } stands[2]; struct Name { int x, y; std::string is; }; struct Names { int map = 0; std::vector<Name> all; } names[2]; // the map before stays on the glass until the new one is here
+  void charted(const std::string &words) {
+    auto all = cut(words, '\t'); map = atoi(all[0].c_str()); slots[MAP] = {}; names[1] = std::move(names[0]); names[0] = {map, {}};
+    for (size_t n = 1; n < all.size() && n <= 6; n++) { int x, y, from = 0; if (sscanf(all[n].c_str(), "%d %d %n", &x, &y, &from) >= 2 && from) names[0].all.push_back({x, y, all[n].substr(from)}); } }
+  const Stand *stand(int on) const { for (auto &one : stands) if (on && one.map == on) return &one; return nullptr; }
+  int shown() const { return look >= 0 ? look : state == "there" ? int(steps.size()) - 1 : leg; }
   struct Slot { int of = 0, card = 0, many = 0, came = 0; size_t size = 0; bool here() const { return many && came == many; } } slots[SLOTS];
   enum Tile : uint8_t { WAITS, HERE, NEVER }; Tile tiles[MOST] = {}; bool none[MOST] = {}; uint32_t took[SLOTS] = {}; /* ms from the words to each picture, for !glass */ // none: this card has no photo
   uint8_t *store = nullptr;
@@ -29,7 +41,7 @@ struct Maps {
   static size_t room() { return start(SLOTS) + size_t(MOST) * TILE * TILE * 2; }
   const uint8_t *data(int slot) const { return store + start(slot); }
   uint16_t *tile(int card) const { return (uint16_t *)(store + start(SLOTS)) + size_t(card) * TILE * TILE; } // unpacked
-  int wants() const { return view == CARDS ? at % PHOTOS : view == LIST ? -1 : MAP; } // the large picture that belongs on the glass now
+  int wants() const { return view == CARDS ? at % PHOTOS : view == LIST || (view == GUIDE && look >= 0) ? -1 : MAP; } // the large picture that belongs on the glass now
   int id(int slot) const { return slot >= 0 && slots[slot].here() && (slot != wants() || slot == MAP || slots[slot].card == at) ? (slots[slot].of * 8 + slots[slot].card) * 16 + slot + 1 : 0; } // of a picture that is all here, or 0
   static int slotOf(int id) { return (id - 1) % 16; }
   bool has(int card) const { const Slot &one = slots[card % PHOTOS]; return none[card] || (one.of == number && one.card == card && one.many); }
@@ -46,6 +58,15 @@ struct Maps {
     if (kind == "map" || kind == "way") { above = head[2]; below = head[3]; around = kind == "map"; if (moved) map = map_, slots[MAP] = {}, view = around ? AROUND : WAY; }
     else { name = head[2]; if (fresh || opens) { const int one = atoi(head[5].c_str()); view = cards.empty() ? AROUND : cards.size() > 1 && (head[5] == "list" || (!one && kind == "places")) ? LIST : CARDS; at = std::clamp(one - 1, 0, std::max(int(cards.size()) - 1, 0)); } }
     return fresh || moved || opens; }
+  bool guided(const std::string &words) { // true: they run now
+    auto lines = cut(words, '\n'); goal = cut(lines[0], '\t')[0]; steps.clear(); leg = 0; look = -1; state = "on"; ahead = rest = ""; asked = 0; problem.clear();
+    for (size_t n = 1; n < lines.size() && n <= 60; n++) { auto one = cut(lines[n], '\t'); one.resize(2); if (!one[1].empty() && one[1].back() == '.') one[1].pop_back(); if (!one[1].empty()) steps.push_back({one[0], one[1]}); }
+    if (view == GUIDE && !guides()) view = cards.empty() ? AROUND : CARDS; else if (guides()) view = GUIDE;
+    return guides(); }
+  bool goes(const std::string &words) { // true: something its owner should notice
+    auto one = cut(words, '\t'); one.resize(5); if (view != WAY) asked = 0; for (auto &all : stands) all = {}; { auto two = cut(one[4], ';'); for (size_t n = 0; n < two.size() && n < 2; n++) { Stand is; if (sscanf(two[n].c_str(), "%d %f %f %f", &is.map, &is.x, &is.y, &is.turn) == 4) stands[n] = is; } } if (!guides()) return false; const std::string was = state; const int before = leg;
+    state = one[0]; leg = std::clamp(atoi(one[1].c_str()), 0, int(steps.size()) - 1); ahead = one[2]; rest = one[3]; if (leg != before) look = -1;
+    return state != was ? state == "near" || state == "lost" || state == "there" : state == "near" && leg != before; }
   static int slotIn(int card) { return card == 9 ? MAP : card >= 0 && card < MOST ? card % PHOTOS : card >= 10 && card < 10 + MOST ? SMALL_ + card - 10 : -1; }
   // Which picture is all here now, or whether there is none: else -1
   int piece(const std::string &words) {

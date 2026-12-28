@@ -87,6 +87,9 @@ public:
     else if (name == "unread") { const int n = atoi(words.c_str()); if (n != unread) { unread = n; mark(sheets[4], iconRows(TEXTS)); renew(1 << HOME); } return; }
     else if (name == "quick") { texts.quick = words.empty() ? std::vector<std::string>{} : Texts::cut(words, '\n'); if (quicks) renew(1 << TEXTS); return; }
     else if (name == "finds") { halt(); const bool fresh_ = maps.found(words); if (fresh_) maps.cameAt = now | 1, finds(now); rollStale(0, 2 * SIDE); renew(1 << MAPS); if (page == MAPS) wake(now); return; }
+    else if (name == "guide") { uint32_t is = 2166136261u; for (const char one : words) is = (is ^ uint8_t(one)) * 16777619u; if (is == maps.of || (words.empty() && !maps.guides())) return; /* the line changed, not the way */ maps.of = words.empty() ? 0 : is; const bool ran = maps.guides(); if (maps.guided(words)) finds(now); else if (ran && page == MAPS && !apps) again(); renew(1 << MAPS); return; }
+    else if (name == "going") { if (maps.goes(words)) { buzz(maps.state == "there" ? TALK : FINE); if (maps.view == Maps::GUIDE && page == MAPS && !apps) wake(now); else if (asleep(now) || (page == HOME && !apps)) maps.view = Maps::GUIDE, finds(now); } if (!unpacking_ || maps.view != Maps::GUIDE) renew(1 << MAPS); /* it is drawn when the new map is there */ return; }
+    else if (name == "chart") { if (unpacking_ && Maps::slotOf(unpacking_) == Maps::MAP) halt(); maps.charted(words); return; }
     else if (name == "pic") { if (unpacking_ && Maps::slotOf(unpacking_) == Maps::slotIn(number(words, 1, ' '))) halt(); /* only what is read right now may not be written */ if (const int n = maps.piece(words); n >= 0) { if (n > Maps::MAP && maps.tiles[n - Maps::SMALL_] == Maps::NEVER) rollStale((n - Maps::SMALL_) * Maps::ROW, (n - Maps::SMALL_ + 1) * Maps::ROW); maps.took[n] = std::max(0, int(now - maps.cameAt)); renew(1 << MAPS); } return; }
     else if (name == "elsewhere") { const bool is = words == "1"; if (is != elsewhere) elsewhere = is, elsewhereAt = now; return; } // its voice comes out of the earphones that are joined to the iPhone
     else if (name == "arrived") { if (const std::string n = part(words, 2); n.empty() || n != toldNews) toldNews = n, wrote("whatsapp", part(words, 0), part(words, 1), "", now); return; } // id, name, number: both lines may tell it
@@ -451,7 +454,7 @@ private:
     if (pages) {
       if (laidOut) laidOut = false, strip.clear(), mark(sheets[MAPS % 3], ALL_ROWS);
       if (page == TEXTS || listing()) settleTexts(now);
-      if (page == MAPS) unpacksOne(now);
+      if (page == MAPS) { unpacksOne(now); if (maps.view == Maps::GUIDE && linked(now) != wasThere) wasThere = !wasThere, renew(1 << TEXTS | 1 << MAPS); if (maps.view == Maps::GUIDE && maps.look >= 0 && !finger.down && maps.state != "blind" && ago(maps.lookAt, now) > 15000) maps.look = -1, renew(1 << MAPS); } // back to where its owner is
       const bool pulls = (finger.down && (finger.onArc || finger.bar || finger.winds)) || (slides(now) && ((finger.down && finger.moved) || speed != 0 || scroll < 0 || scroll > mostText())); still = pulls; rollsNow = pulls && !sub && listing();
       first = sub ? subSheet(sub) : pageSheet(page, now, SLICES, pulls ? LIVE : NOW);
       ringOf();
@@ -535,7 +538,7 @@ public:
   void setClock(int64_t utc, int away, uint32_t now) { if (!epoch) { epoch = utc; offset = away; clockAt = now; fresh = true; } } // from the board's own clock
   int away() const { return offset; }
   bool showsOldAnswer() const { return hidden; }
-  void wake(uint32_t now) { if (asleep(now)) { if (awakeUntil && ago(awakeUntil, now) > 4 * 3600000) longAt = now | 1; callAt = 0; if (!mousing && !typing && !timer.runs && !recording && !moment && !(page == MAPS && (maps.view == Maps::WAY || (maps.view != Maps::AROUND && awakeUntil && ago(awakeUntil, now) < 600000)))) page = HOME, sub = 0, apps = false; again(); if (quiet()) greetAt = now | 1; } awakeUntil = now + (board.power ? 900000 : choice.stay * 1000); dimUntil = now + (board.power ? 600000 : std::max(choice.stay - 6, 8) * 1000); }
+  void wake(uint32_t now) { if (asleep(now)) { if (awakeUntil && ago(awakeUntil, now) > 4 * 3600000) longAt = now | 1; callAt = 0; if (!mousing && !typing && !timer.runs && !recording && !moment && !(page == MAPS && (maps.view == Maps::WAY || (maps.view == Maps::GUIDE && maps.guides()) || (maps.view != Maps::AROUND && awakeUntil && ago(awakeUntil, now) < 600000)))) page = HOME, sub = 0, apps = false; again(); if (quiet()) greetAt = now | 1; } awakeUntil = now + (board.power ? 900000 : choice.stay * 1000); dimUntil = now + (board.power ? 600000 : std::max(choice.stay - 6, 8) * 1000); }
   bool remake = false, fresh = true; // everything is drawn anew
   void again() { sheets[3].stale = dirty = ALL_ROWS; } // everything is sent anew, but the pages that are ready are kept
 
@@ -645,7 +648,7 @@ private:
     if (mousing && !linked(now)) { note = "Speaking needs Cauta: the cable, or your iPhone"; noteAt = now; keyAt = 0; again(); return; }
     if ((typing || mousing) && plain(now)) { hush(); talking = dictates = true; buzz(TALK); talkFrom = now; press = -1; mark(sheets[3], ALL_ROWS); say("talk type"); return; }
     typing = false; leave(); hush(); buzz(TALK); choosing = false; tapAt = 0; talking = true; talkFrom = now; heard.clear(); note.clear(); doing.clear(); hidden = aside = false; mood = "listening"; moodAt = now; lays = shown_(); again();
-    say(!lays ? "talk 1" : maps.view == Maps::LIST ? "talk 1 list" : maps.view == Maps::CARDS ? "talk 1 card " + std::to_string(maps.at + 1) : maps.view == Maps::WAY ? "talk 1 way" : "talk 1 map"); }
+    say(!lays ? "talk 1" : maps.view == Maps::LIST ? "talk 1 list" : maps.view == Maps::CARDS ? "talk 1 card " + std::to_string(maps.at + 1) : maps.view == Maps::WAY || maps.view == Maps::GUIDE ? "talk 1 way" : "talk 1 map"); }
   // The microphones close, and stay closed until finger or key have been lifted. Before, a stuck key opened them again at once
   void forgotten(uint32_t now) {
     const bool key_ = keyAt; end(now); keyAt = 0; finger.strayed = true;
@@ -1111,13 +1114,15 @@ public:
 private:
   static constexpr int PHOTO = -20; struct Flag : std::atomic<int> { Flag() : std::atomic<int>(0) {} Flag(const Flag &o) : std::atomic<int>(o.load()) {} using std::atomic<int>::operator=; } unpacking_, unpacked_, stop_, tiled_; int seenPicture = 0; // which picture is on its way, and which one is in the sheet (below 0: it is broken)
   void halt() { if (!unpacking_) return; stop_ = 1; while (unpacking_) std::this_thread::yield(); stop_ = 0; }
-  bool pictured() const { if (maps.wants() < 0) return false; const int id = maps.id(maps.wants()); return id && sheets[0].key == PHOTO && unpacked_ == id && !unpacking_ && !(maps.wants() == Maps::MAP && maps.around != (maps.view == Maps::AROUND)); }
+  int laidMap() const { return sheets[0].key == PHOTO && unpacked_ > 0 && !unpacking_ && Maps::slotOf(unpacked_) == Maps::MAP ? (unpacked_ - 1) / 16 / 8 : 0; } // the number of the map in the first sheet
+  bool pictured() const { if (maps.view == Maps::GUIDE) return maps.look < 0 && maps.stand(laidMap()); if (maps.wants() < 0) return false; const int id = maps.id(maps.wants()); return id && sheets[0].key == PHOTO && unpacked_ == id && !unpacking_ && !(maps.wants() == Maps::MAP && maps.around != (maps.view == Maps::AROUND)); }
   void unpacksOne(uint32_t now) {
     if (maps.view == Maps::AROUND && !maps.around && !maps.asked && maps.problem.empty()) asks("map", now);
     if (maps.asked && ago(maps.asked, now) > 25000) maps.asked = 0, maps.problem = "No answer came", renew(1 << MAPS);
     if (!unpacking_) if (const int is = tiled_) { tiled_ = 0; const int n = std::abs(is) - Maps::SMALL_; maps.tiles[n] = is > 0 ? Maps::HERE : Maps::NEVER; maps.slots[std::abs(is)] = {}; rollStale(n * Maps::ROW, (n + 1) * Maps::ROW); renew(1 << MAPS); }
     const int id = maps.id(maps.wants()); if (!unpacking_ && id && (sheets[0].key != PHOTO || std::abs(int(unpacked_)) != id)) { sheets[0].key = PHOTO; sheets[0].whole = false; sheets[0].stale = ALL_ROWS; sheets[0].black = 0; unpacked_ = 0; unpacking_ = id; if (unpacks) unpacks(); else unpack(); }
     if (!unpacking_ && !tiled_) for (int n = 0; n < Maps::MOST; n++) if (const auto &one = maps.slots[Maps::SMALL_ + n]; one.here() && maps.tiles[n] == Maps::WAITS) { unpacking_ = (one.of * 8 + n) * 16 + Maps::SMALL_ + n + 1; if (unpacks) unpacks(); else unpack(); break; }
+    if (maps.view == Maps::GUIDE && unpacking_) return; // the map before stays until the new one is there
     if (const int is = pictured() ? int(unpacked_) : 0; is != seenPicture) seenPicture = is, renew(1 << MAPS); }
   void room_() { if (!maps.store && gives) maps.store = (uint8_t *)gives(Maps::room()); }
   void asks(const char *what, uint32_t now) { if (!linked(now)) { maps.problem = "Cauta is not connected"; renew(1 << MAPS); return; } room_(); maps.problem.clear(); maps.asked = now | 1; say(std::string("find ") + what); renew(1 << MAPS); }
@@ -1130,6 +1135,9 @@ private:
   void backMaps() { // way, card, list, map: one step at a time. To the side, from one card to the next
     const float x = finger.x - finger.x0; const int many = int(maps.cards.size());
     if (maps.view == Maps::CARDS && fabsf(x) > fabsf(finger.y - finger.y0)) { const int to = maps.at + (x < 0 ? 1 : -1); if (to >= many) { buzz(TICK); return; } if (to >= 0) return toCard(to); }
+    if (maps.view == Maps::GUIDE) { // to the side: the steps by hand. Up or down: the map of the way, and the directions go on
+      if (fabsf(x) > fabsf(finger.y - finger.y0)) { const int to = maps.shown() + (x < 0 ? 1 : -1); buzz(TICK); if (to < 0 || to >= int(maps.steps.size())) return; maps.look = to == maps.leg ? -1 : to; maps.lookAt = finger.at | 1; return renew(1 << MAPS); }
+      maps.view = Maps::WAY; again(); buzz(TICK); return asks("whole", finger.at); }
     if (maps.view == Maps::WAY && many) return toCard(maps.at);
     if (maps.view == Maps::CARDS && many > 1) return toList();
     if (maps.view != Maps::WAY && maps.kind != "places" && maps.kind != "way") return goHome();
@@ -1137,7 +1145,8 @@ private:
   static constexpr float KEY_X[4] = {MIDDLE - 111, MIDDLE - 37, MIDDLE + 37, MIDDLE + 111}, KEY_Y = 346, GO_Y = 404; // food, coffee, further, nearer; the way
   bool onKeys(float x, float y) const { return maps.view == Maps::CARDS && !maps.cards.empty() && y > GO_Y - 34 && y < GO_Y + 34 && fabsf(x - MIDDLE) < 126; } // they are covered while it speaks, and still where the finger expects them
   void tapMaps(float x, float y, uint32_t now) {
-    if (maps.view == Maps::WAY) return asks("again", now);
+    if (maps.view == Maps::WAY) { if (maps.guides()) { maps.view = Maps::GUIDE; maps.look = -1; maps.asked = 0; buzz(TICK); say("find on"); renew(1 << MAPS); return again(); } return asks("go", now); }
+    if (maps.view == Maps::GUIDE) { if (y > GO_Y - 34) { buzz(TICK); return asks("end", now); } if (maps.look >= 0) { maps.look = -1; buzz(TICK); return renew(1 << MAPS); } say("find tell"); buzz(TICK); return; } // on its words: they are said once more
     if (maps.view == Maps::LIST) { const int n = int(floorf((y - Maps::TOP + maps.slid) / Maps::ROW)); if (y > Maps::TOP && n >= 0 && n < int(maps.cards.size())) toCard(n); return; }
     if (maps.view == Maps::CARDS && maps.cards.empty()) return;
     if (maps.view == Maps::CARDS && y > GO_Y - 34 && (fabsf(x - MIDDLE) > 66 || (maps.cards.size() < 2 && maps.cards[0].far.empty()))) { if (x > MIDDLE - 66) hintAt = now | 1, renew(1 << MAPS); else if (maps.cards.size() > 1) toList(); return; }
@@ -1148,6 +1157,24 @@ private:
   static void star(Canvas &c, float x, float y, float r_, Colour one) { c.shape(x - r_, y - r_, x + r_, y + r_, one, 1, [=](float a, float b) { float t = atan2f(a - x, y - b); const float fifth = 2 * float(M_PI) / 5; t = fabsf(t - fifth * roundf(t / fifth)); const float d = far_off(a - x, b - y); return (d * cosf(t) - r_ * .8f) * .55f + d * sinf(t) * .84f - r_ * .10f; }); }
   static void fork(Canvas &c, float x, float y, float k, Colour colour) { for (int one : {-1, 0, 1}) c.line(x + (one * 4 - 8) * k, y - 13 * k, x + (one * 4 - 8) * k, y - 5 * k, 1.5f * k, colour); c.arc(x - 8 * k, y - 5 * k, 4 * k, 1.5f * k, 90, 270, colour); c.line(x - 8 * k, y - k, x - 8 * k, y + 13 * k, 1.7f * k, colour); c.arc(x + 9 * k, y - 3 * k, 10 * k, 1.5f * k, 270, 360, colour); c.line(x + 9 * k, y - 13 * k, x + 9 * k, y + 13 * k, 1.7f * k, colour); c.line(x - k, y - 2 * k, x + 9 * k, y - 2 * k, 1.5f * k, colour); }
   static void cup(Canvas &c, float x, float y, float k, Colour colour) { c.line(x - 11 * k, y - 4 * k, x + 7 * k, y - 4 * k, 1.6f * k, colour); c.arc(x - 2 * k, y - 4 * k, 9 * k, 1.6f * k, 90, 270, colour); c.arc(x + 9 * k, y - k, 4.5f * k, 1.5f * k, 0, 180, colour); c.line(x - 11 * k, y + 11 * k, x + 7 * k, y + 11 * k, 1.6f * k, colour); for (int one : {-1, 1}) c.line(x + (one * 3.5f - 2) * k, y - 13 * k, x + (one * 3.5f - 2) * k, y - 9 * k, 1.5f * k, colour); }
+  // Where its owner is on the map, and where they head: an arrowhead, light with a dark rim
+  static void owner(Canvas &c, float x, float y, float degrees) {
+    const float a = degrees * float(M_PI) / 180, sn = sinf(a), cs = cosf(a); c.disc(x, y, 27, 0x0D0F11, .5f);
+    for (const float rim : {4.f, 0.f}) c.shape(x - 30, y - 30, x + 30, y + 30, rim ? 0x0D0F11 : 0xFFFFFF, 1, [=](float px, float py) {
+      const float dx = px - x, dy = py - y, u = fabsf(dx * cs + dy * sn), v = dx * sn - dy * cs; // to its side, and forward
+      return std::max((u * 34 + (v - 20) * 15) / 37.2f, (-8 - u * .45f - v) / 1.1f) - rim; }); }
+  // Where to go: a broad line with a head. It comes from below and leaves to where the sign says. k: how large
+  static void arrow(Canvas &c, const std::string &sign, float x, float y, Colour colour, float k = 1) {
+    if (sign == "there") return pin(c, x, y, 2.9f * k, 6 * k, colour); const float W = 8 * (k < 1 ? k * 1.1f : k), HEAD = 27 * k;
+    auto line = [&](float x0, float y0, float x1, float y1) { c.line(x + x0 * k, y + y0 * k, x + x1 * k, y + y1 * k, W, colour); };
+    auto head = [&](float tx, float ty, float at) { for (int side : {-1, 1}) { const float a = (at + side * 138) * float(M_PI) / 180; c.line(x + tx * k, y + ty * k, x + tx * k + HEAD * sinf(a), y + ty * k - HEAD * cosf(a), W, colour); } };
+    if (sign == "back") { line(26, 52, 26, -18); c.arc(x, y - 18 * k, 26 * k, W, 270, 450, colour); line(-26, -18, -26, 34); return head(-26, 40, 180); }
+    if (sign == "round") { c.ring(x, y + 12 * k, 23 * k, W, colour); line(0, 38, 0, 56); line(0, -14, 0, -48); return head(0, -54, 0); }
+    const float way = sign.find("left") != std::string::npos ? -1 : 1; const bool slight = sign.rfind("slight", 0) == 0, sharp = sign.rfind("sharp", 0) == 0;
+    if (!slight && !sharp && sign != "left" && sign != "right") { line(0, 54, 0, -48); return head(0, -54, 0); }
+    if (slight) { line(-way * 20, 54, -way * 20, 6); line(-way * 20, 6, way * 26, -40); return head(way * 30, -44, way * 45); }
+    if (sharp) { line(-way * 36, 54, -way * 36, -40); line(-way * 36, -40, way * 30, 26); return head(way * 34, 30, way * 135); }
+    line(-way * 32, 54, -way * 32, 4); c.arc(x - way * 6 * k, y + 4 * k, 26 * k, W, way > 0 ? 270 : 0, way > 0 ? 360 : 90, colour); line(-way * 6, -22, way * 40, -22); head(way * 46, -22, way * 90); }
   static void microphone(Canvas &c, float x, float y, Colour colour) { c.block(x, y - 5, 12, 22, 6, colour); c.arc(x, y - 4, 11, 1.5f, 95, 265, colour); c.line(x, y + 8, x, y + 13, 1.5f, colour); }
   void sign(Canvas &c, const Maps::Card &one, float x, float y, float k, Colour colour) const { // what it is, where there is no photo
     if (one.sign == "food") fork(c, x, y, k, colour); else if (one.sign == "cup") cup(c, x, y, k, colour);
@@ -1209,7 +1236,22 @@ private:
       if (many > 1) for (int n = 0; n < many; n++) c.disc(MIDDLE + (n - (many - 1) / 2.f) * 12, 446, n == maps.at ? 3.4f : 2.2f, n == maps.at ? tone() : SOFT, n == maps.at ? 1 : .6f);
       return; }
     if (maps.view == Maps::WAY) {
-      centredLines(c, SMALL, maps.above, 74, 270, 2, INK, 28); c.centred(TEXT, 402, maps.below, INK); c.centredBrief(SMALL, 430, maps.asked ? "Looking" : !maps.problem.empty() ? maps.problem : "Tap: from here", 236, maps.problem.empty() ? SOFT : AMBER, .8f); return; }
+      centredLines(c, SMALL, maps.above, 74, 270, 2, INK, 28); if (maps.problem.empty()) c.centred(TEXT, 366, maps.below, INK); else c.centredBrief(SMALL, 364, maps.problem, 300, AMBER);
+      c.glass(MIDDLE, GO_Y + 4, 132, 52, 26, tone(), 2); c.centred(SMALL, GO_Y + 12, maps.asked ? "Looking" : maps.guides() ? "Go on" : "Start", INK); return; }
+    if (maps.view == Maps::GUIDE && maps.guides()) { // one thing at a time: where to, how far, and what it is called
+      const int n = maps.shown(); const auto &one = maps.steps[n]; const bool there = maps.state == "there", hand = maps.look >= 0; const Colour k = hand ? SOFT : tone();
+      if (const auto *at = pictured() ? maps.stand(laidMap()) : nullptr) { // the map with its owner on it; above it the next turn, below it what is left
+        for (auto &all : maps.names) if (all.map == at->map) for (auto &one : all.all) if (c.sees(one.y - 26, one.y + 18)) { for (int a : {-2, 0, 2}) for (int b : {-2, 0, 2}) if (a || b) c.centred(SMALL, one.y + 8 + b, one.is, 0x0D0F11, 1, one.x + a); c.centred(SMALL, one.y + 8, one.is, 0xD8D5CC, 1, one.x); }
+        owner(c, at->x, at->y, at->turn); const bool lost = maps.state == "lost";
+        if (lost) c.centred(SMALL, 84, "Finding a new way", AMBER);
+        else { const float wide = width_of(BIG, maps.ahead.c_str()), x = MIDDLE - (maps.ahead.empty() ? 0 : wide / 2 + 6); arrow(c, one.sign, x, 70, tone(), .5f); if (!maps.ahead.empty()) c.words(BIG, x + 40, 86, maps.ahead, INK); c.centredBrief(SMALL, 126, one.text, 340, INK); }
+        c.glass(MIDDLE, 406, 116, 46, 23, GLASS, 1.4f); c.centred(SMALL, 414, "End", INK); if (!maps.rest.empty()) c.centredBrief(SMALL, 450, maps.rest, 190, SOFT); return; }
+      const std::string above = hand ? "Step " + std::to_string(n + 1) + " of " + std::to_string(maps.steps.size()) : !linked(now) ? "Cauta is not connected" : maps.state == "lost" ? "Finding a new way" : maps.state == "blind" ? "Swipe for the steps" : maps.goal;
+      c.centredBrief(SMALL, 62, above, 230, maps.state == "lost" && !hand ? AMBER : SOFT); arrow(c, there ? "there" : one.sign, MIDDLE, 150, k);
+      const bool counts = !hand && !there && !maps.ahead.empty(); if (counts) c.centred(BIG, 268, maps.ahead, INK);
+      centredLines(c, SMALL, there ? "You are there" : one.text, counts ? 306 : 276, counts ? 340 : 350, counts ? 2 : 3, counts ? SOFT : INK, 28);
+      if (!hand && !there && !maps.rest.empty()) c.centredBrief(SMALL, 366, maps.rest, 280, SOFT, .8f);
+      c.glass(MIDDLE, GO_Y + 4, 116, 46, 23, GLASS, 1.4f); c.centred(SMALL, GO_Y + 12, there ? "Done" : "End", INK); return; }
     const bool here = pictured(); if (here) c.centredBrief(SMALL, 64, maps.above, 230, INK);
     if (!maps.problem.empty()) { if (here) c.block(MIDDLE, 226, 340, 110, 30, 0x101211, .88f); centredLines(c, SMALL, maps.problem, 226, 310, 3, INK, 30); }
     else if (maps.asked || !here) { if (here) c.centred(SMALL, 296, "Looking", tone()); else c.centred(SMALL, 226, maps.around || maps.asked ? "Looking around you" : "Maps", SOFT); }
@@ -1335,7 +1377,7 @@ public:
   bool slides(uint32_t now) const { return (page == TEXTS || listing()) && !apps && !typing && !mousing && plain(now) && mostText() > 0; }
   bool inChat(uint32_t now) const { return page == TEXTS && !apps && !typing && !mousing && !texts.open.empty() && plain(now); }
   void settleTexts(uint32_t now) { if (listing() && scroll != maps.slid && !finger.down && !speed) scroll = maps.slid; /* an answer was read meanwhile */ if (hintAt && ago(hintAt, now) > 2200) hintAt = 0, renew(1 << TEXTS | 1 << MAPS); if (linked(now) != wasThere) wasThere = !wasThere, renew(1 << TEXTS); if (finger.down) return; const float most = mostText(); if (scroll < 0 || scroll > most) { const float to = scroll < 0 ? 0 : most, off = scroll - to; scroll = fabsf(off) > .5f ? to + off * .7f : to; speed = 0; scrolled(); } }
-  void cameTo() { if (page == MAPS) { maps.view = maps.cards.size() > 1 && maps.cameAt && ago(maps.cameAt, finger.at) < 1800000 ? Maps::LIST : Maps::AROUND; scroll = maps.slid; maps.problem.clear(); renew(1 << MAPS); } if (page != TEXTS) return; texts.open.clear(); quicks = false; scroll = speed = 0; renew(1 << TEXTS); }
+  void cameTo() { if (page == MAPS) { maps.view = maps.guides() ? Maps::GUIDE : maps.cards.size() > 1 && maps.cameAt && ago(maps.cameAt, finger.at) < 1800000 ? Maps::LIST : Maps::AROUND; scroll = maps.slid; maps.problem.clear(); renew(1 << MAPS); } if (page != TEXTS) return; texts.open.clear(); quicks = false; scroll = speed = 0; renew(1 << TEXTS); }
   std::string looksAt = "close"; // what Cauta was told last. Only what is really looked at counts as read: not behind another page, and not in the dark
   std::string toldNews; void tellsWhere(uint32_t now) { const std::string is = page != TEXTS || apps || asleep(now) ? "close" : texts.open.empty() ? "list" : "open " + texts.open; if (is != looksAt) looksAt = is, say("text " + is); }
   void opens(const std::string &id, const std::string &who, bool crowd) { if (const auto *one = texts.find_(who); one && one->unread && !crowd && unread) unread--; texts.enter(id, who, crowd); quicks = false; scroll = speed = 0; mark(sheets[4], iconRows(TEXTS)); renew(1 << TEXTS); again(); }
