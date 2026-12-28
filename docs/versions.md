@@ -95,6 +95,12 @@ A pendant should be small and light. What could go: the cap, the connector, four
 
 Better, and its owner's idea: the loudspeaker lies on the board between its sockets, and the battery sits below the screen, where there is depth for a thick one. Three batteries, at one scale.
 
+## Version 9: the slim river stone
+
+![On the neck, from the side, open, on the arm](../case/river.png)
+
+55 x 62 mm, 20 mm thick on the neck and 24 on the arm, after its author measured the battery where it really fits: down between the sockets and the brass posts. One [front](../case/print/35-river-front.3mf) and two backs, [plain for the neck](../case/print/36-river-neck-back.3mf) and [with a hidden way for a wide band](../case/print/37-river-arm-back.3mf) and a window for a pulse sensor. No loudspeaker. Three screws in the board's own posts instead of a plastic lock, and keys that slide straight to the board's buttons. Not printed yet.
+
 ## Version 8: the smooth drop, for the neck and the arm
 
 ![From all sides, how it goes together, and how its back is printed](../case/smooth.png)
